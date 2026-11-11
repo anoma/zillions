@@ -38,7 +38,7 @@ export function PaymentLinkCreated({
   error,
 }: Props) {
   // The history entry moves from Pending to Confirmed, or Expired, as sync runs.
-  const funding = useGetTransactionHistory().data?.find(
+  const funding = useGetTransactionHistory().data?.activities.find(
     (t) => t.txid === tx?.txid,
   );
   // Closing the tab before the broadcast drops the funding. Navigating
