@@ -103,6 +103,13 @@ export const ufvkFromTransparentXpub = async (
   return ufvk_from_transparent_xpub(getNetwork(), xpub);
 };
 
+/** The shielded pools `ufvk` has a key for — empty for a transparent-only
+ * key, which then has no shielded address to show or derive. */
+export const ufvkPools = async (ufvk: string): Promise<Pool[]> => {
+  await initZillionsSdk();
+  return ufvk_pools(getNetwork(), ufvk) as Pool[];
+};
+
 /**
  * A new shielded address of the account `ufvk` names, unlinkable to its
  * others. From the viewing key alone: no password, no network.
@@ -355,12 +362,6 @@ export const combinePczts = async (
   return bytesToBase64(
     combine_pczts(base64ToBytes(pczt0), base64ToBytes(pczt1))
   );
-};
-
-/** The shielded pools `ufvk` covers. */
-export const ufvkPools = async (ufvk: string): Promise<Pool[]> => {
-  await initZillionsSdk();
-  return ufvk_pools(getNetwork(), ufvk) as Pool[];
 };
 
 /** The external index of the transparent address `ufvk`'s account shows, if any. */
