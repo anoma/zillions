@@ -142,6 +142,11 @@ function depositDeadline(blockchain: TokenResponse.blockchain) {
   return new Date(Date.now() + span);
 }
 
+// Check if the given token has a valid price to prevent divide-by-zeros
+function hasPrice(t: TokenResponse): boolean {
+  return Number.isFinite(t.price) && t.price > 0;
+}
+
 const ZEC_TOKEN_ASSET_ID = "nep141:zec.omft.near";
 // The default symbol logo displayed when proper logo is not found
 const UNKNOWN_SYMBOL_LOGO: React.JSX.Element = <UnknownIcon />;
@@ -416,7 +421,7 @@ function SwapForm({
   const shielded = useFreshAddress();
   const balance = useGetBalance();
   const tokensQuery = useGetTokens();
-  const tokens = tokensQuery.data ?? [];
+  const tokens = (tokensQuery.data ?? []).filter(hasPrice);
   const [recipientAddressError, setRecipientAddressError] = useState<
     string | undefined
   >();
@@ -481,14 +486,11 @@ function SwapForm({
 
   // Refresh the chosen tokens' prices from the list, cached or just fetched.
   useEffect(() => {
-    if (!tokensQuery.data) return;
     setFromToken(
-      tokensQuery.data.find((token) => token.assetId === fromToken.assetId) ??
-        fromToken,
+      tokens.find((token) => token.assetId === fromToken.assetId) ?? fromToken,
     );
     setToToken(
-      tokensQuery.data.find((token) => token.assetId === toToken.assetId) ??
-        toToken,
+      tokens.find((token) => token.assetId === toToken.assetId) ?? toToken,
     );
   }, [tokensQuery.data]);
 
@@ -855,8 +857,6 @@ function SwapForm({
  */
 function conversionFeeOf(quote: Quote, fromToken: TokenResponse) {
   const priceUsd = wholeToScaledBigInt(fromToken.price);
-  // Computed on render now, so a price of 0 must not throw.
-  if (priceUsd[0] <= 0n) return 0n;
   const amountInUsd = wholeToScaledBigInt(quote.amountInUsd);
   const amountOutUsd = wholeToScaledBigInt(quote.amountOutUsd);
   const fee = scaledBigIntSub(amountInUsd, amountOutUsd);
