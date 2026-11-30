@@ -15,6 +15,8 @@ use zcash_client_backend::fees::zip317::SingleOutputChangeStrategy;
 use zcash_client_backend::fees::{DustOutputPolicy, StandardFeeRule, TransparentChangePolicy};
 use zcash_client_backend::proposal::Proposal;
 use zcash_client_backend::zip321::{Payment, TransactionRequest};
+use zcash_keys::address::Address;
+use zcash_keys::encoding::AddressCodec;
 use zcash_primitives::transaction::fees::zip317::MARGINAL_FEE;
 use zcash_protocol::consensus::{BlockHeight, Network, NetworkUpgrade, Parameters};
 use zcash_protocol::memo::{Memo, MemoBytes};
@@ -38,6 +40,11 @@ pub(crate) struct SendRequest {
     /// `"shielded"` or `"transparent"`: which balance pays. Within the
     /// shielded one, upstream picks the pools.
     from: String,
+    /// Pay a unified address's transparent receiver instead of the shielded
+    /// one upstream would pick: for an account (a Trezor's) whose keys can
+    /// only name transparent payments.
+    #[serde(default)]
+    transparent_receiver: bool,
 }
 
 type WalletProposal = Proposal<StandardFeeRule, u32>;
@@ -58,9 +65,29 @@ fn spend_policy(from: &str) -> Result<SpendPolicy, String> {
     }
 }
 
-fn request(send: &SendRequest, amount: Zatoshis) -> Result<TransactionRequest, String> {
+fn request(
+    network: &Network,
+    send: &SendRequest,
+    amount: Zatoshis,
+) -> Result<TransactionRequest, String> {
     let to = ZcashAddress::try_from_encoded(&send.to)
         .map_err(|e| format!("not a Zcash address: {e}"))?;
+    // An account that can only pay transparent (a Trezor's) pays a unified
+    // address's transparent receiver: upstream would pick its shielded ones
+    // (Orchard first), which such an account's keys can't sign. One without
+    // a transparent receiver keeps failing, as it must.
+    let to = if send.transparent_receiver {
+        match Address::decode(network, &send.to) {
+            Some(Address::Unified(ua)) => ua
+                .transparent()
+                .map(|receiver| receiver.encode(network))
+                .and_then(|t| ZcashAddress::try_from_encoded(&t).ok()),
+            _ => None,
+        }
+        .unwrap_or(to)
+    } else {
+        to
+    };
     let text = send
         .memo
         .as_deref()
@@ -157,7 +184,7 @@ fn propose(
     amount: Zatoshis,
 ) -> Result<WalletProposal, String> {
     let params = wallet.network;
-    let request = request(send, amount)?;
+    let request = request(&params, send, amount)?;
     let spend_policy = spend_policy(&send.from)?;
     let policy = ConfirmationsPolicy::MIN;
     let target_height = TargetHeight::from(wallet.tip + 1);
@@ -679,6 +706,7 @@ pub(crate) mod tests {
             memo: None,
             memo_hex: None,
             from: from.into(),
+            transparent_receiver: false,
         }
     }
 
@@ -773,6 +801,7 @@ pub(crate) mod tests {
             memo: None,
             memo_hex: None,
             from: "transparent".into(),
+            transparent_receiver: false,
         };
         // 190,000 + the 10,000 fee is the whole coin: no change, no shielded
         // part. Amounts just below it leave change too small to carry.
@@ -798,6 +827,7 @@ pub(crate) mod tests {
             memo: None,
             memo_hex: None,
             from: "orchard".into(),
+            transparent_receiver: false,
         };
         let max = max_amount(&wallet, &request).unwrap();
         let plan =
@@ -905,6 +935,7 @@ pub(crate) mod tests {
             memo: None,
             memo_hex: None,
             from: "transparent".into(),
+            transparent_receiver: false,
         };
         let plan =
             summarize(&propose(&wallet, &request, Zatoshis::from_u64(50_000).unwrap()).unwrap());
@@ -928,6 +959,57 @@ pub(crate) mod tests {
         assert_eq!(step.fee, 10_000);
     }
 
+    /// A unified address of the test account with an Orchard and a
+    /// transparent receiver.
+    fn unified_with_transparent() -> String {
+        use zcash_keys::keys::{ReceiverRequirement, UnifiedAddressRequest};
+        use zip32::DiversifierIndex;
+        let ufvk =
+            zcash_keys::keys::UnifiedFullViewingKey::decode(&Network::MainNetwork, &wallet_ufvk())
+                .unwrap();
+        let request = UnifiedAddressRequest::unsafe_custom(
+            ReceiverRequirement::Require,
+            ReceiverRequirement::Omit,
+            ReceiverRequirement::Require,
+        );
+        let (address, _) = ufvk
+            .find_address(DiversifierIndex::from([0u8; 11]), request)
+            .unwrap();
+        address.encode(&Network::MainNetwork)
+    }
+
+    #[test]
+    fn a_transparent_only_account_pays_a_unified_address_transparent_receiver() {
+        let ufvk = wallet_ufvk();
+        let ours = crate::transparent_tx::derive(&Network::MainNetwork, &ufvk, "external", 0, 1)
+            .unwrap()
+            .remove(0);
+        let data = WalletData {
+            tip: TIP,
+            notes: vec![],
+            utxos: vec![UtxoData::for_tests(&ours, 200_000, 0, TIP - 50)],
+        };
+        let wallet = Wallet::new(Network::MainNetwork, &data).unwrap();
+        let mut request = send(&unified_with_transparent(), 50_000);
+        request.from = "transparent".into();
+        request.transparent_receiver = true;
+        let plan =
+            summarize(&propose(&wallet, &request, Zatoshis::from_u64(50_000).unwrap()).unwrap());
+        // The transparent receiver, not the shielded one upstream prefers.
+        assert_eq!(plan.steps[0].payments[0].pool, "transparent");
+    }
+
+    #[test]
+    fn without_the_flag_a_unified_address_still_pays_its_shielded_receiver() {
+        let wallet = wallet(vec![ironwood_note(200_000, TIP - 100, 1)]);
+        let request = send(&unified_with_transparent(), 50_000);
+        let plan =
+            summarize(&propose(&wallet, &request, Zatoshis::from_u64(50_000).unwrap()).unwrap());
+        // Upstream's Orchard-first choice stands, transparent receiver or not.
+        assert_eq!(plan.steps[0].payments[0].pool, "ironwood");
+        assert!(plan.steps[0].inputs.iter().all(|i| i.pool != "transparent"));
+    }
+
     /// Plans moving every Orchard note to one of our own addresses: a migration.
     pub(crate) fn plan_migration(wallet: &Wallet) -> WalletProposal {
         let request = SendRequest {
@@ -936,6 +1018,7 @@ pub(crate) mod tests {
             memo: None,
             memo_hex: None,
             from: "orchard".into(),
+            transparent_receiver: false,
         };
         let max = max_amount(wallet, &request).unwrap();
         propose(wallet, &request, Zatoshis::from_u64(max).unwrap()).unwrap()
@@ -949,6 +1032,7 @@ pub(crate) mod tests {
             memo: None,
             memo_hex: None,
             from: "orchard".into(),
+            transparent_receiver: false,
         };
         propose(wallet, &request, Zatoshis::from_u64(amount).unwrap()).unwrap()
     }
@@ -961,6 +1045,7 @@ pub(crate) mod tests {
             memo: None,
             memo_hex: None,
             from: "transparent".into(),
+            transparent_receiver: false,
         };
         propose(wallet, &request, Zatoshis::from_u64(amount).unwrap()).unwrap()
     }

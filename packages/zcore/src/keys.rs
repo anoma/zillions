@@ -228,6 +228,18 @@ pub fn address_kind(network: &str, address: &str) -> Result<Option<String>, JsEr
     Ok(kind(&network, address).map(String::from))
 }
 
+/// Whether a unified address carries a transparent receiver to pay instead
+/// of the shielded ones upstream prefers. Only `false` means no: any other
+/// address, valid or not, has none.
+#[wasm_bindgen]
+pub fn transparent_receiver(network: &str, address: &str) -> Result<bool, JsError> {
+    let network = parse_network(network).map_err(|e| JsError::new(&e))?;
+    Ok(matches!(
+        Address::decode(&network, address),
+        Some(Address::Unified(ua)) if ua.transparent().is_some()
+    ))
+}
+
 #[derive(Serialize)]
 struct SpendingKeys {
     /// The whole unified spending key in librustzcash's storage encoding, hex:
