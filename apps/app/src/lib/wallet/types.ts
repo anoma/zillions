@@ -1,3 +1,7 @@
+import type {
+  GetExecutionStatusResponse,
+  TransactionDetails,
+} from "@defuse-protocol/one-click-sdk-typescript";
 import type { Block } from "./chain/lightwalletd";
 import type { Migration } from "./migration";
 import type { ParsedTx, TransparentCache } from "./transparent";
@@ -162,6 +166,20 @@ export interface ShieldedScan {
   sendsRead: string[];
 }
 
+/** Data required to track a swap. */
+export interface StoredSwap {
+  /** The swap's deposit address. */
+  depositAddress: string;
+  /** Whether the swap is sending funds from the wallet or receiving. */
+  outbound: boolean;
+  /** Transactions we know to be associated with this swap. */
+  originChainTxHashes: TransactionDetails[];
+  /** Number of status queries already done. */
+  queries?: number;
+  /** The swap's last status. */
+  status?: GetExecutionStatusResponse;
+}
+
 /** Everything the wallet keeps for one account, stored as a whole. */
 export interface WalletState {
   /** Bumped when the shape changes: an older state is dropped and synced again. */
@@ -179,6 +197,8 @@ export interface WalletState {
   txs: Map<string, ParsedTx>;
   /** A migration to Ironwood in progress (2.9). */
   migration?: Migration;
+  /** All NEAR intents in progress. */
+  swaps?: StoredSwap[];
 }
 
 /** One transaction as history shows it. */
