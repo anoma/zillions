@@ -6,14 +6,18 @@ import { NETWORK } from "../lib/wallet/config";
 import type { Wallet } from "../lib/wallet/wallet";
 import { useAccount } from "./useAccount";
 import { useInvalidateOnSync } from "./useInvalidateOnSync";
-import { useWallet } from "./useWallet";
+import { useTransparentOnly, useWallet } from "./useWallet";
 
 /** A new shielded address per mount of the caller and per change of `round`; undefined while it's made. */
 export function useFreshAddress(round = 0) {
   const account = useAccount().shielded.id;
+  const transparentOnly = useTransparentOnly();
   const [fresh, setFresh] = useState<{ account: string; address: string }>();
 
   useEffect(() => {
+    // A transparent-only account (a Trezor's) names no shielded address to
+    // ask for: the keychain's would throw.
+    if (transparentOnly) return;
     let live = true;
     keychain()
       .freshAddress(account)
@@ -24,7 +28,7 @@ export function useFreshAddress(round = 0) {
     return () => {
       live = false;
     };
-  }, [account, round]);
+  }, [account, round, transparentOnly]);
 
   // Never the previous account's address while the new one is made.
   return fresh?.account === account ? fresh?.address : undefined;

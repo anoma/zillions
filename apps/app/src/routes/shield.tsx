@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { AmountDisplay } from "../components/AmountInput";
@@ -17,7 +17,7 @@ import { useAccount } from "../hooks/useAccount";
 import { useConfirming } from "../hooks/useConfirming";
 import { useGetBalance } from "../hooks/useGetBalance";
 import { useSubmitStage } from "../hooks/useSubmitStage";
-import { useWallet } from "../hooks/useWallet";
+import { useTransparentOnly, useWallet } from "../hooks/useWallet";
 import { keychain } from "../lib/keychain/keychain";
 import { zatoshiToZec } from "../lib/utils";
 
@@ -32,6 +32,7 @@ function ShieldRoute() {
   const account = useAccount();
   const wallet = useWallet();
   const balance = useGetBalance();
+  const transparentOnly = useTransparentOnly();
   const {
     balance: total = 0n,
     available = 0n,
@@ -43,7 +44,7 @@ function ShieldRoute() {
     queryOptions({
       queryKey: ["shield", wallet.id, available.toString()],
       queryFn: () => wallet.proposeShield(),
-      enabled: available >= SHIELDING_THRESHOLD,
+      enabled: !transparentOnly && available >= SHIELDING_THRESHOLD,
       retry: false,
     }),
   );
@@ -85,6 +86,10 @@ function ShieldRoute() {
   if (shield.data) {
     return <TransactionReceipt tx={{ ...shield.data, status: "Pending" }} />;
   }
+
+  // A transparent-only account (a Trezor's) has no shielded side to move
+  // funds into: nothing links here, and a deep link lands home.
+  if (transparentOnly) return <Navigate to="/" replace />;
 
   const onSubmit = () => {
     const blocked =

@@ -1,14 +1,17 @@
 import { twMerge } from "tailwind-merge";
 import { useGetBalance } from "../hooks/useGetBalance";
+import { useTransparentOnly } from "../hooks/useWallet";
 import { fitFontSize, zatoshiToZec } from "../lib/utils";
 import { PageError } from "./PageError";
 import { PageLoader } from "./PageLoader";
+import { Tooltip } from "./Tooltip";
 import { ActionButton } from "./ui/ActionButton";
 import { sectionLabelClassName } from "./ui/utils";
 import { ZecValue } from "./ZecValue";
 
 export function TotalBalance() {
   const balance = useGetBalance();
+  const transparentOnly = useTransparentOnly();
 
   if (balance.isPending) {
     return <PageLoader />;
@@ -80,13 +83,26 @@ export function TotalBalance() {
               label="Shielded"
               zat={shieldedBalance}
               dotClassName="bg-gold"
-              action={{ href: "/unshield", label: "Unshield" }}
+              action={
+                transparentOnly
+                  ? undefined
+                  : { href: "/unshield", label: "Unshield" }
+              }
+              unavailable={
+                transparentOnly
+                  ? "This account's keys are transparent-only: you might have shielded funds, but they can't be synced here."
+                  : undefined
+              }
             />
             <PoolBalance
               label="Transparent"
               zat={transparentBalance}
               dotClassName="bg-black/10 dark:bg-black/25"
-              action={{ href: "/shield", label: "Shield" }}
+              action={
+                transparentOnly
+                  ? undefined
+                  : { href: "/shield", label: "Shield" }
+              }
             />
           </div>
         </div>
@@ -100,11 +116,14 @@ function PoolBalance({
   zat,
   dotClassName,
   action,
+  unavailable,
 }: {
   label: string;
   zat: bigint;
   dotClassName: string;
-  action: { href: string; label: string };
+  action?: { href: string; label: string };
+  /** Why the balance can't be read: shown in place of it, as "N/A". */
+  unavailable?: string;
 }) {
   return (
     <div>
@@ -116,8 +135,14 @@ function PoolBalance({
         {label}
       </h3>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <ZecValue zat={zat} className="text-xl xl:text-2xl" />
-        {zat > 0n && (
+        {unavailable ? (
+          <Tooltip content={unavailable} className="w-72">
+            <span className="text-xl xl:text-2xl text-gray-600">N/A</span>
+          </Tooltip>
+        ) : (
+          <ZecValue zat={zat} className="text-xl xl:text-2xl" />
+        )}
+        {!unavailable && action && zat > 0n && (
           <ActionButton href={action.href} size="xs" outlineColor="black">
             {action.label}
           </ActionButton>
