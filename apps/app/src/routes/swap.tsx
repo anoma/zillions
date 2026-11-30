@@ -10,7 +10,7 @@ import {
 import type { DefaultError, UseMutateFunction } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QRCode } from "react-qr-code";
 import { twMerge } from "tailwind-merge";
 import { AmountDisplay } from "../components/AmountInput";
@@ -146,6 +146,13 @@ function depositDeadline(blockchain: TokenResponse.blockchain) {
 function hasPrice(t: TokenResponse): boolean {
   return Number.isFinite(t.price) && t.price > 0;
 }
+
+/**
+ * How long a quote may be reviewed before Confirm refuses it: its prices go
+ * stale. Nothing can have been paid to it, since the deposit address isn't
+ * shown until the quote is confirmed.
+ */
+const QUOTE_REVIEW_MS = 5 * 60 * 1000;
 
 const ZEC_TOKEN_ASSET_ID = "nep141:zec.omft.near";
 // The default symbol logo displayed when proper logo is not found
@@ -923,6 +930,12 @@ function QuoteReview({
   const amountOutUsd = wholeToScaledBigInt(quote?.amountOutUsd ?? "0");
   const conversionFee = quote ? conversionFeeOf(quote, fromToken) : 0n;
   const amountInBigInt = BigInt(quote?.amountIn ?? "0");
+  // When the quote under review arrived, by this device's clock: 1Click's
+  // timestamp is from another clock, which may not agree.
+  const quoteArrivedAt = useRef(0);
+  useEffect(() => {
+    quoteArrivedAt.current = Date.now();
+  }, [quoteResponse]);
 
   // Once an outbound transfer has been successfully created, let the onConfirm
   // handler choose what to do.
@@ -947,6 +960,11 @@ function QuoteReview({
   );
 
   const onConfirmAux = () => {
+    // A stale quote is refused before anything is recorded or sent.
+    if (Date.now() - quoteArrivedAt.current > QUOTE_REVIEW_MS) {
+      onFailure({ message: "Quote expired, please request a new one" });
+      return;
+    }
     // Let the onConfirm handler choose what to do with the confirmation
     onConfirm(isOutbound);
     if (isOutbound) {
