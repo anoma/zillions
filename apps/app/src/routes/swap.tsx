@@ -968,11 +968,8 @@ function QuoteReview({
     }
   };
 
-  // Fetch a quote only when none was handed over. "Get a quote" clears it, so
-  // new inputs always get a new quote; going back to this screen keeps the old
-  // one and with it the deposit address the user may already have paid.
+  // Fetch a new quote only when when any of the swap parameters change.
   useEffect(() => {
-    if (quoteResponse) return;
     // A fetch whose screen has gone (Back, or StrictMode's dev remount) must
     // neither save its quote nor report its failure.
     let cancelled = false;
@@ -1008,7 +1005,6 @@ function QuoteReview({
       cancelled = true;
     };
   }, [
-    quoteResponse,
     fromAmount,
     fromToken,
     refundAddress,
@@ -1275,13 +1271,11 @@ function AmountDeposit({
   amountInUsd,
   fromToken,
   depositAddress,
-  children,
 }: {
   amountIn: string;
   amountInUsd: string;
   fromToken: TokenResponse;
   depositAddress: string;
-  children: React.JSX.Element;
 }) {
   return (
     <FormPage title="Deposit Funds">
@@ -1341,7 +1335,6 @@ function AmountDeposit({
           </div>
         </div>
         <div className="flex gap-3 justify-center">
-          {children}
           {/* Allow the user to confirm that they have deposited and put this transaction in
           the background. */}
           <ActionButton href="/">I've sent the funds</ActionButton>
@@ -1520,17 +1513,7 @@ function SwapRoute() {
         amountIn={quote?.amountInFormatted ?? "0"}
         fromToken={fromToken}
         depositAddress={quote?.depositAddress}
-      >
-        {/* Only a quote has been provided so far. So everything is reversible and the
-        user can return to the quote screen. */}
-        <button
-          type="button"
-          onClick={() => setStage(Stage.ReviewQuote)}
-          className="rounded-xl border border-line bg-card px-6 py-3 text-sm font-medium transition-colors hover:bg-neutral-50 focus:border-black focus:outline-none"
-        >
-          Back
-        </button>
-      </AmountDeposit>
+      />
     );
   } else if (send.data && stage == Stage.SendAmount) {
     // Step three: the outbound transfer has already been submitted, so just
