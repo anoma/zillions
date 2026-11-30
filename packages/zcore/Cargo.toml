@@ -82,10 +82,13 @@ js-sys = "0.3"
 argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 # The `threads` feature's pool (src/threads.rs).
 rayon = { version = "1", optional = true }
+# Zakura's faster Halo2 prover, for Orchard and Ironwood proofs only.
+zakura_orchard = { package = "zakura-orchard", version = "5.4", default-features = false, features = ["std", "wallet", "prover", "backend-halo2"] }
+zakura_pczt = { package = "zakura-pczt", version = "=0.1.0-rc9.1", default-features = false, features = ["std", "orchard", "prover"] }
 
 [features]
 # Halo2 and Groth16 proofs on a pool of workers sharing this module's memory.
-threads = ["dep:rayon", "orchard/multicore", "sapling/multicore"]
+threads = ["dep:rayon", "orchard/multicore", "sapling/multicore", "zakura_orchard/multicore"]
 
 [dev-dependencies]
 incrementalmerkletree = { version = "0.9", features = ["legacy-api"] }

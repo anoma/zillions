@@ -5,7 +5,7 @@
 use std::convert::Infallible;
 use std::sync::OnceLock;
 
-use orchard::circuit::{OrchardCircuitVersion, ProvingKey, VerifyingKey};
+use orchard::circuit::{OrchardCircuitVersion, VerifyingKey};
 use orchard::note::Rho;
 use orchard::note_encryption::{
     DomainVersion, IronwoodVersion, NoteEncryptionDomain, OrchardVersion,
@@ -698,8 +698,40 @@ pub(crate) fn prove(
 const CIRCUIT: OrchardCircuitVersion = OrchardCircuitVersion::PostNu6_3;
 
 // Building each takes seconds and they never change: kept for the instance's life.
-static PROVING_KEY: OnceLock<ProvingKey> = OnceLock::new();
+// Zakura's proving key, for its faster prover; upstream's verifying key checks its proofs.
+static PROVING_KEY: OnceLock<zakura_orchard::circuit::ProvingKey> = OnceLock::new();
 static VERIFYING_KEY: OnceLock<VerifyingKey> = OnceLock::new();
+
+fn proving_key() -> &'static zakura_orchard::circuit::ProvingKey {
+    PROVING_KEY.get_or_init(|| {
+        zakura_orchard::circuit::ProvingKey::build(
+            zakura_orchard::circuit::OrchardCircuitVersion::PostNu6_3,
+        )
+        .expect("PostNu6_3 can prove")
+    })
+}
+
+fn zakura_prove(pczt: Pczt, stage: &mut dyn FnMut(&'static str)) -> Result<Pczt, String> {
+    // Zakura's PCZT types are its own: the PCZT crosses as bytes.
+    let bytes = pczt.serialize().map_err(to_pczt_error)?;
+    let mut prover = zakura_pczt::roles::prover::Prover::new(
+        zakura_pczt::Pczt::parse(&bytes).map_err(to_pczt_error)?,
+    );
+    if PROVING_KEY.get().is_none() {
+        stage("proving-key");
+    }
+    let pk = proving_key();
+    if prover.requires_orchard_proof() {
+        stage("orchard-proof");
+        prover = prover.create_orchard_proof(pk).map_err(to_pczt_error)?;
+    }
+    if prover.requires_ironwood_proof() {
+        stage("ironwood-proof");
+        prover = prover.create_ironwood_proof(pk).map_err(to_pczt_error)?;
+    }
+    let bytes = prover.finish().serialize().map_err(to_pczt_error)?;
+    Pczt::parse(&bytes).map_err(to_pczt_error)
+}
 
 /// [`prove`], calling `stage` as each slow step starts; see [`prove_pczt`].
 fn prove_with(
@@ -717,22 +749,7 @@ fn prove_with(
     }
     let halo2 = prover.requires_orchard_proof() || prover.requires_ironwood_proof();
     if halo2 {
-        if PROVING_KEY.get().is_none() {
-            stage("proving-key");
-        }
-        let pk = PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT));
-        if prover.requires_orchard_proof() {
-            stage("orchard-proof");
-            prover = prover
-                .create_orchard_proof(&mut crate::rng(), pk)
-                .map_err(to_pczt_error)?;
-        }
-        if prover.requires_ironwood_proof() {
-            stage("ironwood-proof");
-            prover = prover
-                .create_ironwood_proof(&mut crate::rng(), pk)
-                .map_err(to_pczt_error)?;
-        }
+        prover = Prover::new(zakura_prove(prover.finish(), stage)?);
     }
     stage("verifying");
     let pczt = SpendFinalizer::new(prover.finish())
@@ -864,7 +881,7 @@ pub fn prove_pczt(
 /// proofs to skip; seconds of work, so call it off the UI thread.
 #[wasm_bindgen]
 pub fn warm_prover() {
-    PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT));
+    proving_key();
     VERIFYING_KEY.get_or_init(|| VerifyingKey::build(CIRCUIT));
 }
 
