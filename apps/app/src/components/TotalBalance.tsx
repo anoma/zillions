@@ -136,7 +136,10 @@ function PoolBalance({
       </h3>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         {unavailable ? (
-          <Tooltip content={unavailable} className="w-72">
+          <Tooltip
+            content={unavailable}
+            className="z-10 w-72 px-3 py-2 font-normal"
+          >
             <span className="text-xl xl:text-2xl text-gray-600">N/A</span>
           </Tooltip>
         ) : (

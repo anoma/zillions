@@ -9,8 +9,8 @@ import type { StageEntry } from "../hooks/useSubmitStage";
 import { SpinnerIcon } from "../icons/SpinnerIcon";
 import { AmountInput } from "./AmountInput";
 import { HeldFunds } from "./HeldFunds";
-import { Tooltip } from "./Tooltip";
 import { TotalRow } from "./PlannedFee";
+import { Tooltip } from "./Tooltip";
 import { ActionButton } from "./ui/ActionButton";
 import type { Color } from "./ui/types";
 import { pillButtonClassName } from "./ui/utils";
@@ -287,7 +287,7 @@ export function SubmitBlock({
   return (
     <div>
       {blocked ? (
-        <Tooltip content={blocked} className="w-72">
+        <Tooltip content={blocked} className="z-10 w-72 px-3 py-2 font-normal">
           {button}
         </Tooltip>
       ) : (
