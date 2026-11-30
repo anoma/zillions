@@ -80,6 +80,7 @@ import type {
   Note,
   PendingActivity,
   SentOutput,
+  StoredSwap,
   WalletState,
 } from "./types";
 
@@ -109,6 +110,9 @@ export type SwapStatus = GetExecutionStatusResponse & { outbound: boolean };
 /** How long 1Click gets to answer for one swap before it's asked again later. */
 const SWAP_STATUS_TIMEOUT_MS = 10_000;
 
+/** Maximum number of status queries that can be done for a quote. */
+const MAX_STATUS_QUERIES = 360;
+
 /** 1Click's status for the swap at `depositAddress`, cancelled if it's slow. */
 async function askSwapStatus(depositAddress: string) {
   const request = OneClickService.getExecutionStatus(depositAddress);
@@ -118,6 +122,18 @@ async function askSwapStatus(depositAddress: string) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Check whether to continue tracking swap or not. */
+function isUnfinishedSwap(swap: StoredSwap): boolean {
+  // Only do something if we have not exhausted our queries
+  return (
+    (swap.queries ?? 0) < MAX_STATUS_QUERIES &&
+    // And we still don't have a status
+    (!swap.status ||
+      // Or we have a status but it's not in a terminal state
+      !FINAL_SWAP_STATUSES.has(swap.status.status))
+  );
 }
 
 /**
@@ -462,6 +478,7 @@ export class Wallet {
       swaps.push({
         depositAddress,
         outbound,
+        queries: 0,
         originChainTxHashes: [...originChainTxHashes],
       });
     } else {
@@ -668,20 +685,26 @@ export class Wallet {
     let settled = false;
     const statuses = await Promise.all(
       (this.#state.swaps ?? []).map(async (swap) => {
-        let status = swap.status;
-        if (!status) {
+        if (isUnfinishedSwap(swap)) {
+          const before = swap.status?.status;
           try {
-            status = await askSwapStatus(swap.depositAddress);
+            // Query the swap status
+            swap.status = await askSwapStatus(swap.depositAddress);
           } catch (error) {
             console.warn(`[swap] no status for ${swap.depositAddress}`, error);
-            return null;
           }
-          if (FINAL_SWAP_STATUSES.has(status.status)) {
-            swap.status = status;
+          // Then the query must be recorded and saved periodically
+          swap.queries = (swap.queries ?? 0) + 1;
+          if (swap.status?.status !== before || swap.queries % 10 === 0)
             settled = true;
-          }
         }
-        return withLocalHashes(status, swap.originChainTxHashes, swap.outbound);
+        return swap.status
+          ? withLocalHashes(
+              swap.status,
+              swap.originChainTxHashes,
+              swap.outbound,
+            )
+          : null;
       }),
     );
     if (settled) this.#save();
@@ -694,9 +717,8 @@ export class Wallet {
       );
   }
 
-  /** Whether any recorded swap has yet to reach a final status. */
-  hasUnfinishedSwaps = () =>
-    (this.#state.swaps ?? []).some((swap) => !swap.status);
+  /** Whether any recorded swap still needs a status update. */
+  hasUnfinishedSwaps = () => (this.#state.swaps ?? []).some(isUnfinishedSwap);
 
   /**
    * What a send may spend at the chain tip. Throws before the tip is known, or

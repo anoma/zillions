@@ -166,6 +166,20 @@ export interface ShieldedScan {
   sendsRead: string[];
 }
 
+/** Data required to track a swap. */
+export interface StoredSwap {
+  /** The swap's deposit address. */
+  depositAddress: string;
+  /** Whether the swap is sending funds from the wallet or receiving. */
+  outbound: boolean;
+  /** Transactions we know to be associated with this swap. */
+  originChainTxHashes: TransactionDetails[];
+  /** Number of status queries already done. */
+  queries?: number;
+  /** The swap's last status. */
+  status?: GetExecutionStatusResponse;
+}
+
 /** Everything the wallet keeps for one account, stored as a whole. */
 export interface WalletState {
   /** Bumped when the shape changes: an older state is dropped and synced again. */
@@ -184,13 +198,7 @@ export interface WalletState {
   /** A migration to Ironwood in progress (2.9). */
   migration?: Migration;
   /** All NEAR intents in progress. */
-  swaps?: {
-    depositAddress: string;
-    outbound: boolean;
-    originChainTxHashes: TransactionDetails[];
-    /** The swap's last status, once final: it never changes, so 1Click isn't asked again. */
-    status?: GetExecutionStatusResponse;
-  }[];
+  swaps?: StoredSwap[];
 }
 
 /** One transaction as history shows it. */

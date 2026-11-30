@@ -545,8 +545,18 @@ test("records a swap once per deposit address, adding hashes it lacked", async (
   await wallet.pushSwap("out", true, [t1]);
   await wallet.pushSwap("out", true, [t1, t2]);
   expect(wallet.getSwaps()).toEqual([
-    { depositAddress: "in", outbound: false, originChainTxHashes: [] },
-    { depositAddress: "out", outbound: true, originChainTxHashes: [t1, t2] },
+    {
+      depositAddress: "in",
+      outbound: false,
+      queries: 0,
+      originChainTxHashes: [],
+    },
+    {
+      depositAddress: "out",
+      outbound: true,
+      queries: 0,
+      originChainTxHashes: [t1, t2],
+    },
   ]);
 });
 
@@ -588,7 +598,7 @@ test("asks 1Click about a swap only until its status is final", async () => {
     "busy",
   ]);
   expect(wallet.getSwaps()?.[0].status?.status).toBe(status.SUCCESS);
-  expect(wallet.getSwaps()?.[1].status).toBeUndefined();
+  expect(wallet.getSwaps()?.[1].status?.status).toBe(status.PROCESSING);
   // Reading the stored status twice adds our hash once, and leaves it unchanged.
   expect(swaps[0].swapDetails.originChainTxHashes).toEqual([mine]);
   expect(
