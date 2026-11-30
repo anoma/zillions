@@ -27,7 +27,7 @@ import { useWallet } from "./useWallet";
  * user short, is the most they can send instead and that plan's fee once known.
  */
 export function useSendPlan(
-  { from, to, amount, memo }: SendRequest,
+  { from, to, amount, memo, transparentReceiver }: SendRequest,
   max: boolean,
   extra = 0n,
 ) {
@@ -48,9 +48,16 @@ export function useSendPlan(
         debouncedTo,
         amount.toString(),
         debouncedMemo,
+        transparentReceiver ?? false,
       ],
       queryFn: () =>
-        wallet.planSend({ from, to: debouncedTo, amount, memo: debouncedMemo }),
+        wallet.planSend({
+          from,
+          to: debouncedTo,
+          amount,
+          memo: debouncedMemo,
+          transparentReceiver,
+        }),
       enabled: enabled && Boolean(debouncedTo) && amount > 0n,
       retry: false,
     });
@@ -60,13 +67,21 @@ export function useSendPlan(
   const short = !max && typed.isError;
   const maxAmount = useQuery(
     queryOptions({
-      queryKey: ["maxSend", wallet.id, from, debouncedTo, debouncedMemo],
+      queryKey: [
+        "maxSend",
+        wallet.id,
+        from,
+        debouncedTo,
+        debouncedMemo,
+        transparentReceiver ?? false,
+      ],
       queryFn: () =>
         wallet.maxSend({
           from,
           to: debouncedTo,
           amount: 0n,
           memo: debouncedMemo,
+          transparentReceiver,
         }),
       enabled: (max || short) && Boolean(debouncedTo),
       retry: false,

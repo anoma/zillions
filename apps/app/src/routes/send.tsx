@@ -18,7 +18,11 @@ import {
   type Problem,
   SubmitBlock,
 } from "../components/TransferForm";
-import { useAddressKind, useFreshAddress } from "../hooks/useAddresses";
+import {
+  useAddressKind,
+  useFreshAddress,
+  useTransparentReceiver,
+} from "../hooks/useAddresses";
 import { useAmountField } from "../hooks/useAmountField";
 import { useConfirming } from "../hooks/useConfirming";
 import { useGetBalance } from "../hooks/useGetBalance";
@@ -60,7 +64,15 @@ function SendRoute() {
 
   const from = transparentFrom ? "transparent" : "shielded";
   const toKind = useAddressKind(to);
-  const transparentTo = !isPaymentLink && toKind === "transparent";
+  // A unified address may carry a transparent receiver to pay instead of its
+  // shielded ones — what a transparent-only account's keys need.
+  const transparentReceiver = useTransparentReceiver(
+    isPaymentLink ? undefined : to,
+  );
+  const hasTransparentReceiver = transparentReceiver ?? false;
+  const transparentTo =
+    !isPaymentLink &&
+    (toKind === "transparent" || (transparentOnly && hasTransparentReceiver));
   // The fee depends on the recipient. A payment link has none, and until an
   // address is entered our own stands in, so Max and the fee still work.
   const standInTo = useFreshAddress() ?? "";
@@ -86,6 +98,7 @@ function SendRoute() {
       }),
       amount: typed > 0n ? typed + extra : typed,
       memo,
+      transparentReceiver: transparentOnly,
     },
     isMax,
     extra,
@@ -110,12 +123,14 @@ function SendRoute() {
   const hold = useConfirming(confirming, overBalance);
 
   // A transparent-only account (a Trezor's) pays transparent addresses only:
-  // its keys name no shielded receiver, and a payment link pays a shielded
-  // one. Blocked at the button, so no ceremony runs into the signing
-  // refusal the device's keys can't get past.
-  const blocked = transparentOnly && (isPaymentLink || toKind === "shielded");
-  const blockedMessage =
-    "This account's keys are transparent-only: it can pay transparent addresses only.";
+  // the device's firmware signs transparent bundles alone, so a payment
+  // link — which pays a shielded one-time address — and a recipient with no
+  // transparent receiver can't go. Blocked at the button, so no ceremony
+  // runs into the signing refusal.
+  const blocked =
+    transparentOnly &&
+    (isPaymentLink || (toKind === "shielded" && transparentReceiver === false));
+  const blockedMessage = "Trezor devices can only pay transparent addresses.";
 
   const onSubmit = () => {
     if (blocked) {

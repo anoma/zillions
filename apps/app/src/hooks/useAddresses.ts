@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import initZcore, { address_kind } from "@zillions/zcore";
+import initZcore, { address_kind, transparent_receiver } from "@zillions/zcore";
 import { useEffect, useState } from "react";
 import { keychain } from "../lib/keychain/keychain";
 import { NETWORK } from "../lib/wallet/config";
@@ -54,6 +54,26 @@ function addressKind(address: string | undefined) {
  */
 export const useAddressKind = (address: string | undefined) =>
   useQuery(addressKind(address)).data;
+
+function transparentReceiver(address: string | undefined) {
+  return queryOptions({
+    queryKey: ["transparentReceiver", NETWORK, address],
+    enabled: !!address,
+    staleTime: Infinity,
+    queryFn: async () => {
+      await initZcore();
+      return transparent_receiver(NETWORK, address!);
+    },
+  });
+}
+
+/**
+ * Whether `address` is a unified one carrying a transparent receiver to pay
+ * instead of the shielded ones zcore plans by default. False while that's
+ * worked out, with no address, or for any other kind.
+ */
+export const useTransparentReceiver = (address: string | undefined) =>
+  useQuery(transparentReceiver(address)).data;
 
 export function internalAddress(wallet: Wallet) {
   return queryOptions({
