@@ -9,6 +9,7 @@ import type { StageEntry } from "../hooks/useSubmitStage";
 import { SpinnerIcon } from "../icons/SpinnerIcon";
 import { AmountInput } from "./AmountInput";
 import { HeldFunds } from "./HeldFunds";
+import { Tooltip } from "./Tooltip";
 import { TotalRow } from "./PlannedFee";
 import { ActionButton } from "./ui/ActionButton";
 import type { Color } from "./ui/types";
@@ -255,6 +256,7 @@ export function SubmitBlock({
   color = "gold-button",
   stages,
   error,
+  blocked,
   confirming,
   children,
 }: {
@@ -264,22 +266,33 @@ export function SubmitBlock({
   color?: Extract<Color, "gold-button" | "black">;
   stages: StageEntry[];
   error?: string;
+  /** Why the send can't go, beyond pending: the button sits disabled with this as its tooltip. */
+  blocked?: string;
   confirming?: Confirming;
   children?: ReactNode;
 }) {
   const notice = !pending && confirming?.notice;
+  const button = (
+    <ActionButton
+      size="md"
+      className="w-full h-12"
+      backgroundColor={color}
+      textColor={color === "black" ? "white" : undefined}
+      disabled={pending || Boolean(blocked)}
+      aria-describedby={notice ? CONFIRMING_ID : undefined}
+    >
+      {pending ? pendingLabel : label}
+    </ActionButton>
+  );
   return (
     <div>
-      <ActionButton
-        size="md"
-        className="w-full h-12"
-        backgroundColor={color}
-        textColor={color === "black" ? "white" : undefined}
-        disabled={pending}
-        aria-describedby={notice ? CONFIRMING_ID : undefined}
-      >
-        {pending ? pendingLabel : label}
-      </ActionButton>
+      {blocked ? (
+        <Tooltip content={blocked} className="w-72">
+          {button}
+        </Tooltip>
+      ) : (
+        button
+      )}
       {children}
       <div id={CONFIRMING_ID} role="status">
         {notice && confirming && (

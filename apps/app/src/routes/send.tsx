@@ -109,7 +109,20 @@ function SendRoute() {
 
   const hold = useConfirming(confirming, overBalance);
 
+  // A transparent-only account (a Trezor's) pays transparent addresses only:
+  // its keys name no shielded receiver, and a payment link pays a shielded
+  // one. Blocked at the button, so no ceremony runs into the signing
+  // refusal the device's keys can't get past.
+  const blocked = transparentOnly && (isPaymentLink || toKind === "shielded");
+  const blockedMessage =
+    "This account's keys are transparent-only: it can pay transparent addresses only.";
+
   const onSubmit = () => {
+    if (blocked) {
+      setProblem({ field: "to", message: blockedMessage });
+      toRef.current?.focus();
+      return;
+    }
     const found = submitProblem({
       amount,
       missing: amountField.missing,
@@ -167,7 +180,12 @@ function SendRoute() {
     hold.reset();
   };
   const amountError = amountErrorOf(problem, overBalance, confirming, planned);
-  const toError = problem?.field === "to" ? problem.message : undefined;
+  const toError =
+    problem?.field === "to"
+      ? problem.message
+      : blocked
+        ? blockedMessage
+        : undefined;
   const formError = formErrorOf(
     problem,
     overBalance || confirming,
@@ -233,13 +251,15 @@ function SendRoute() {
         heading="To"
         htmlFor={isPaymentLink ? undefined : "send-to-address"}
         aside={
-          <PaymentLinkToggle
-            active={isPaymentLink}
-            onChange={(value) => {
-              setIsPaymentLink(value);
-              clear();
-            }}
-          />
+          !transparentOnly && (
+            <PaymentLinkToggle
+              active={isPaymentLink}
+              onChange={(value) => {
+                setIsPaymentLink(value);
+                clear();
+              }}
+            />
+          )
         }
       >
         {isPaymentLink ? (
@@ -291,6 +311,7 @@ function SendRoute() {
         color={transparent ? "black" : "gold-button"}
         stages={send.stages}
         error={formError}
+        blocked={blocked ? blockedMessage : undefined}
         confirming={{
           ...hold,
           waiting,
