@@ -104,8 +104,14 @@ const FINAL_SWAP_STATUSES = new Set<GetExecutionStatusResponse.status>([
   GetExecutionStatusResponse.status.FAILED,
 ]);
 
-/** A swap's status as history shows it, and which way it goes. */
-export type SwapStatus = GetExecutionStatusResponse & { outbound: boolean };
+/**
+ * A swap's status as history shows it, the way it goes, and the number of times
+ * it's been queried.
+ */
+export type SwapStatus = GetExecutionStatusResponse & {
+  outbound: boolean;
+  queries: number;
+};
 
 /** How long 1Click gets to answer for one swap before it's asked again later. */
 const SWAP_STATUS_TIMEOUT_MS = 10_000;
@@ -136,6 +142,16 @@ function isUnfinishedSwap(swap: StoredSwap): boolean {
   );
 }
 
+/** Check whether a given status is tracked. */
+export function isStatusTracked(swap: SwapStatus): boolean {
+  // Status is valid if it's still being updated
+  return (
+    swap.queries < MAX_STATUS_QUERIES ||
+    // Or if it has entered a terminal state
+    FINAL_SWAP_STATUSES.has(swap.status)
+  );
+}
+
 /**
  * `status` as history shows it: with the origin-chain hashes this wallet
  * recorded (its own send, before 1Click sees it) added once each. A new
@@ -145,6 +161,7 @@ function withLocalHashes(
   status: GetExecutionStatusResponse,
   local: TransactionDetails[],
   outbound: boolean,
+  queries: number,
 ) {
   const reported = status.swapDetails?.originChainTxHashes ?? [];
   const known = new Set(reported.map(({ hash }) => hash));
@@ -158,6 +175,7 @@ function withLocalHashes(
       ],
     },
     outbound,
+    queries,
   };
 }
 
@@ -703,6 +721,7 @@ export class Wallet {
               swap.status,
               swap.originChainTxHashes,
               swap.outbound,
+              swap.queries ?? 0,
             )
           : null;
       }),

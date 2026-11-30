@@ -11,7 +11,7 @@ import { useGetTransactionHistory } from "../hooks/useGetTransactionHistory";
 import { typeName } from "../lib/wallet/activity";
 import { ArrowsLeftRight } from "../icons/ArrowsLeftRight";
 import type { Activity } from "../lib/wallet/types";
-import type { SwapStatus } from "../lib/wallet/wallet";
+import { isStatusTracked, type SwapStatus } from "../lib/wallet/wallet";
 import { AddressBadge } from "./AddressBadge";
 import { PageError } from "./PageError";
 import { PageLoader } from "./PageLoader";
@@ -47,6 +47,12 @@ const SWAP_STATUS_DESCRIPTIONS: Record<
   [SwapState.REFUNDED]: "Swap failed, funds returned to refund address",
   [SwapState.FAILED]: "Swap encountered an error",
 };
+
+/**
+ * Shown in place of the last status once the wallet stopped asking 1Click
+ * about a swap that never finished: that status may no longer be true.
+ */
+const UNTRACKED_SWAP_DESCRIPTION = "Swap no longer tracked";
 
 /**
  * The summed `value` of the transactions in `activities` whose txid is among
@@ -221,7 +227,7 @@ function SwapRow({
   tokens,
   activities,
 }: {
-  swap: GetExecutionStatusResponse & { outbound: boolean };
+  swap: SwapStatus;
   tokens: TokenResponse[];
   activities: Activity[];
 }) {
@@ -271,7 +277,10 @@ function SwapRow({
       <div>
         <div>
           {/* A status newer than this build is shown as 1Click names it. */}
-          Swap: {SWAP_STATUS_DESCRIPTIONS[swap.status] ?? swap.status}
+          Swap:{" "}
+          {isStatusTracked(swap)
+            ? (SWAP_STATUS_DESCRIPTIONS[swap.status] ?? swap.status)
+            : UNTRACKED_SWAP_DESCRIPTION}
         </div>
         <div className="mt-0.5 text-xs text-gray-600">
           <time>
