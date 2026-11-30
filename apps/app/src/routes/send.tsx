@@ -318,13 +318,15 @@ function SendRoute() {
           verb: isPaymentLink ? "create the link" : "send",
         }}
       >
-        <PrivacyNotice
-          transparentFrom={transparentFrom}
-          transparentTo={transparentTo}
-          shieldedChange={
-            transparentFrom ? shieldedChangeOf(planned.plan.data) : 0n
-          }
-        />
+        {(isPaymentLink || toKind) && (
+          <PrivacyNotice
+            transparentFrom={transparentFrom}
+            transparentTo={transparentTo}
+            shieldedChange={
+              transparentFrom ? shieldedChangeOf(planned.plan.data) : 0n
+            }
+          />
+        )}
       </SubmitBlock>
     </FormPage>
   );
