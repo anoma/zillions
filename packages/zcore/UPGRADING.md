@@ -23,6 +23,11 @@ patches in `patches/` stop applying (Cargo only warns that a patch is
 unused): redo them for the new versions, or drop them if upstream has the
 change (`patches/README.md`).
 
+Orchard and Ironwood proofs come from Zakura's `zakura-orchard` and
+`zakura-pczt`, which have their own PCZT types: zcore hands them the PCZT as
+bytes and reads the proved one back. A bump of `pczt` or `zakura-pczt` must
+keep both reading the same encoding; `cargo test`'s prove tests fail if not.
+
 ## 2. Re-compare what zcore ports or mirrors
 
 | zcore                           | follows upstream                                                                | what to check                                                                                                                                          |

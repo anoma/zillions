@@ -698,7 +698,7 @@ pub(crate) fn prove(
 const CIRCUIT: OrchardCircuitVersion = OrchardCircuitVersion::PostNu6_3;
 
 // Building each takes seconds and they never change: kept for the instance's life.
-// Zakura's proving key, for its faster prover; upstream's verifying key checks its proofs.
+// Zakura's proving key, for its faster prover; Zcash `orchard`'s verifying key checks its proofs.
 static PROVING_KEY: OnceLock<zakura_orchard::circuit::ProvingKey> = OnceLock::new();
 static VERIFYING_KEY: OnceLock<VerifyingKey> = OnceLock::new();
 

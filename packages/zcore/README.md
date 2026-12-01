@@ -97,10 +97,10 @@ atomics (`-Z build-std`), which the pinned stable toolchain does under
 `RUSTC_BOOTSTRAP=1`.
 
 Orchard and Ironwood proofs come from [Zakura](https://zakura.com)'s Halo2
-prover (`zakura-orchard`, `zakura-pczt`), about 3× faster in wasm than
-upstream's. Only the proof step uses it: the PCZT crosses to Zakura's types as
-bytes and back, and upstream's verifying key checks every proof before the
-transaction is extracted.
+prover (`zakura-orchard`, `zakura-pczt`), about 3× faster in wasm than Zcash
+`orchard`'s. Only the proof step uses it: the PCZT crosses to Zakura's types as
+bytes and back, and Zcash `orchard`'s verifying key checks every proof before
+the transaction is extracted.
 
 Every tool is pinned: Rust in `rust-toolchain.toml`, and in `build.sh` the
 `wasm-bindgen` CLI (to `Cargo.lock`'s version) and binaryen's `wasm-opt` (with

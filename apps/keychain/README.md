@@ -69,6 +69,9 @@ WebAssembly in the extension: Zcash keys, addresses, finding notes, building,
 signing and proving, and the vault's Argon2id. The rest of the vault's crypto is
 WebCrypto (AES-256-GCM) and `@scure/bip39` (seed phrases).
 
+Orchard and Ironwood proofs use Zakura's Halo2 prover, about 3× faster than Zcash
+`orchard`'s; see [`packages/zcore/README.md`](../../packages/zcore/README.md).
+
 MV3 requires `'wasm-unsafe-eval'` in the extension CSP for it to instantiate;
 that is set in `wxt.config.ts`.
 
