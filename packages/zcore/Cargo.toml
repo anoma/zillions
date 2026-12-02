@@ -63,7 +63,7 @@ rand_core = "0.10"
 # wasm32 has no OS randomness: the browser's crypto supplies it. rand_core
 # 0.10 shares this getrandom, so the whole stack reads the same source.
 getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
-zcash_note_encryption = { package = "zakura-note-encryption", version = "5.4" }
+zcash_note_encryption = { package = "zakura-note-encryption", version = "=5.4.0" }
 sapling = { package = "zakura-sapling-crypto", version = "=5.4.0", default-features = false, features = ["std"] }
 # `circuit` is Zakura's prover + verifier; `backend-halo2` picks the Halo2
 # backend over Sensei's.
