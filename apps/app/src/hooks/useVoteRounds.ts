@@ -5,6 +5,8 @@ const voteRounds = queryOptions({
   queryKey: ["voteRounds"],
   queryFn: ({ signal }) => fetchRounds(signal),
   staleTime: 60_000,
+  // fetchRounds already falls back across servers; a retry would ask them all again.
+  retry: false,
 });
 
 const voteTally = (round: Round | undefined) =>
@@ -15,6 +17,8 @@ const voteTally = (round: Round | undefined) =>
     enabled: round?.status === "Closed",
     // A closed round's count never changes.
     staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
   });
 
 export function useVoteRounds() {

@@ -58,7 +58,11 @@ export type VotingConfig = {
   rounds: Record<string, RegistryEntry>;
 };
 
-type ChainOption = { index?: number; label: string; description?: string };
+type ChainOption = {
+  index?: number;
+  label: string;
+  description?: string;
+};
 
 type ChainProposal = {
   id: number;
@@ -236,6 +240,8 @@ function toOptions(options: ChainOption[]): VoteOption[] {
       );
 }
 
+const isTestTitle = (title = "") => /^\[test\]/i.test(title);
+
 /** The chain's round as shown; undefined for a test round or one that never opened. */
 export function toRound(
   chain: ChainRound,
@@ -243,7 +249,7 @@ export function toRound(
 ): Round | undefined {
   const status = statuses[chain.status];
   const title = chain.title ?? "";
-  if (!status || /^\[test\]/i.test(title)) return undefined;
+  if (!status || isTestTitle(title)) return undefined;
   return {
     id: hexFromBase64(chain.vote_round_id),
     title,
@@ -268,7 +274,12 @@ async function fetchFirst<T>(urls: string[], signal?: AbortSignal): Promise<T> {
   let error: unknown;
   for (const url of urls) {
     try {
-      const res = await fetch(url, { signal });
+      const res = await fetch(url, {
+        // A server that hangs would otherwise hold up the ones after it.
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+          : AbortSignal.timeout(15_000),
+      });
       if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
       return (await res.json()) as T;
     } catch (e) {
@@ -285,21 +296,99 @@ const fromServers = <T>(path: string, signal?: AbortSignal) =>
     signal,
   );
 
+/**
+ * A finished round never changes, so it's kept here once read: the chain's
+ * round list is about 1 MB, nearly all of it key-ceremony data this page
+ * doesn't use. Only the fields `toRound` reads are kept, and a round is still
+ * checked against the registry each time, as one fresh from the chain is.
+ */
+const roundCacheKey = "vote:closed-rounds";
+
+const slim = (r: ChainRound): ChainRound => ({
+  vote_round_id: r.vote_round_id,
+  title: r.title,
+  description: r.description,
+  status: r.status,
+  snapshot_height: r.snapshot_height,
+  vote_end_time: r.vote_end_time,
+  created_at_time: r.created_at_time,
+  ea_pk: r.ea_pk,
+  // A test round is only kept so it isn't read again; it's never shown.
+  proposals: isTestTitle(r.title) ? [] : r.proposals,
+});
+
+function cachedRounds(): Record<string, ChainRound> {
+  try {
+    return JSON.parse(localStorage.getItem(roundCacheKey) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+function cacheClosedRounds(rounds: Record<string, ChainRound>) {
+  const closed = Object.fromEntries(
+    Object.entries(rounds)
+      .filter(([, r]) => statuses[r.status] === "Closed")
+      .map(([id, r]) => [id, slim(r)]),
+  );
+  try {
+    localStorage.setItem(roundCacheKey, JSON.stringify(closed));
+  } catch {
+    // Full or blocked storage: the next visit reads the chain again.
+  }
+}
+
+/** Past this many unread rounds, one list beats a request per round. */
+const PER_ROUND_LIMIT = 3;
+
+/** The chain's rounds named by `ids`, by id; one the chain doesn't know is left out. */
+async function chainRounds(
+  ids: string[],
+  signal?: AbortSignal,
+): Promise<Record<string, ChainRound>> {
+  if (ids.length > PER_ROUND_LIMIT) {
+    const { rounds = [] } = await fromServers<{ rounds?: ChainRound[] }>(
+      "/rounds",
+      signal,
+    );
+    return Object.fromEntries(
+      rounds.map((r) => [hexFromBase64(r.vote_round_id), r]),
+    );
+  }
+  const found = await Promise.allSettled(
+    ids.map((id) =>
+      fromServers<{ round?: ChainRound | null }>(`/round/${id}`, signal).then(
+        ({ round }) => (round ? [[id, round] as const] : []),
+      ),
+    ),
+  );
+  // One the servers don't have is left out, as the list would; none answering is an outage.
+  if (found.every((f) => f.status === "rejected")) throw found[0].reason;
+  return Object.fromEntries(
+    found.flatMap((f) => (f.status === "fulfilled" ? f.value : [])),
+  );
+}
+
 /** Every signed round on the chain, newest first. */
 export async function fetchRounds(signal?: AbortSignal): Promise<Round[]> {
-  const [config, { rounds = [] }] = await Promise.all([
-    fetchFirst<VotingConfig>(votingConfigUrls, signal),
-    fromServers<{ rounds?: ChainRound[] }>("/rounds", signal),
-  ]);
+  const config = await fetchFirst<VotingConfig>(votingConfigUrls, signal);
+  const ids = Object.keys(config.rounds);
+  const cached = cachedRounds();
+  const unread = ids.filter((id) => !cached[id]);
+  const known = {
+    ...cached,
+    ...(unread.length ? await chainRounds(unread, signal) : {}),
+  };
+  if (unread.length) cacheClosedRounds(known);
+
   const shown = await Promise.all(
-    rounds.map(async (chain) => {
-      const id = hexFromBase64(chain.vote_round_id);
-      const entry = config.rounds[id];
-      if (!entry) return undefined;
+    ids.map(async (id) => {
+      const chain = known[id];
+      if (!chain) return undefined;
       const signers = await roundSigners(
         id,
         chain.ea_pk,
-        entry,
+        config.rounds[id],
         config.pir_layout,
       );
       return signers.length ? toRound(chain, signers) : undefined;
@@ -337,14 +426,38 @@ export function toTally({ results = [] }: ChainTally): Tally {
   return tally;
 }
 
-/** A round's results; empty until its votes are counted. */
+const tallyCacheKey = (roundId: string) => `vote:tally:${roundId}`;
+
+/** A closed round's results, kept once read: they never change. */
 export async function fetchTally(
   roundId: string,
   signal?: AbortSignal,
 ): Promise<Tally> {
-  return toTally(
-    await fromServers<ChainTally>(`/tally-results/${roundId}`, signal),
+  try {
+    const cached = localStorage.getItem(tallyCacheKey(roundId));
+    if (cached) return toTally(JSON.parse(cached));
+  } catch {
+    // Unreadable: read the chain instead.
+  }
+  const chain = await fromServers<ChainTally>(
+    `/tally-results/${roundId}`,
+    signal,
   );
+  const tally = toTally(chain);
+  // An empty count may be one not published yet; only a real one is final.
+  if (tally.size) {
+    try {
+      const results = chain.results?.map((r) => ({
+        proposal_id: r.proposal_id,
+        vote_decision: r.vote_decision,
+        total_value: r.total_value,
+      }));
+      localStorage.setItem(tallyCacheKey(roundId), JSON.stringify({ results }));
+    } catch {
+      // Full or blocked storage: the next visit reads the chain again.
+    }
+  }
+  return tally;
 }
 
 export type OptionResult = VoteOption & { zat: bigint; share: number };
