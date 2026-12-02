@@ -36,7 +36,7 @@ pub(crate) struct SendRequest {
     /// A binary memo, hex (a payment link's), instead of a text one.
     memo_hex: Option<String>,
     /// `"shielded"` or `"transparent"`: which balance pays. Within the
-    /// shielded one, upstream picks the pools.
+    /// shielded one, Zakura picks the pools. `"orchard"` is the migration's.
     from: String,
 }
 
@@ -140,17 +140,16 @@ fn draw_crossing(
     Ok(None)
 }
 
-/// Upstream's `propose_transfer` with our wallet in place of its storage.
+/// Zakura's `propose_transfer` with our wallet in place of its storage, which
+/// needs a full `WalletWrite`.
 ///
-/// Ported from zcash_client_backend 0.25.0 `data_api/wallet.rs` lines 777–950,
-/// which needs a full `WalletWrite`: a payment of a canonical ZIP 318
-/// denomination into Ironwood is first tried as a canonical crossing (one
-/// Orchard note, bucketed anchor) so it looks like a migration transfer, and
-/// only otherwise planned normally. Re-port on every librustzcash bump.
+/// A migration transfer (`from: "orchard"`) of a canonical ZIP 318
+/// denomination is first tried as a canonical crossing (one Orchard note,
+/// bucketed anchor), as zcash_client_backend 0.25.0 tried for every send.
+/// Zakura dropped that, so other sends are only planned normally.
 ///
-/// TODO: call upstream's `propose_transfer` instead once it takes only an
-/// `InputSource` (our `Wallet`); on every bump, check its bounds, or ask
-/// upstream for that variant.
+/// TODO: call Zakura's `propose_transfer` instead once it takes only an
+/// `InputSource` (our `Wallet`).
 fn propose(
     wallet: &Wallet,
     send: &SendRequest,
@@ -175,9 +174,11 @@ fn propose(
     )
     .with_transparent_change_policy(TransparentChangePolicy::TransparentChangeAllowed);
 
-    // The canonical-crossing attempt (upstream's `canonical_crossing_candidate`).
+    // The canonical-crossing attempt (zcash_client_backend 0.25.0's
+    // `canonical_crossing_candidate`).
     let nu6_3 = params.activation_height(NetworkUpgrade::Nu6_3);
     let candidate = params.is_nu_active(NetworkUpgrade::Nu6_3, target_height.into())
+        && send.from == "orchard"
         && request.payments().len() == 1
         && request.payments().values().all(|p| {
             p.amount()
@@ -930,6 +931,39 @@ pub(crate) mod tests {
         };
         let max = max_amount(wallet, &request).unwrap();
         propose(wallet, &request, Zatoshis::from_u64(max).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn only_a_migration_transfer_takes_the_crossing_shape() {
+        let amount = 5_000_000;
+        let fee = u64::from(
+            zcash_client_backend::fees::canonical_crossing_fee(
+                &Network::MainNetwork,
+                BlockHeight::from(TIP + 1),
+            )
+            .unwrap(),
+        );
+        // A note that funds the crossing alone, and one more an ordinary send
+        // needs for its higher fee.
+        let wallet = wallet(vec![
+            orchard_family_note("orchard", Scope::External, amount + fee, TIP - 400, 3),
+            orchard_family_note("orchard", Scope::External, 100_000, TIP - 400, 4),
+        ]);
+        let bucketed = |from: &str| {
+            let request = SendRequest {
+                to: crate::keys::fresh(&wallet.network, &wallet_ufvk()).unwrap(),
+                amount,
+                memo: None,
+                memo_hex: None,
+                from: from.into(),
+            };
+            let plan = propose(&wallet, &request, Zatoshis::from_u64(amount).unwrap()).unwrap();
+            let target = BlockHeight::from(plan.min_target_height());
+            crate::build::bucket(plan.steps().first(), &Network::MainNetwork, target).is_some()
+        };
+
+        assert!(bucketed("orchard"));
+        assert!(!bucketed("shielded"));
     }
 
     /// Plans `amount` from Orchard to our own address.
