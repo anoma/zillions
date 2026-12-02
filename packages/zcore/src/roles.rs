@@ -691,9 +691,24 @@ pub(crate) fn prove(
 
 const CIRCUIT: OrchardCircuitVersion = OrchardCircuitVersion::PostNu6_3;
 
-// Building each takes seconds and they never change: kept for the instance's life.
+// Building it takes seconds and it never changes: kept for the instance's life.
 static PROVING_KEY: OnceLock<ProvingKey> = OnceLock::new();
 static VERIFYING_KEY: OnceLock<VerifyingKey> = OnceLock::new();
+
+fn proving_key() -> &'static ProvingKey {
+    PROVING_KEY.get_or_init(|| {
+        let pk = ProvingKey::build(CIRCUIT).expect("PostNu6_3 can prove");
+        // Tables every later proof commits through: about 29 MiB kept, and
+        // built only by the threaded build.
+        pk.prepare_proving();
+        pk
+    })
+}
+
+/// The proving key's own copy: building one apart repeats key generation.
+fn verifying_key() -> &'static VerifyingKey {
+    VERIFYING_KEY.get_or_init(|| proving_key().verifying_key())
+}
 
 /// [`prove`], calling `stage` as each slow step starts; see [`prove_pczt`].
 fn prove_with(
@@ -714,8 +729,7 @@ fn prove_with(
         if PROVING_KEY.get().is_none() {
             stage("proving-key");
         }
-        let pk =
-            PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT).expect("PostNu6_3 can prove"));
+        let pk = proving_key();
         if prover.requires_orchard_proof() {
             stage("orchard-proof");
             prover = prover.create_orchard_proof(pk).map_err(to_pczt_error)?;
@@ -730,7 +744,7 @@ fn prove_with(
         .finalize_spends()
         .map_err(to_pczt_error)?;
     // Only when there's a Halo2 proof to check.
-    let vk = halo2.then(|| VERIFYING_KEY.get_or_init(|| VerifyingKey::build(CIRCUIT)));
+    let vk = halo2.then(verifying_key);
     let sapling_vks = sapling.map(|p| (p.spend.verifying_key(), p.output.verifying_key()));
     let mut extractor = TransactionExtractor::new(pczt);
     if let Some(vk) = vk {
@@ -853,8 +867,7 @@ pub fn prove_pczt(
 /// proofs to skip; seconds of work, so call it off the UI thread.
 #[wasm_bindgen]
 pub fn warm_prover() {
-    PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT).expect("PostNu6_3 can prove"));
-    VERIFYING_KEY.get_or_init(|| VerifyingKey::build(CIRCUIT));
+    verifying_key();
 }
 
 #[cfg(test)]
