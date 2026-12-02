@@ -130,8 +130,8 @@ export function RoundStatusLabel({
     );
   }
   return (
-    <span className="text-gray-600">
-      Closed{" "}
+    <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-black/5 text-gray-700">
+      Closed ·{" "}
       {new Date(round.endTime * 1000).toLocaleDateString(undefined, {
         month: "short",
         day: "numeric",
