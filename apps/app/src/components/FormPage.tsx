@@ -21,7 +21,7 @@ export function FormPage({
       <Card
         aria-labelledby={titleId}
         // Isolated so ActionButton's fill, painted at z-index -1, stays above the card.
-        className="isolate mx-auto max-w-120 flex flex-col gap-4"
+        className="isolate mx-auto max-w-2xl flex flex-col gap-4"
         onSubmit={
           onSubmit &&
           ((e) => {
