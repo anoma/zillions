@@ -56,15 +56,15 @@ pub extern "C" fn mac_split_loop(n: u32) -> u64 {
 
 #[no_mangle]
 pub extern "C" fn fp_mul(n: u32) -> u64 {
-    mul_loop::<zakura_pasta_curves::Fp>(n)
+    mul_loop::<pasta_curves::Fp>(n)
 }
 
 #[no_mangle]
 pub extern "C" fn fq_mul(n: u32) -> u64 {
-    mul_loop::<zakura_pasta_curves::Fq>(n)
+    mul_loop::<pasta_curves::Fq>(n)
 }
 
 #[no_mangle]
 pub extern "C" fn scalar_mul(n: u32) -> u64 {
-    mul_loop::<zakura_bls12_381::Scalar>(n)
+    mul_loop::<bls12_381::Scalar>(n)
 }
