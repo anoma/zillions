@@ -54,11 +54,13 @@ async function gh(path) {
 }
 
 // Any branch can run its own workflow code and upload under main's hash, so
-// production and main's deploy take only builds from pushes to main or production.
+// production and main's deploy take only builds from pushes to main or production,
+// or manual runs on them.
+const pushed = (run) => ["push", "workflow_dispatch"].includes(run.event);
 const trusted = (run) =>
   run.head_repository.full_name === repo &&
   (!strict ||
-    (run.event === "push" && ["main", "production"].includes(run.head_branch)));
+    (pushed(run) && ["main", "production"].includes(run.head_branch)));
 
 async function find() {
   const { artifacts } = await (
@@ -84,8 +86,7 @@ for (const start = Date.now(); !found; found = await find()) {
     (r) =>
       r.path === ".github/workflows/ci.yml" &&
       r.status !== "completed" &&
-      (r.head_sha === commit ||
-        (r.head_branch === "main" && r.event === "push")),
+      (r.head_sha === commit || (r.head_branch === "main" && pushed(r))),
   );
   const waited = Date.now() - start;
   // A fresh push's run can take a minute to show up.

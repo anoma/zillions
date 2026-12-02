@@ -3,8 +3,13 @@
   "release-type": "node",
   "include-component-in-tag": true,
   "bootstrap-sha": "8f06b7db724744241336f61e417c24dec720090f",
+  "plugins": ["node-workspace"],
   "packages": {
     "apps/app": {},
-    "apps/keychain": {}
+    "apps/keychain": {},
+    "packages/zcore": {
+      "component": "zcore",
+      "skip-changelog": true
+    }
   }
 }
