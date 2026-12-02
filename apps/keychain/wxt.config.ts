@@ -123,6 +123,12 @@ export default defineConfig({
           absoluteSrc: r("../../packages/zcore/pkg/zcore_bg.wasm"),
           relativeDest: "wasm/zcore_bg.wasm",
         },
+        // The prove worker's build where threads can't start: Firefox, or
+        // Chrome when they fail.
+        {
+          absoluteSrc: r("../../packages/zcore/pkg/prover/zcore_bg.wasm"),
+          relativeDest: "wasm/zcore_prover_bg.wasm",
+        },
         // Proving with Sapling needs them, and the Keychain fetches nothing
         // from the network: they ship inside the extension.
         {
@@ -253,7 +259,7 @@ export default defineConfig({
         name: "zcore-no-default-wasm-url",
         enforce: "pre",
         transform(code: string, id: string) {
-          if (!/\/zcore\/pkg\/(mt\/)?zcore\.js$/.test(id)) return;
+          if (!/\/zcore\/pkg\/((mt|prover)\/)?zcore\.js$/.test(id)) return;
           const fallback = "new URL('zcore_bg.wasm', import.meta.url)";
           if (!code.includes(fallback)) {
             this.error(`zcore.js no longer contains ${fallback}`);

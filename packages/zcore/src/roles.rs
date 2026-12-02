@@ -10,6 +10,7 @@ use orchard::note::Rho;
 use orchard::note_encryption::{
     DomainVersion, IronwoodVersion, NoteEncryptionDomain, OrchardVersion,
 };
+use pczt::roles::tx_extractor;
 use pczt::roles::verifier::{OrchardError, SaplingError};
 use pczt::roles::{
     combiner::Combiner, prover::Prover, signer::Signer, spend_finalizer::SpendFinalizer,
@@ -698,10 +699,29 @@ pub(crate) fn prove(
 const CIRCUIT: OrchardCircuitVersion = OrchardCircuitVersion::PostNu6_3;
 
 // Building each takes seconds and they never change: kept for the instance's life.
+#[cfg(feature = "zakura-prover")]
+static ZAKURA_PROVING_KEY: OnceLock<Result<zakura_orchard::circuit::ProvingKey, String>> =
+    OnceLock::new();
 static PROVING_KEY: OnceLock<ProvingKey> = OnceLock::new();
 static VERIFYING_KEY: OnceLock<VerifyingKey> = OnceLock::new();
 
+#[cfg(feature = "zakura-prover")]
+fn zakura_proving_key() -> Result<&'static zakura_orchard::circuit::ProvingKey, String> {
+    ZAKURA_PROVING_KEY
+        .get_or_init(|| {
+            zakura_orchard::circuit::ProvingKey::build(
+                zakura_orchard::circuit::OrchardCircuitVersion::PostNu6_3,
+            )
+            .map_err(to_pczt_error)
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
 /// [`prove`], calling `stage` as each slow step starts; see [`prove_pczt`].
+///
+/// With `zakura-prover`, Orchard and Ironwood are proved by Zakura's prover,
+/// then by upstream's when Zakura's fails or its proof doesn't verify.
 fn prove_with(
     pczt: Pczt,
     sapling: Option<&SaplingParams>,
@@ -715,30 +735,127 @@ fn prove_with(
             .create_sapling_proofs(&mut crate::rng(), &params.spend, &params.output)
             .map_err(to_pczt_error)?;
     }
-    let halo2 = prover.requires_orchard_proof() || prover.requires_ironwood_proof();
-    if halo2 {
-        if PROVING_KEY.get().is_none() {
-            stage("proving-key");
-        }
-        let pk = PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT));
-        if prover.requires_orchard_proof() {
-            stage("orchard-proof");
-            prover = prover
-                .create_orchard_proof(&mut crate::rng(), pk)
-                .map_err(to_pczt_error)?;
-        }
-        if prover.requires_ironwood_proof() {
-            stage("ironwood-proof");
-            prover = prover
-                .create_ironwood_proof(&mut crate::rng(), pk)
-                .map_err(to_pczt_error)?;
+    if !prover.requires_orchard_proof() && !prover.requires_ironwood_proof() {
+        return extract(prover.finish(), sapling, stage).map_err(Unextracted::into_message);
+    }
+    let pczt = prover.finish();
+    #[cfg(feature = "zakura-prover")]
+    {
+        let zakura = prove_halo2_with_zakura(&pczt, stage)
+            .map_err(Fallback::Yes)
+            .and_then(|proved| {
+                extract(proved, sapling, stage).map_err(Unextracted::fallback_reason)
+            });
+        match zakura {
+            Ok(extracted) => return Ok(extracted),
+            Err(Fallback::No(e)) => return Err(e),
+            Err(Fallback::Yes(why)) => warn(&format!(
+                "Zakura's proof failed ({why}); proving again with upstream's"
+            )),
         }
     }
+    let proved = prove_halo2_with_upstream(pczt, stage)?;
+    extract(proved, sapling, stage).map_err(Unextracted::into_message)
+}
+
+/// Whether a failed Zakura attempt is worth repeating with upstream's prover.
+#[cfg(feature = "zakura-prover")]
+enum Fallback {
+    Yes(String),
+    No(String),
+}
+
+/// Why a PCZT didn't extract: one of its Halo2 proofs is invalid, or anything else.
+enum Unextracted {
+    BadHalo2Proof(String),
+    Other(String),
+}
+
+impl Unextracted {
+    fn into_message(self) -> String {
+        match self {
+            Unextracted::BadHalo2Proof(e) | Unextracted::Other(e) => e,
+        }
+    }
+
+    /// Only a bad proof is Zakura's doing; anything else fails the same either way.
+    #[cfg(feature = "zakura-prover")]
+    fn fallback_reason(self) -> Fallback {
+        match self {
+            Unextracted::BadHalo2Proof(e) => Fallback::Yes(e),
+            Unextracted::Other(e) => Fallback::No(e),
+        }
+    }
+}
+
+/// `pczt` with its Orchard and Ironwood proofs from Zakura's prover. Combining
+/// keeps every field of ours and takes only what the prover added, so one it
+/// changed fails as a conflict.
+#[cfg(feature = "zakura-prover")]
+fn prove_halo2_with_zakura(
+    pczt: &Pczt,
+    stage: &mut dyn FnMut(&'static str),
+) -> Result<Pczt, String> {
+    let bytes = pczt.clone().serialize().map_err(to_pczt_error)?;
+    let mut prover = zakura_pczt::roles::prover::Prover::new(
+        zakura_pczt::Pczt::parse(&bytes).map_err(to_pczt_error)?,
+    );
+    if ZAKURA_PROVING_KEY.get().is_none() {
+        stage("proving-key");
+    }
+    let pk = zakura_proving_key()?;
+    if prover.requires_orchard_proof() {
+        stage("orchard-proof");
+        prover = prover.create_orchard_proof(pk).map_err(to_pczt_error)?;
+    }
+    if prover.requires_ironwood_proof() {
+        stage("ironwood-proof");
+        prover = prover.create_ironwood_proof(pk).map_err(to_pczt_error)?;
+    }
+    let proved =
+        Pczt::parse(&prover.finish().serialize().map_err(to_pczt_error)?).map_err(to_pczt_error)?;
+    Combiner::new(vec![pczt.clone(), proved])
+        .combine()
+        .map_err(to_pczt_error)
+}
+
+fn prove_halo2_with_upstream(
+    pczt: Pczt,
+    stage: &mut dyn FnMut(&'static str),
+) -> Result<Pczt, String> {
+    let mut prover = Prover::new(pczt);
+    if PROVING_KEY.get().is_none() {
+        stage("proving-key");
+    }
+    let pk = PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT));
+    if prover.requires_orchard_proof() {
+        stage("orchard-proof");
+        prover = prover
+            .create_orchard_proof(&mut crate::rng(), pk)
+            .map_err(to_pczt_error)?;
+    }
+    if prover.requires_ironwood_proof() {
+        stage("ironwood-proof");
+        prover = prover
+            .create_ironwood_proof(&mut crate::rng(), pk)
+            .map_err(to_pczt_error)?;
+    }
+    Ok(prover.finish())
+}
+
+/// Finalizes a proved PCZT and extracts its transaction, verifying every proof
+/// with upstream's keys first.
+fn extract(
+    pczt: Pczt,
+    sapling: Option<&SaplingParams>,
+    stage: &mut dyn FnMut(&'static str),
+) -> Result<(String, Vec<u8>), Unextracted> {
     stage("verifying");
-    let pczt = SpendFinalizer::new(prover.finish())
+    let pczt = SpendFinalizer::new(pczt)
         .finalize_spends()
-        .map_err(to_pczt_error)?;
+        .map_err(|e| Unextracted::Other(to_pczt_error(e)))?;
     // Only when there's a Halo2 proof to check.
+    let halo2 = pczt.orchard().zkproof().is_some() || pczt.ironwood().zkproof().is_some();
     let vk = halo2.then(|| VERIFYING_KEY.get_or_init(|| VerifyingKey::build(CIRCUIT)));
     let sapling_vks = sapling.map(|p| (p.spend.verifying_key(), p.output.verifying_key()));
     let mut extractor = TransactionExtractor::new(pczt);
@@ -748,12 +865,29 @@ fn prove_with(
     if let Some((spend_vk, output_vk)) = &sapling_vks {
         extractor = extractor.with_sapling(spend_vk, output_vk);
     }
-    let tx = extractor
-        .extract(&mut crate::rng())
-        .map_err(to_pczt_error)?;
+    let tx = extractor.extract(&mut crate::rng()).map_err(|e| match e {
+        tx_extractor::Error::Orchard(tx_extractor::OrchardError::InvalidProof)
+        | tx_extractor::Error::Ironwood(tx_extractor::OrchardError::InvalidProof) => {
+            Unextracted::BadHalo2Proof(to_pczt_error(e))
+        }
+        e => Unextracted::Other(to_pczt_error(e)),
+    })?;
     let mut raw = Vec::new();
-    tx.write(&mut raw).map_err(|e| e.to_string())?;
+    tx.write(&mut raw)
+        .map_err(|e| Unextracted::Other(e.to_string()))?;
     Ok((tx.txid().to_string(), raw))
+}
+
+#[cfg(all(feature = "zakura-prover", target_arch = "wasm32"))]
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console)]
+    fn warn(message: &str);
+}
+
+#[cfg(all(feature = "zakura-prover", not(target_arch = "wasm32")))]
+fn warn(message: &str) {
+    eprintln!("{message}");
 }
 
 fn parse(bytes: &[u8]) -> Result<Pczt, JsError> {
@@ -861,9 +995,13 @@ pub fn prove_pczt(
 }
 
 /// Builds the Halo2 proving and verifying keys now, for this instance's
-/// proofs to skip; seconds of work, so call it off the UI thread.
+/// proofs to skip; seconds of work, so call it off the UI thread. With
+/// `zakura-prover`, upstream's proving key is built only if a proof falls back.
 #[wasm_bindgen]
 pub fn warm_prover() {
+    #[cfg(feature = "zakura-prover")]
+    let _ = zakura_proving_key();
+    #[cfg(not(feature = "zakura-prover"))]
     PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT));
     VERIFYING_KEY.get_or_init(|| VerifyingKey::build(CIRCUIT));
 }
@@ -919,6 +1057,38 @@ mod tests {
         let combined =
             parse(&combine_pczts(&unsigned.serialize().unwrap(), &from_device).unwrap()).unwrap();
         prove(combined, None).unwrap();
+    }
+
+    /// Zakura proves, and the transaction extracts only after upstream's
+    /// verifying key has accepted the proof.
+    #[cfg(feature = "zakura-prover")]
+    #[test]
+    fn upstream_verifies_zakuras_ironwood_proof() {
+        let signed = sign(&MAIN, ironwood_send(), &SEED, 0).unwrap();
+        let proved = prove_halo2_with_zakura(&signed, &mut |_| {}).unwrap();
+        assert!(proved.ironwood().zkproof().is_some());
+        assert!(extract(proved, None, &mut |_| {}).is_ok());
+    }
+
+    /// A proof upstream rejects is told apart from other failures: that's
+    /// what sends a transaction back to upstream's prover.
+    #[cfg(feature = "zakura-prover")]
+    #[test]
+    fn a_proof_upstream_rejects_falls_back() {
+        let signed = sign(&MAIN, ironwood_send(), &SEED, 0).unwrap();
+        let proved = prove_halo2_with_zakura(&signed, &mut |_| {}).unwrap();
+        let proof = proved.ironwood().zkproof().clone().unwrap();
+        let broken = tamper(&proved, &proof[..64]);
+        assert!(matches!(
+            extract(broken, None, &mut |_| {}).map_err(Unextracted::fallback_reason),
+            Err(Fallback::Yes(_))
+        ));
+        assert!(matches!(
+            prove_halo2_with_upstream(signed, &mut |_| {})
+                .map_err(Unextracted::Other)
+                .and_then(|p| extract(p, None, &mut |_| {})),
+            Ok(_)
+        ));
     }
 
     /// `pczt` with one byte flipped inside the first copy of `part` on the

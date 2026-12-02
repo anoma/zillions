@@ -1,7 +1,7 @@
 # Patched curve crates
 
-`../patch-crates.sh` unpacks `pasta_curves` 0.6.1 and `bls12_381` 0.9.0 from
-crates.io into `../patched/`, checks them against `SHA256SUMS` (the same
+`../patch-crates.sh` unpacks `pasta_curves` 0.6.1, `bls12_381` 0.9.0 and
+`zakura-pasta-curves` 5.4.0 from crates.io into `../patched/`, checks them against `SHA256SUMS` (the same
 checksums Cargo.lock had for them), and applies the patch named after each.
 `[patch.crates-io]` in `../Cargo.toml` points there.
 
@@ -10,8 +10,10 @@ field multiplication) builds its 64×64→128-bit product from four 32-bit
 multiplications instead of a `u128` one. wasm has no wide multiply, so a
 `u128` product becomes a call to the compiler runtime's `__multi3`, which took
 46% of trial-decryption time. `pasta_curves` is Orchard and Ironwood's field,
-`bls12_381`'s scalar is Sapling's. The change applies on every target, so
-`cargo test` covers it natively too.
+`bls12_381`'s scalar is Sapling's, and `zakura-pasta-curves` is the field of
+the `zakura-prover` feature's prover, where the same patch takes about 28%
+off a Halo2 proof in Chrome. The change applies
+on every target, so `cargo test` covers it natively too.
 
 One chunk of 16,384 notes on an M1, crates.io → patched:
 
@@ -43,7 +45,7 @@ start the `field-bench` workflow from the Actions tab.
 ## Leaving
 
 The goal is the same change upstream, behind `cfg(target_arch = "wasm32")`:
-`zcash/pasta_curves` and `zkcrypto/bls12_381`. Before opening those PRs,
+`zcash/pasta_curves`, `zkcrypto/bls12_381` and `zakura-core/common`. Before opening those PRs,
 measure it on more devices: x86-64 Windows and Linux, phones. Once upstream
 releases it, delete this directory, `../patch-crates.sh`, the
 `[patch.crates-io]` section and `.github/workflows/field-bench.yml`, and bump

@@ -57,6 +57,10 @@ getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
 zcash_note_encryption = "0.5"
 sapling = { package = "sapling-crypto", version = "0.9", default-features = false, features = ["std"] }
 orchard = { version = "0.16", default-features = false, features = ["std", "circuit"] }
+# The `zakura-prover` feature's Orchard and Ironwood prover. Renamed: their
+# library names are `pczt` and `orchard`, like upstream's.
+zakura_pczt = { package = "zakura-pczt", version = "=0.1.0-rc9.1", default-features = false, features = ["orchard", "prover"], optional = true }
+zakura_orchard = { package = "zakura-orchard", version = "=5.4.0", default-features = false, features = ["backend-halo2", "wallet", "std", "circuit"], optional = true }
 # Pre-ZIP-212 Sapling notes carry their rcm as a scalar.
 jubjub = "0.11"
 ff = "0.14"
@@ -84,8 +88,13 @@ argon2 = { version = "0.6", default-features = false, features = ["alloc", "zero
 rayon = { version = "1", optional = true }
 
 [features]
+# Orchard and Ironwood proofs by the Zakura forks, 4-5x faster in wasm (a
+# 1-note send: 2.7 s to 0.6 s in Chrome, 11.8 s to 3.0 s in Firefox). They
+# only see the signed PCZT, and upstream orchard verifies what they prove.
+# Only the prover builds carry it: everything else stays 3 MB smaller.
+zakura-prover = ["dep:zakura_pczt", "dep:zakura_orchard"]
 # Halo2 and Groth16 proofs on a pool of workers sharing this module's memory.
-threads = ["dep:rayon", "orchard/multicore", "sapling/multicore"]
+threads = ["dep:rayon", "orchard/multicore", "sapling/multicore", "zakura-prover", "zakura_orchard/multicore"]
 
 [dev-dependencies]
 incrementalmerkletree = { version = "0.9", features = ["legacy-api"] }
@@ -100,3 +109,4 @@ postcard = { version = "1", default-features = false, features = ["alloc"] }
 [patch.crates-io]
 pasta_curves = { path = "patched/pasta_curves-0.6.1" }
 bls12_381 = { path = "patched/bls12_381-0.9.0" }
+zakura-pasta-curves = { path = "patched/zakura-pasta-curves-5.4.0" }

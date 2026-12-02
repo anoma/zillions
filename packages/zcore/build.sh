@@ -49,6 +49,11 @@ sysroot=$(rustc --print sysroot)
 rustc_commit=$(rustc -vV | sed -n 's/^commit-hash: //p')
 remap="--remap-path-prefix=$HOME=~ --remap-path-prefix=$PWD=. --remap-path-prefix=$sysroot/lib/rustlib/src/rust=/rustc/$rustc_commit"
 RUSTFLAGS="$remap" cargo build --lib --release --locked --target wasm32-unknown-unknown
+# pkg/prover, the prover where shared memory isn't (Firefox): single-threaded,
+# with Zakura's Orchard and Ironwood prover. pkg/ stays without it, for the
+# app and the Keychain's other workers.
+RUSTFLAGS="$remap" cargo build --lib --release --locked --target wasm32-unknown-unknown \
+    --features zakura-prover --target-dir target/prover
 # pkg/mt, the threaded prover. Shared memory needs std rebuilt with atomics
 # (-Z build-std), which RUSTC_BOOTSTRAP allows on the pinned stable toolchain.
 RUSTC_BOOTSTRAP=1 CFLAGS_wasm32_unknown_unknown="-matomics -mbulk-memory" \
@@ -61,6 +66,8 @@ RUSTC_BOOTSTRAP=1 CFLAGS_wasm32_unknown_unknown="-matomics -mbulk-memory" \
 rm -rf pkg
 "$tools/bin/wasm-bindgen" target/wasm32-unknown-unknown/release/zcore.wasm --out-dir pkg --target web
 "$tools/bin/wasm-bindgen" target/mt/wasm32-unknown-unknown/release/zcore.wasm --out-dir pkg/mt --target web
+"$tools/bin/wasm-bindgen" target/prover/wasm32-unknown-unknown/release/zcore.wasm --out-dir pkg/prover --target web
 "$wasm_opt" pkg/zcore_bg.wasm -o pkg/zcore_bg.wasm -O4
 "$wasm_opt" pkg/mt/zcore_bg.wasm -o pkg/mt/zcore_bg.wasm -O4
+"$wasm_opt" pkg/prover/zcore_bg.wasm -o pkg/prover/zcore_bg.wasm -O4
 node source-hash.mjs > pkg/.source-hash

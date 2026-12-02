@@ -39,7 +39,9 @@ jobs:
       - run: ./patch-crates.sh
       - run: cargo fmt --check
       # Release: the end-to-end tests build Halo2 keys and Groth16 proofs.
-      - run: cargo test --release --locked
+      # Zakura's prover is the one the Keychain runs; without it, only compile.
+      - run: cargo test --release --locked --features zakura-prover
+      - run: cargo check --locked --tests
 
   audit:
     runs-on: ubuntu-latest
@@ -54,7 +56,7 @@ jobs:
       # Cargo.lock, and cargo-audit skips packages without one. Give this
       # checkout's copy one, so advisories against their versions still show.
       - run: |
-          for crate in bls12_381 pasta_curves; do
+          for crate in bls12_381 pasta_curves zakura-pasta-curves; do
             perl -0pi -e 's|(\nname = "'"$crate"'"\nversion = "[^"]+"\n)|$1source = "registry+https://github.com/rust-lang/crates.io-index"\n|' Cargo.lock
             grep -A2 "^name = \"$crate\"$" Cargo.lock | grep -q '^source = ' || { echo "no source added for $crate"; exit 1; }
           done

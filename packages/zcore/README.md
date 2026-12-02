@@ -91,10 +91,22 @@ This builds `pkg/`. Run it once after cloning and again after any zcore change.
 
 `pkg/mt/` is a second build with the `threads` feature: Halo2 and Groth16
 proofs on a pool of workers sharing one memory. It needs a cross-origin
-isolated page, so only the Keychain's prover on Chrome loads it; Firefox and
-the app use `pkg/`. Shared memory means rebuilding the standard library with
-atomics (`-Z build-std`), which the pinned stable toolchain does under
-`RUSTC_BOOTSTRAP=1`.
+isolated page, so only the Keychain's prover on Chrome loads it. Shared
+memory means rebuilding the standard library with atomics (`-Z build-std`),
+which the pinned stable toolchain does under `RUSTC_BOOTSTRAP=1`.
+
+`pkg/prover/` is a third build, single-threaded with the `zakura-prover`
+feature, for the Keychain's prover where threads can't start (Firefox).
+
+Both prover builds prove Orchard and Ironwood with the Zakura forks
+(`zakura-pczt`, `zakura-orchard`), 4–5× faster in wasm than upstream's
+prover: a 1-note send's `prove_pczt` takes 0.56 s instead of 2.65 s in
+Chrome's offscreen document (7 threads), and 3.0 s instead of 11.8 s in
+Firefox (one thread), on an M1 Pro. Zakura sees only the
+signed PCZT; its proof must pass upstream orchard's verifying key before the
+transaction extracts, and if it fails, upstream's prover proves again.
+Sapling stays on upstream's prover. `pkg/` has no Zakura code: the app and the
+Keychain's other workers load it, and it's 3 MB smaller.
 
 Every tool is pinned: Rust in `rust-toolchain.toml`, and in `build.sh` the
 `wasm-bindgen` CLI (to `Cargo.lock`'s version) and binaryen's `wasm-opt` (with
@@ -103,7 +115,7 @@ CI builds with the same script (`.github/workflows/build-wasm.yml`), and
 Netlify and the keychain release ship CI's build
 (`scripts/fetch-zcore.mjs`, [docs/design/wasm-ci-build.md](../../docs/design/wasm-ci-build.md)).
 
-The build first runs `./patch-crates.sh`, which unpacks two patched curve crates
+The build first runs `./patch-crates.sh`, which unpacks three patched curve crates
 into `patched/` (see [patches/README.md](patches/README.md)). Cargo needs them,
 so run it once on a fresh checkout before any other `cargo` command, including
 rust-analyzer's.
@@ -111,7 +123,7 @@ rust-analyzer's.
 ## Test
 
 ```bash
-cargo test --release
+cargo test --release --features zakura-prover
 ```
 
 This includes end-to-end proofs for every pool. `./test-ziziphus.sh` also

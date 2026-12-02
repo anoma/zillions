@@ -7,7 +7,7 @@
  * proves with zcore's threaded build on a pool of workers, each another
  * instance of this script; elsewhere (Firefox), on this thread alone.
  */
-import initSingle, * as single from "@zillions/zcore";
+import initSingle, * as single from "@zillions/zcore/pkg/prover/zcore.js";
 import initThreaded, * as threaded from "@zillions/zcore/pkg/mt/zcore.js";
 import type { ProveStage } from "@zillions/types";
 
@@ -67,7 +67,7 @@ async function startThreads(): Promise<Prover> {
 }
 
 async function startSingle(): Promise<Prover> {
-  await initSingle({ module_or_path: wasmUrl("/wasm/zcore_bg.wasm") });
+  await initSingle({ module_or_path: wasmUrl("/wasm/zcore_prover_bg.wasm") });
   return single;
 }
 
