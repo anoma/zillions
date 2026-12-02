@@ -17,7 +17,7 @@ import type {
 const chain = vi.hoisted(() => ({
   sizes: { sapling: 0, orchard: 0, ironwood: 0 },
   hits: new Map<string, DecryptedNote[]>(),
-  /** Nullifier → where it was spent, as the indexer's `/spent` says. */
+  /** Nullifier → where it was spent: in every `/nullifiers` chunk read, placed as the indexer's `/spent` says. */
   spentAt: new Map<string, { height: number; tx_index: number }>(),
   sent: new Map<string, Sent[]>(),
   blocks: new Map<number, Block>(),
@@ -48,6 +48,13 @@ vi.mock("./config", () => ({ NETWORK: "test", SETUP_CHUNKS: chain.setup }));
 
 vi.mock("@zillions/zcore", () => ({
   default: vi.fn(async () => {}),
+  nullifiers_spent: vi.fn((_body: Uint8Array, nfs: Uint8Array) => ({
+    hits: nullifiers(nfs).flatMap((nf, i) =>
+      chain.spentAt.has(nf) ? [{ nf: i, index: 0 }] : [],
+    ),
+    count: chain.spentAt.size,
+    frozen: false,
+  })),
   parse_transaction: vi.fn(),
   // Test scripts are their address, as text.
   script_address: vi.fn((_network: string, script: Uint8Array) =>
@@ -103,6 +110,8 @@ vi.mock("./chain/indexer", async (actual) => ({
   ...(await actual<typeof import("./chain/indexer")>()),
   fetchTreeSizes: vi.fn(async () => chain.sizes),
   firstChunkFrom: vi.fn(async () => 0),
+  // Each chunk reads as the tail, holding every spent nullifier.
+  fetchNullifierChunk: vi.fn(async () => Uint8Array.of(1)),
   fetchSpent: vi.fn(async (_pool: Pool, nfs: Uint8Array) =>
     nullifiers(nfs).map((nf) => chain.spentAt.get(nf) ?? null),
   ),

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import type { ChunkRequest, DecryptedNote } from "./types";
+import type { ChunkRequest, DecryptedNote, Note } from "./types";
 
 const chain = vi.hoisted(() => ({
   ironwood: 0,
@@ -18,11 +18,15 @@ vi.mock("./chain/indexer", () => ({
   CHUNK_SIZE: 16_384,
   lastChunk: (size: number) => Math.ceil(size / 16_384) - 1,
   fetchTreeSizes: async () => ({ ironwood: chain.ironwood }),
-  fetchSpent: async (_pool: string, nfs: Uint8Array) => [
-    chain.spent.has(Array.from(nfs, (b) => b.toString(16)).join(""))
-      ? { height: 1, tx_index: 0 }
-      : null,
-  ],
+}));
+vi.mock("./shielded/spends", () => ({
+  checkSpends: async (notes: Note[]) => {
+    for (const n of notes) {
+      n.spend = chain.spent.has(n.nf_mine)
+        ? { status: "spent" }
+        : { status: "unspent" };
+    }
+  },
 }));
 vi.mock("./shielded/crawl", () => ({
   chunkChannel: () => ({

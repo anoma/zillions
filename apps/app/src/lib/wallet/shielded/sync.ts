@@ -30,7 +30,7 @@ import {
   type SyncPhase,
   type SyncProgress,
 } from "./phases";
-import { checkSpends } from "./spends";
+import { checkSpends, type NullifierTails } from "./spends";
 
 /** One run of shielded work, over `state`. */
 export type ShieldedRun = {
@@ -47,6 +47,8 @@ export type ShieldedRun = {
   /** Note and sent-output ids already held, so a re-read chunk can't double them. */
   applied: Set<string>;
   lookups: ReturnType<typeof chunkChannel>;
+  /** The nullifier tail chunks this run has read. */
+  tails: NullifierTails;
   signal: AbortSignal;
   /** New notes, sends or spends: their blocks are worth fetching now. */
   onFound: () => void;
@@ -112,7 +114,7 @@ function spendChecks(run: ShieldedRun, advance: () => void) {
     check: (notes: Note[]) => {
       if (!notes.length) return;
       checking = checking
-        .then(() => checkSpends(notes, run.signal))
+        .then(() => checkSpends(notes, run.signal, run.tails))
         .then(() => {
           run.onFound();
           advance();
@@ -376,7 +378,7 @@ export async function recoverSends(
   scan.sendsRead = [...done, ...read.map(([txId]) => txId)];
   // The crawl skips these notes once it reaches their chunk, so its spend check would too.
   if (found.length) {
-    await checkSpends(found, run.signal);
+    await checkSpends(found, run.signal, run.tails);
     run.onFound();
   }
 }
