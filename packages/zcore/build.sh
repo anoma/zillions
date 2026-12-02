@@ -14,17 +14,32 @@ case "$(uname -s)-$(uname -m)" in
     *) echo "error: no pinned binaryen for $(uname -sm)" >&2; exit 1 ;;
 esac
 
-# secp256k1-sys compiles C to wasm32. If the default clang can't target it
-# (e.g. Apple's system clang), fall back to a Homebrew LLVM that can.
-if ! echo 'int f(void){return 0;}' | "${CC:-clang}" --target=wasm32-unknown-unknown -x c -c - -o /dev/null 2>/dev/null; then
+# secp256k1-sys compiles C to wasm32 and archives it. If the default clang
+# can't target it (e.g. Apple's system clang), or the default ar can't hold
+# its objects (Apple's ar quietly drops them), fall back to a Homebrew LLVM
+# that can do both.
+probe=$(mktemp -d)
+trap 'rm -rf "$probe"' EXIT
+echo 'int f(void){return 0;}' > "$probe/f.c"
+wasm_c_ok() {
+    "${CC:-clang}" --target=wasm32-unknown-unknown -x c -c "$probe/f.c" \
+        -o "$probe/f.o" 2>/dev/null &&
+        "${AR:-ar}" rcs "$probe/f.a" "$probe/f.o" 2>/dev/null &&
+        [ "$("${AR:-ar}" t "$probe/f.a" 2>/dev/null | grep -c "f\.o$")" -ge 1 ]
+}
+if ! wasm_c_ok; then
     # `brew --prefix` prints the path even when llvm isn't installed.
     LLVM_PREFIX=$(brew --prefix llvm 2>/dev/null) && [ -x "$LLVM_PREFIX/bin/clang" ] || {
-        echo "error: clang cannot target wasm32 and Homebrew LLVM was not found." >&2
+        echo "error: clang or ar cannot build wasm32 C and Homebrew LLVM was not found." >&2
         echo "install it with: brew install llvm" >&2
         exit 1
     }
     export CC="$LLVM_PREFIX/bin/clang"
     export AR="$LLVM_PREFIX/bin/llvm-ar"
+    wasm_c_ok || {
+        echo "error: Homebrew LLVM's clang and llvm-ar cannot build wasm32 C." >&2
+        exit 1
+    }
 fi
 
 tools=$PWD/.tools

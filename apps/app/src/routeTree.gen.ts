@@ -16,6 +16,7 @@ import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as ReceiveRouteImport } from './routes/receive'
 import { Route as SendRouteImport } from './routes/send'
 import { Route as ShieldRouteImport } from './routes/shield'
+import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as UnshieldRouteImport } from './routes/unshield'
 import { Route as VoteRouteImport } from './routes/vote'
@@ -57,6 +58,11 @@ const ShieldRoute = ShieldRouteImport.update({
   path: '/shield',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SwapRoute = SwapRouteImport.update({
+  id: '/swap',
+  path: '/swap',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TransactionsRoute = TransactionsRouteImport.update({
   id: '/transactions',
   path: '/transactions',
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
   '/shield': typeof ShieldRoute
+  '/swap': typeof SwapRoute
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
   '/vote': typeof VoteRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
   '/shield': typeof ShieldRoute
+  '/swap': typeof SwapRoute
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
   '/vote': typeof VoteRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
   '/shield': typeof ShieldRoute
+  '/swap': typeof SwapRoute
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
   '/vote': typeof VoteRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/receive'
     | '/send'
     | '/shield'
+    | '/swap'
     | '/transactions'
     | '/unshield'
     | '/vote'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/receive'
     | '/send'
     | '/shield'
+    | '/swap'
     | '/transactions'
     | '/unshield'
     | '/vote'
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/receive'
     | '/send'
     | '/shield'
+    | '/swap'
     | '/transactions'
     | '/unshield'
     | '/vote'
@@ -179,6 +191,7 @@ export interface RootRouteChildren {
   ReceiveRoute: typeof ReceiveRoute
   SendRoute: typeof SendRoute
   ShieldRoute: typeof ShieldRoute
+  SwapRoute: typeof SwapRoute
   TransactionsRoute: typeof TransactionsRoute
   UnshieldRoute: typeof UnshieldRoute
   VoteRoute: typeof VoteRoute
@@ -237,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShieldRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/swap': {
+      id: '/swap'
+      path: '/swap'
+      fullPath: '/swap'
+      preLoaderRoute: typeof SwapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/transactions': {
       id: '/transactions'
       path: '/transactions'
@@ -283,6 +303,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReceiveRoute: ReceiveRoute,
   SendRoute: SendRoute,
   ShieldRoute: ShieldRoute,
+  SwapRoute: SwapRoute,
   TransactionsRoute: TransactionsRoute,
   UnshieldRoute: UnshieldRoute,
   VoteRoute: VoteRoute,
