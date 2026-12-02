@@ -4,10 +4,10 @@
 //! when it's due (docs/design/migration.md); a transfer is an ordinary send
 //! of its amount from its note, which `send.rs` plans as a crossing.
 //!
-//! Upstream (zcash_protocol 0.11 `zip318`, zcash_client_backend 0.25) has the
+//! Zakura (`zakura-protocol`'s `zip318`, `zakura-client-backend`) has the
 //! constants, the fee and the denomination series but no planner; this
-//! follows the ZIP's text on top of them. TODO: switch to upstream's planner
-//! if one lands.
+//! follows the ZIP's text on top of them. TODO: switch to Zakura's planner if
+//! one lands.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
