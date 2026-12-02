@@ -712,7 +712,7 @@ fn proving_key() -> &'static zakura_orchard::circuit::ProvingKey {
 }
 
 fn zakura_prove(pczt: Pczt, stage: &mut dyn FnMut(&'static str)) -> Result<Pczt, String> {
-    // Zakura's PCZT types are its own: the PCZT crosses as bytes.
+    // Same encoding, but `zakura_pczt::Pczt` is its own type with private fields: bytes are the only bridge.
     let bytes = pczt.serialize().map_err(to_pczt_error)?;
     let mut prover = zakura_pczt::roles::prover::Prover::new(
         zakura_pczt::Pczt::parse(&bytes).map_err(to_pczt_error)?,
