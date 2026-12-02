@@ -2,6 +2,7 @@ import {
   createFileRoute,
   Link,
   notFound,
+  useNavigate,
   useParams,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -9,11 +10,13 @@ import { LuLock } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import { PageError } from "../components/PageError";
 import { PageLoader } from "../components/PageLoader";
+import { ActionButton } from "../components/ui/ActionButton";
 import {
   focusRingClassName,
   sectionLabelClassName,
 } from "../components/ui/utils";
 import { OptionList, RoundStatusLabel } from "../components/vote/VoteResults";
+import { useBallot } from "../hooks/useBallot";
 import { useNow } from "../hooks/useNow";
 import { useVoteRounds, useVoteTally } from "../hooks/useVoteRounds";
 import { ExternalLinkIcon } from "../icons/ExternalLinkIcon";
@@ -28,6 +31,7 @@ import {
   type Round,
   signerNames,
 } from "../lib/vote";
+import { VOTING } from "../lib/voteMock";
 
 export const Route = createFileRoute("/vote_/$roundId/$proposalId")({
   component: ProposalRoute,
@@ -180,6 +184,9 @@ function ProposalPage({
                       ? "Voting has ended and the votes are being counted."
                       : "Votes stay encrypted until voting ends. Each option's total is published then."}
                 </p>
+                {VOTING && round.status === "Open" && (
+                  <ProposalVote round={round} proposal={proposal} />
+                )}
               </>
             )}
           </section>
@@ -216,6 +223,48 @@ function ProposalPage({
         </div>
       </div>
     </article>
+  );
+}
+
+/** This account's vote on the proposal, and the way into the ballot. */
+function ProposalVote({
+  round,
+  proposal,
+}: {
+  round: Round;
+  proposal: Proposal;
+}) {
+  const navigate = useNavigate();
+  const { ballot } = useBallot(round.id);
+  const picked = proposal.options.find(
+    (o) => o.index === (ballot.cast?.choices ?? ballot.choices)[proposal.id],
+  );
+
+  return (
+    <div className="mt-6 pt-6 border-t border-line flex flex-wrap items-center justify-between gap-4">
+      <p className="text-sm">
+        <span className="text-gray-600">
+          {ballot.cast ? "You voted" : "Your vote"}
+        </span>
+        <span className="block mt-0.5 font-medium">
+          {picked?.label ?? "None yet"}
+        </span>
+      </p>
+      {!ballot.cast && (
+        <ActionButton
+          size="sm"
+          onClick={() =>
+            navigate({
+              to: "/vote/$roundId/ballot",
+              params: { roundId: round.id },
+              search: { p: proposal.id },
+            })
+          }
+        >
+          {picked ? "Change your vote" : "Vote now"}
+        </ActionButton>
+      )}
+    </div>
   );
 }
 

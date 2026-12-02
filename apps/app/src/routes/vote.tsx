@@ -1,15 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { LuLock } from "react-icons/lu";
+import { LuCheck, LuLock } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import { PageError } from "../components/PageError";
 import { PageLoader } from "../components/PageLoader";
+import { ActionButton } from "../components/ui/ActionButton";
 import {
   focusRingClassName,
   inputClassName,
   textButtonClassName,
 } from "../components/ui/utils";
 import { RoundStatusLabel, ShareBar } from "../components/vote/VoteResults";
+import { useBallot } from "../hooks/useBallot";
 import { useNow } from "../hooks/useNow";
 import { useVoteRounds, useVoteTally } from "../hooks/useVoteRounds";
 import {
@@ -21,6 +23,7 @@ import {
   type Proposal,
   type Round,
 } from "../lib/vote";
+import { VOTING } from "../lib/voteMock";
 
 const statusFilters = ["all", "open", "closed"] as const;
 type StatusFilter = (typeof statusFilters)[number];
@@ -235,6 +238,7 @@ function RoundSection({
             : "Voting has ended. Results are published once the votes are counted."}
         </p>
       )}
+      {VOTING && round.status === "Open" && <BallotBar round={round} />}
       {tally.error && (
         <p role="alert" className="mt-2 text-xs text-red-700">
           Couldn't load the results: {tally.error.message}
@@ -280,6 +284,12 @@ function ProposalRow({
   const grouped = byStance(results);
   const leader = leadingOption(grouped);
   const closed = round.status === "Closed";
+  const { ballot } = useBallot(round.id);
+  const picked =
+    round.status === "Open" &&
+    proposal.options.find(
+      (o) => o.index === (ballot.cast?.choices ?? ballot.choices)[proposal.id],
+    );
 
   return (
     <Link
@@ -287,7 +297,7 @@ function ProposalRow({
       params={{ roundId: round.id, proposalId: String(proposal.id) }}
       className={twMerge(
         "grid gap-x-12 gap-y-4 items-center",
-        closed && "lg:grid-cols-[minmax(0,1fr)_16rem]",
+        (closed || picked) && "lg:grid-cols-[minmax(0,1fr)_16rem]",
         // The highlight bleeds into the margin, so the text stays in line with the poll's.
         "-mx-4 px-4 py-5 rounded-xl transition-colors duration-300 hover:bg-black/4",
         "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black",
@@ -306,6 +316,15 @@ function ProposalRow({
           )}
         </div>
       </div>
+      {picked && (
+        <span className="flex items-center gap-2 text-xs font-medium max-lg:ml-7">
+          <LuCheck aria-hidden="true" className="size-3.5 shrink-0 text-gold" />
+          <span className="sr-only">
+            {ballot.cast ? "You voted" : "Your pick"}:
+          </span>
+          {picked.label}
+        </span>
+      )}
       {closed &&
         (total > 0n ? (
           <div className="flex flex-col gap-2.5 max-lg:ml-7">
@@ -330,5 +349,44 @@ function ProposalRow({
           </span>
         ))}
     </Link>
+  );
+}
+
+/** Where this account's ballot stands in an open poll, and the way in. */
+function BallotBar({ round }: { round: Round }) {
+  const { ballot } = useBallot(round.id);
+  const count = round.proposals.length;
+  const voted = Object.keys(ballot.choices).length;
+
+  if (ballot.cast) {
+    return (
+      <p className="mt-6 inline-flex items-center gap-2.5 h-12 pl-3 pr-5 rounded-full bg-card shadow-xs text-sm font-medium">
+        <span className="size-6 rounded-full bg-gold/20 grid place-items-center">
+          <LuCheck aria-hidden="true" className="size-3.5" />
+        </span>
+        You voted on{" "}
+        {new Date(ballot.cast.at).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+        })}
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <ActionButton
+        href={`/vote/${round.id}/ballot`}
+        size="md"
+        className="min-w-48"
+      >
+        {voted ? "Continue voting" : "Vote now"}
+      </ActionButton>
+      {voted > 0 && (
+        <span className="text-sm text-gray-600 tabular-nums">
+          {voted} of {count} voted
+        </span>
+      )}
+    </div>
   );
 }

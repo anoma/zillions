@@ -22,6 +22,8 @@ import { Route as UnshieldRouteImport } from './routes/unshield'
 import { Route as VoteRouteImport } from './routes/vote'
 import { Route as TxIdRouteImport } from './routes/tx.$id'
 import { Route as VoteRoundIdProposalIdRouteImport } from './routes/vote_.$roundId.$proposalId'
+import { Route as VoteRoundIdBallotRouteImport } from './routes/vote_.$roundId.ballot'
+import { Route as VoteRoundIdReviewRouteImport } from './routes/vote_.$roundId.review'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +90,16 @@ const VoteRoundIdProposalIdRoute = VoteRoundIdProposalIdRouteImport.update({
   path: '/vote/$roundId/$proposalId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VoteRoundIdBallotRoute = VoteRoundIdBallotRouteImport.update({
+  id: '/vote_/$roundId/ballot',
+  path: '/vote/$roundId/ballot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VoteRoundIdReviewRoute = VoteRoundIdReviewRouteImport.update({
+  id: '/vote_/$roundId/review',
+  path: '/vote/$roundId/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +115,8 @@ export interface FileRoutesByFullPath {
   '/vote': typeof VoteRoute
   '/tx/$id': typeof TxIdRoute
   '/vote/$roundId/$proposalId': typeof VoteRoundIdProposalIdRoute
+  '/vote/$roundId/ballot': typeof VoteRoundIdBallotRoute
+  '/vote/$roundId/review': typeof VoteRoundIdReviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -118,6 +132,8 @@ export interface FileRoutesByTo {
   '/vote': typeof VoteRoute
   '/tx/$id': typeof TxIdRoute
   '/vote/$roundId/$proposalId': typeof VoteRoundIdProposalIdRoute
+  '/vote/$roundId/ballot': typeof VoteRoundIdBallotRoute
+  '/vote/$roundId/review': typeof VoteRoundIdReviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +150,8 @@ export interface FileRoutesById {
   '/vote': typeof VoteRoute
   '/tx/$id': typeof TxIdRoute
   '/vote_/$roundId/$proposalId': typeof VoteRoundIdProposalIdRoute
+  '/vote_/$roundId/ballot': typeof VoteRoundIdBallotRoute
+  '/vote_/$roundId/review': typeof VoteRoundIdReviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -151,6 +169,8 @@ export interface FileRouteTypes {
     | '/vote'
     | '/tx/$id'
     | '/vote/$roundId/$proposalId'
+    | '/vote/$roundId/ballot'
+    | '/vote/$roundId/review'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +186,8 @@ export interface FileRouteTypes {
     | '/vote'
     | '/tx/$id'
     | '/vote/$roundId/$proposalId'
+    | '/vote/$roundId/ballot'
+    | '/vote/$roundId/review'
   id:
     | '__root__'
     | '/'
@@ -181,6 +203,8 @@ export interface FileRouteTypes {
     | '/vote'
     | '/tx/$id'
     | '/vote_/$roundId/$proposalId'
+    | '/vote_/$roundId/ballot'
+    | '/vote_/$roundId/review'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,6 +221,8 @@ export interface RootRouteChildren {
   VoteRoute: typeof VoteRoute
   TxIdRoute: typeof TxIdRoute
   VoteRoundIdProposalIdRoute: typeof VoteRoundIdProposalIdRoute
+  VoteRoundIdBallotRoute: typeof VoteRoundIdBallotRoute
+  VoteRoundIdReviewRoute: typeof VoteRoundIdReviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -292,6 +318,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VoteRoundIdProposalIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vote_/$roundId/ballot': {
+      id: '/vote_/$roundId/ballot'
+      path: '/vote/$roundId/ballot'
+      fullPath: '/vote/$roundId/ballot'
+      preLoaderRoute: typeof VoteRoundIdBallotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vote_/$roundId/review': {
+      id: '/vote_/$roundId/review'
+      path: '/vote/$roundId/review'
+      fullPath: '/vote/$roundId/review'
+      preLoaderRoute: typeof VoteRoundIdReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -309,6 +349,8 @@ const rootRouteChildren: RootRouteChildren = {
   VoteRoute: VoteRoute,
   TxIdRoute: TxIdRoute,
   VoteRoundIdProposalIdRoute: VoteRoundIdProposalIdRoute,
+  VoteRoundIdBallotRoute: VoteRoundIdBallotRoute,
+  VoteRoundIdReviewRoute: VoteRoundIdReviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
