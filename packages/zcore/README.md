@@ -7,9 +7,9 @@ Orchard and Ironwood (NU6.3).
 
 It's stateless: no database, no network, no sync loop. The caller fetches
 chain data, keeps the wallet's state, and passes in what each call needs.
-Cryptography and wallet policy (note selection, fees, change) come from
-librustzcash rather than being re-implemented; see
-[UPGRADING.md](UPGRADING.md).
+Cryptography and wallet policy (note selection, fees, change) come from the
+Zakura crates, librustzcash's Rust implementation, rather than being
+re-implemented; see [UPGRADING.md](UPGRADING.md).
 
 ## Use
 

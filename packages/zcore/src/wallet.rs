@@ -14,8 +14,7 @@ use transparent::keys::TransparentKeyScope;
 use zcash_client_backend::data_api::wallet::input_selection::LockFilter;
 use zcash_client_backend::data_api::wallet::{ConfirmationsPolicy, TargetHeight};
 use zcash_client_backend::data_api::{
-    AccountMeta, ChangeReceivers, InputSource, NoteFilter, ReceivedNotes, TargetValue,
-    TransparentChangeKind,
+    AccountMeta, InputSource, NoteFilter, ReceivedNotes, TargetValue,
 };
 use zcash_client_backend::fees::StandardFeeRule;
 use zcash_client_backend::wallet::{Note, ReceivedNote, WalletTransparentOutput};
@@ -298,16 +297,6 @@ impl InputSource for Wallet {
     type AccountId = u32;
     type NoteRef = u32;
 
-    /// Every kind: planning has no viewing key to read them from, and
-    /// [`crate::build::pczt`] refuses change to a pool the account has no key for.
-    fn get_change_receivers(&self, _account: u32) -> Result<ChangeReceivers, String> {
-        Ok(ChangeReceivers::new(
-            true,
-            true,
-            Some(TransparentChangeKind::P2pkh),
-        ))
-    }
-
     fn get_spendable_note(
         &self,
         txid: &TxId,
@@ -320,13 +309,6 @@ impl InputSource for Wallet {
             .pool(protocol)
             .into_iter()
             .find(|n| n.txid() == txid && u32::from(n.output_index()) == index))
-    }
-
-    fn anchor_computable(&self, _: ShieldedPool, _: BlockHeight) -> Result<bool, String> {
-        // Only asked for a ZIP 318 bucket anchor: the app fetches
-        // lightwalletd's tree there and the tip is rebuilt at its size
-        // (`build::PoolTree::tip`).
-        Ok(true)
     }
 
     fn select_spendable_notes(

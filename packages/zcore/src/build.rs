@@ -392,7 +392,7 @@ pub(crate) fn pczt<N>(
         }
     }
 
-    let account = ufvk.p2pkh();
+    let account = ufvk.transparent();
     let mut transparent_inputs = Vec::new();
     for input in step.transparent_inputs() {
         let (_, scope, index) = wallet
@@ -481,7 +481,7 @@ pub(crate) fn pczt<N>(
             }
             (Address::Sapling(to), _) => {
                 builder
-                    .add_sapling_output::<Infallible>(ovk.map(Into::into), *to, amount, memo)
+                    .add_sapling_output::<Infallible>(ovk.map(Into::into), to, amount, memo)
                     .map_err(|e| format!("{e:?}"))?;
                 sapling_outputs.push(encoded);
             }
@@ -574,7 +574,7 @@ pub(crate) fn pczt<N>(
     let pczt = Creator::build_from_parts(built.pczt_parts)
         .ok_or("transaction version has no PCZT form")?;
     let pczt = IoFinalizer::new(pczt)
-        .finalize_io(&mut crate::rng())
+        .finalize_io()
         .map_err(|e| format!("{e:?}"))?;
 
     // Where each spend's key sits, so the keychain can find it, and where
@@ -763,7 +763,7 @@ pub(crate) fn claim(
     let pczt = Creator::build_from_parts(built.pczt_parts)
         .ok_or("transaction version has no PCZT form")?;
     let pczt = IoFinalizer::new(pczt)
-        .finalize_io(&mut crate::rng())
+        .finalize_io()
         .map_err(|e| format!("{e:?}"))?;
 
     // The builder signs its own dummy spends; the real one is left to the link.
@@ -783,7 +783,7 @@ pub(crate) fn claim(
     let mut signer = pczt::roles::signer::Signer::new(pczt).map_err(|e| format!("{e:?}"))?;
     for i in real {
         signer
-            .sign_ironwood(&mut crate::rng(), i, &ask)
+            .sign_ironwood(i, &ask)
             .map_err(|e| format!("{e:?}"))?;
     }
     Ok(signer.finish())
@@ -996,7 +996,7 @@ pub(crate) mod tests {
         let network = Network::MainNetwork;
         let usk = UnifiedSpendingKey::from_seed(&network, &SEED, zip32::AccountId::ZERO).unwrap();
         let key = if internal {
-            usk.sapling().derive_internal().unwrap()
+            usk.sapling().derive_internal()
         } else {
             usk.sapling().clone()
         };

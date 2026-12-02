@@ -10,6 +10,7 @@
 //! if one lands.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 
 use nonempty::NonEmpty;
 use rand_core::Rng;
@@ -244,9 +245,20 @@ pub(crate) fn preparation(
     let activation = network
         .activation_height(NetworkUpgrade::Nu6_3)
         .ok_or("NU6.3 isn't scheduled on this network")?;
-    let policy = ConfirmationsPolicy::MIN
-        .bucketed(zip318(&network).anchor_grid(), target, activation)
+    // zakura dropped `ConfirmationsPolicy::bucketed`; the anchor height is the
+    // caller's choice now. Take the newest boundary but one: ZIP 318 draws an
+    // anchor age in `[1, ANCHOR_AGE_CAP]` boundaries behind the most recent
+    // one, and age 1 is the modal draw under the migration's `Geometric(1/2)`.
+    // The confirmations then land `MIN.anchor_height` on that boundary —
+    // zakura's anchor sits one below upstream's for the same policy.
+    let grid = zip318(&network).anchor_grid();
+    let boundary = grid
+        .boundary_before(grid.boundary_at_or_below(ConfirmationsPolicy::MIN.anchor_height(target)))
+        .filter(|boundary| *boundary > activation)
         .ok_or("no bucket boundary to anchor to yet")?;
+    let trusted = NonZeroU32::new(u32::from(target) - 1 - u32::from(boundary))
+        .ok_or("no bucket boundary to anchor to yet")?;
+    let policy = ConfirmationsPolicy::new(trusted, trusted, true).map_err(|e| format!("{e:?}"))?;
     let fee = preparation_fee(&network, height)?;
     let transfer_fee = transfer_fee(&network, height)?;
 
