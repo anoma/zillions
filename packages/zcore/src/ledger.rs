@@ -4,9 +4,9 @@
 
 use std::convert::Infallible;
 
-use ff::PrimeField;
 use pczt::roles::signer::{Signer, SpendAuthSignature};
 use pczt::roles::updater::Updater;
+
 use pczt::roles::verifier::Verifier;
 use pczt::Pczt;
 use serde::{Deserialize, Serialize};
@@ -186,7 +186,7 @@ fn actions(
                         .ok_or_else(|| missing("spent rseed"))?
                         .as_bytes(),
                 ),
-                alpha: bytes(spend.alpha().ok_or_else(|| missing("alpha"))?.to_repr()),
+                alpha: bytes(spend.alpha().ok_or_else(|| missing("alpha"))?.to_bytes()),
                 signing_path,
                 seed_fingerprint: bytes(seed_fingerprint),
                 cmx: bytes(output.cmx().to_bytes()),

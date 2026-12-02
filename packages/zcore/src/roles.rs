@@ -24,8 +24,8 @@ use wasm_bindgen::prelude::*;
 use zcash_keys::address::{Address, UnifiedAddress};
 use zcash_keys::keys::{UnifiedFullViewingKey, UnifiedSpendingKey};
 use zcash_note_encryption::{
-    note_bytes::NoteBytesData, try_output_recovery_with_ock, try_output_recovery_with_pkd_esk,
-    Domain, EphemeralKeyBytes, OutgoingCipherKey, ShieldedOutput, OUT_CIPHERTEXT_SIZE,
+    try_output_recovery_with_ock, try_output_recovery_with_pkd_esk, Domain, EphemeralKeyBytes,
+    OutgoingCipherKey, ShieldedOutput, ENC_CIPHERTEXT_SIZE, OUT_CIPHERTEXT_SIZE,
 };
 use zcash_protocol::consensus::{Network, NetworkConstants, Parameters};
 use zeroize::Zeroizing;
@@ -60,9 +60,7 @@ pub(crate) fn sign(
     let ours = |derivation: Option<AccountId>| derivation == Some(account);
 
     let sapling_external = usk.sapling().clone();
-    let sapling_internal = sapling_external
-        .derive_internal()
-        .ok_or("this Sapling key has no internal key")?;
+    let sapling_internal = sapling_external.derive_internal();
     let sapling_keys = [
         (Scope::External, &sapling_external),
         (Scope::Internal, &sapling_internal),
@@ -150,7 +148,7 @@ pub(crate) fn sign(
         .update_sapling_with(|mut updater| {
             for (i, key) in &sapling_spends {
                 updater.update_spend_with(*i, |mut spend| {
-                    spend.set_proof_generation_key(key.expsk().proof_generation_key())
+                    spend.set_proof_generation_key(key.expsk.proof_generation_key())
                 })?;
             }
             Ok(())
@@ -168,19 +166,15 @@ pub(crate) fn sign(
     }
     for (i, key) in &sapling_spends {
         signer
-            .sign_sapling(&mut crate::rng(), *i, key.expsk().ask())
+            .sign_sapling(*i, &key.expsk.ask)
             .map_err(to_pczt_error)?;
     }
     let ask = orchard::keys::SpendAuthorizingKey::from(usk.orchard());
     for i in orchard_spends {
-        signer
-            .sign_orchard(&mut crate::rng(), i, &ask)
-            .map_err(to_pczt_error)?;
+        signer.sign_orchard(i, &ask).map_err(to_pczt_error)?;
     }
     for i in ironwood_spends {
-        signer
-            .sign_ironwood(&mut crate::rng(), i, &ask)
-            .map_err(to_pczt_error)?;
+        signer.sign_ironwood(i, &ask).map_err(to_pczt_error)?;
     }
     Ok(signer.finish())
 }
@@ -243,16 +237,16 @@ pub(crate) fn payee(
 ) -> Result<String, String> {
     let Some(claimed) = user_address else {
         return Ok(match to {
-            Receiver::Orchard(r) => UnifiedAddress::from_receivers(Some(r), None, None, None, None)
+            Receiver::Orchard(r) => UnifiedAddress::from_receivers(Some(r), None, None)
                 .ok_or("an Orchard receiver makes no address")?
                 .encode(network),
-            Receiver::Sapling(r) => Address::Sapling(Box::new(r)).encode(network),
+            Receiver::Sapling(r) => Address::Sapling(r).encode(network),
         });
     };
     let holds = match (Address::decode(network, claimed), to) {
         (Some(Address::Unified(ua)), Receiver::Orchard(r)) => ua.orchard() == Some(&r),
         (Some(Address::Unified(ua)), Receiver::Sapling(r)) => ua.sapling() == Some(&r),
-        (Some(Address::Sapling(pa)), Receiver::Sapling(r)) => *pa == r,
+        (Some(Address::Sapling(pa)), Receiver::Sapling(r)) => pa == r,
         _ => false,
     };
     if holds {
@@ -269,7 +263,7 @@ pub(crate) fn payee(
 /// derives (ZIP 212) toward its receiver, so it works for any receiver, in
 /// the pool's `domain`, which also refuses another pool's note version. With
 /// an `ock`, the outgoing ciphertext must recover the note as well.
-fn delivers<D: Domain, O: ShieldedOutput<D>>(
+fn delivers<D: Domain, O: ShieldedOutput<D, ENC_CIPHERTEXT_SIZE>>(
     domain: &D,
     note: &D::Note,
     output: &O,
@@ -352,7 +346,7 @@ fn extract_orchard_outputs_from_pczt_bundle<V: DomainVersion>(
             let sent = FullOutput {
                 eph_key: EphemeralKeyBytes(encrypted.epk_bytes),
                 cm: *output.cmx(),
-                enc: NoteBytesData(encrypted.enc_ciphertext.0),
+                enc: encrypted.enc_ciphertext,
             };
             let domain = NoteEncryptionDomain::<V>::for_pczt_action(action);
             if !delivers(
@@ -410,7 +404,7 @@ fn extract_sapling_outputs_from_pczt_bundle(
             let sent = FullOutput {
                 eph_key: output.ephemeral_key().clone(),
                 cm: *output.cmu(),
-                enc: NoteBytesData(*output.enc_ciphertext()),
+                enc: *output.enc_ciphertext(),
             };
             let domain = SaplingDomain::new(Zip212Enforcement::On);
             if !delivers(&domain, &note, &sent, output.ock(), output.out_ciphertext()) {
@@ -500,7 +494,7 @@ fn transparent_outputs(
         .map_err(to_pczt_error)?;
     let coin = network.network_type().coin_type();
     let ours = |paths: &[([u8; 33], Vec<bip32::ChildNumber>)]| -> Option<(String, ChangePath)> {
-        let account = ufvk.p2pkh()?;
+        let account = ufvk.transparent()?;
         paths.iter().find_map(|(pubkey, path)| {
             let [purpose, coin_type, account_index, scope, index] = path[..] else {
                 return None;
@@ -697,9 +691,24 @@ pub(crate) fn prove(
 
 const CIRCUIT: OrchardCircuitVersion = OrchardCircuitVersion::PostNu6_3;
 
-// Building each takes seconds and they never change: kept for the instance's life.
+// Building it takes seconds and it never changes: kept for the instance's life.
 static PROVING_KEY: OnceLock<ProvingKey> = OnceLock::new();
 static VERIFYING_KEY: OnceLock<VerifyingKey> = OnceLock::new();
+
+fn proving_key() -> &'static ProvingKey {
+    PROVING_KEY.get_or_init(|| {
+        let pk = ProvingKey::build(CIRCUIT).expect("PostNu6_3 can prove");
+        // Tables every later proof commits through: about 29 MiB kept, and
+        // built only by the threaded build.
+        pk.prepare_proving();
+        pk
+    })
+}
+
+/// The proving key's own copy: building one apart repeats key generation.
+fn verifying_key() -> &'static VerifyingKey {
+    VERIFYING_KEY.get_or_init(|| proving_key().verifying_key())
+}
 
 /// [`prove`], calling `stage` as each slow step starts; see [`prove_pczt`].
 fn prove_with(
@@ -712,7 +721,7 @@ fn prove_with(
         stage("sapling-proofs");
         let params = sapling.ok_or("Sapling proofs need the Sapling parameters")?;
         prover = prover
-            .create_sapling_proofs(&mut crate::rng(), &params.spend, &params.output)
+            .create_sapling_proofs(&params.spend, &params.output)
             .map_err(to_pczt_error)?;
     }
     let halo2 = prover.requires_orchard_proof() || prover.requires_ironwood_proof();
@@ -720,18 +729,14 @@ fn prove_with(
         if PROVING_KEY.get().is_none() {
             stage("proving-key");
         }
-        let pk = PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT));
+        let pk = proving_key();
         if prover.requires_orchard_proof() {
             stage("orchard-proof");
-            prover = prover
-                .create_orchard_proof(&mut crate::rng(), pk)
-                .map_err(to_pczt_error)?;
+            prover = prover.create_orchard_proof(pk).map_err(to_pczt_error)?;
         }
         if prover.requires_ironwood_proof() {
             stage("ironwood-proof");
-            prover = prover
-                .create_ironwood_proof(&mut crate::rng(), pk)
-                .map_err(to_pczt_error)?;
+            prover = prover.create_ironwood_proof(pk).map_err(to_pczt_error)?;
         }
     }
     stage("verifying");
@@ -739,7 +744,7 @@ fn prove_with(
         .finalize_spends()
         .map_err(to_pczt_error)?;
     // Only when there's a Halo2 proof to check.
-    let vk = halo2.then(|| VERIFYING_KEY.get_or_init(|| VerifyingKey::build(CIRCUIT)));
+    let vk = halo2.then(verifying_key);
     let sapling_vks = sapling.map(|p| (p.spend.verifying_key(), p.output.verifying_key()));
     let mut extractor = TransactionExtractor::new(pczt);
     if let Some(vk) = vk {
@@ -748,9 +753,7 @@ fn prove_with(
     if let Some((spend_vk, output_vk)) = &sapling_vks {
         extractor = extractor.with_sapling(spend_vk, output_vk);
     }
-    let tx = extractor
-        .extract(&mut crate::rng())
-        .map_err(to_pczt_error)?;
+    let tx = extractor.extract().map_err(to_pczt_error)?;
     let mut raw = Vec::new();
     tx.write(&mut raw).map_err(|e| e.to_string())?;
     Ok((tx.txid().to_string(), raw))
@@ -864,8 +867,7 @@ pub fn prove_pczt(
 /// proofs to skip; seconds of work, so call it off the UI thread.
 #[wasm_bindgen]
 pub fn warm_prover() {
-    PROVING_KEY.get_or_init(|| ProvingKey::build(CIRCUIT));
-    VERIFYING_KEY.get_or_init(|| VerifyingKey::build(CIRCUIT));
+    verifying_key();
 }
 
 #[cfg(test)]
@@ -943,7 +945,7 @@ mod tests {
                     if output.value().is_some_and(|v| v.inner() > 0) {
                         let note = output.encrypted_note();
                         found.push((
-                            note.enc_ciphertext.0.to_vec(),
+                            note.enc_ciphertext.to_vec(),
                             note.out_ciphertext.to_vec(),
                             output.ock().is_some(),
                         ));
@@ -1039,7 +1041,7 @@ mod tests {
     fn send_to_own(scope: u32, index: u32, path: Vec<u32>) -> Pczt {
         let (wallet, trees, _) = wallet_and_trees("ironwood", 200_000);
         let pubkey = ufvk()
-            .p2pkh()
+            .transparent()
             .unwrap()
             .derive_address_pubkey(
                 TransparentKeyScope::custom(scope).unwrap(),

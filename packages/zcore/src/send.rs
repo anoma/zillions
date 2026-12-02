@@ -187,7 +187,7 @@ fn propose(
         zcash_client_backend::fees::canonical_crossing_fee(&params, target_height.into()).ok();
     let orchard_only = SpendPolicy::shielded_pools([ShieldedPool::Orchard])
         .with_locked_input_policy(spend_policy.locked_input_policy().clone())
-        .with_note_selection(NoteSelection::PreferSingle);
+        .with_note_selection(NoteSelection::PreferConsolidation);
     // A crossing anchored at `boundary`, if one note mined by then funds it.
     let crossing_at = |boundary: BlockHeight| -> Result<Option<WalletProposal>, String> {
         let Some(bucketed) = at_boundary(policy, target_height, boundary) else {
@@ -198,7 +198,6 @@ fn propose(
             wallet,
             target_height,
             boundary,
-            &zip318,
             bucketed,
             ACCOUNT,
             request.clone(),
@@ -232,7 +231,6 @@ fn propose(
                 wallet,
                 target_height,
                 anchor_height,
-                &zip318,
                 policy,
                 ACCOUNT,
                 request,
@@ -242,9 +240,6 @@ fn propose(
             )
             .map_err(|e| e.to_string())?,
     };
-    proposal
-        .check_transaction_size()
-        .map_err(|e| e.to_string())?;
     check_block_limits(&params, target_height.into(), &proposal)?;
     Ok(proposal)
 }
@@ -316,13 +311,9 @@ fn propose_shield(
             ACCOUNT,
             target_height,
             policy.anchor_height(target_height),
-            &crate::migration::zip318(&params),
             policy,
             zcash_client_backend::data_api::CoinbaseFilter::default(),
         )
-        .map_err(|e| e.to_string())?;
-    proposal
-        .check_transaction_size()
         .map_err(|e| e.to_string())?;
     Ok(proposal)
 }
@@ -865,7 +856,9 @@ pub(crate) mod tests {
         assert!(at(activation - 2).is_ok());
         assert_eq!(
             at(activation - 1).err().as_deref(),
-            Some("this spends too many notes for one transaction")
+            Some(
+                "Input selection attempted to generate an invalid proposal: Oversized shielded transaction: NU7 Orchard or Ironwood actions exceed the per-pool limit; reduce the payment or split the inputs"
+            )
         );
     }
 
@@ -1024,6 +1017,5 @@ pub(crate) mod tests {
             .unwrap()
             .to_unified_full_viewing_key()
             .encode(&Network::MainNetwork)
-            .unwrap()
     }
 }
