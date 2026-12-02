@@ -140,13 +140,9 @@ fn draw_crossing(
     Ok(None)
 }
 
-/// Zakura's `propose_transfer` with our wallet in place of its storage, which
-/// needs a full `WalletWrite`.
-///
-/// A migration transfer (`from: "orchard"`) of a canonical ZIP 318
-/// denomination is first tried as a canonical crossing (one Orchard note,
-/// bucketed anchor), as zcash_client_backend 0.25.0 tried for every send.
-/// Zakura dropped that, so other sends are only planned normally.
+/// Zakura's `propose_transfer` over our wallet, as it needs a full `WalletWrite`.
+/// A migration transfer (`from: "orchard"`) of a ZIP 318 denomination is first
+/// tried as a canonical crossing: one Orchard note, bucketed anchor.
 ///
 /// TODO: call Zakura's `propose_transfer` instead once it takes only an
 /// `InputSource` (our `Wallet`).
@@ -943,8 +939,7 @@ pub(crate) mod tests {
             )
             .unwrap(),
         );
-        // A note that funds the crossing alone, and one more an ordinary send
-        // needs for its higher fee.
+        // The second note covers an ordinary send's higher fee.
         let wallet = wallet(vec![
             orchard_family_note("orchard", Scope::External, amount + fee, TIP - 400, 3),
             orchard_family_note("orchard", Scope::External, 100_000, TIP - 400, 4),

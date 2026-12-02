@@ -245,16 +245,13 @@ pub(crate) fn preparation(
     let activation = network
         .activation_height(NetworkUpgrade::Nu6_3)
         .ok_or("NU6.3 isn't scheduled on this network")?;
-    // Zakura has no `ConfirmationsPolicy::bucketed`. Take the newest boundary
-    // but one: ZIP 318's anchor age is at least 1, and 1 is its modal draw.
+    // Age 1: ZIP 318's youngest anchor age, and its modal draw.
     let grid = zip318(&network).anchor_grid();
     let boundary = grid
         .boundary_before(grid.boundary_at_or_below(ConfirmationsPolicy::MIN.anchor_height(target)))
         .filter(|boundary| *boundary > activation)
         .ok_or("no bucket boundary to anchor to yet")?;
-    // The note filter counts confirmations from the target, so this admits
-    // only notes mined by the boundary. Zakura's `anchor_height` sits a block
-    // lower, so the anchor is passed as the boundary itself.
+    // `orchard_notes` counts from the target: only notes mined by the boundary.
     let trusted = NonZeroU32::new(u32::from(target) - u32::from(boundary))
         .ok_or("no bucket boundary to anchor to yet")?;
     let policy = ConfirmationsPolicy::new(trusted, trusted, true).map_err(|e| format!("{e:?}"))?;
@@ -306,6 +303,7 @@ pub(crate) fn preparation(
         BTreeMap::new(),
         vec![],
         Some(ShieldedInputs::from_parts(notes)),
+        // Zakura's `policy.anchor_height` would land a block below it.
         boundary,
         balance,
         StandardFeeRule::Zip317,
