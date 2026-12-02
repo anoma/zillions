@@ -21,7 +21,7 @@ product.md 2.6; every concrete shape is in [activity-cases.md](activity-cases.md
 ```mermaid
 flowchart TD
   crawl["Crawl every chunk<br/>IVK only, no /outgoing"] --> notes["Notes<br/>IVK hits make the balance"]
-  notes --> spent["Spend check<br/>nullifiers via /spent"]
+  notes --> spent["Spend check<br/>whole /nullifiers chunks"]
   spent --> authored["Authored transactions<br/>spent our note or coin"]
   coins["Transparent sync<br/>our coins spent"] --> authored
   authored --> place["Place its outputs<br/>compact block tree sizes → chunks"]

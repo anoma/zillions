@@ -68,6 +68,25 @@ export async function fetchTreeChunk(pool: Pool, chunk: number) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
+/**
+ * Nullifiers per `/nullifiers` chunk. Orchard's and Ironwood's line up with
+ * their notes: nullifier `i` is revealed by the action creating note `i`.
+ */
+export const NF_CHUNK_SIZE = 2 ** 18;
+
+/**
+ * One chunk of a pool's revealed nullifiers, raw; only wasm reads it. Null
+ * past the last chunk. Whole chunks, so the indexer never learns which
+ * nullifiers are ours.
+ */
+export async function fetchNullifierChunk(pool: Pool, chunk: number) {
+  const url = `${INDEXER_URL}/${pool}/nullifiers/${chunk}`;
+  const res = await fetchWithRetry(url);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
 /** Most nullifiers one `/spent` request may name. */
 export const SPENT_BATCH = 1000;
 

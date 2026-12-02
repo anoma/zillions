@@ -48,9 +48,15 @@ export type Note = DecryptedNote & {
   spend: Spend;
 };
 
-/** Whether a note was spent, as far as the sync has checked; `at` is the spending transaction. */
+/**
+ * Whether a note was spent, as far as the sync has checked: `checked` is how
+ * many of its pool's nullifiers it was checked against, `at` the spending
+ * transaction once placed.
+ */
 export type Spend =
-  { status: "unchecked" | "unspent" } | { status: "spent"; at: TxLocator };
+  | { status: "unchecked" }
+  | { status: "unspent"; checked?: number }
+  | { status: "spent"; at?: TxLocator };
 
 /**
  * Whose key reads a chunk: the account's, named by its keychain id as only

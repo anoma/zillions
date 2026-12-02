@@ -3,18 +3,14 @@ import { bytesToBase64 } from "@zillions/keychain-types";
 import initZcore, { link_info } from "@zillions/zcore";
 import { keychain } from "../keychain/keychain";
 import { CLAIM_FEE } from "../paymentLink";
-import {
-  CHUNK_SIZE,
-  fetchSpent,
-  fetchTreeSizes,
-  lastChunk,
-} from "./chain/indexer";
+import { CHUNK_SIZE, fetchTreeSizes, lastChunk } from "./chain/indexer";
 import { fetchLatestHeight } from "./chain/lightwalletd";
 import { broadcastTransaction, type ProveStage } from "./chain/submit";
 import { NETWORK } from "./config";
 import { fetchTrees, wireTrees } from "./send";
 import { chunkChannel } from "./shielded/crawl";
-import type { DecryptedNote } from "./types";
+import { checkSpends } from "./shielded/spends";
+import type { DecryptedNote, Note } from "./types";
 
 export type LinkStatus =
   /** The funding isn't mined yet. */
@@ -22,9 +18,6 @@ export type LinkStatus =
   | { state: "claimable"; note: DecryptedNote }
   /** Claimed or cancelled: the claimer can't tell which. */
   | { state: "claimed" };
-
-const hexBytes = (hex: string) =>
-  Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16));
 
 /**
  * Where the link's note stands: trial-decrypted with the link's own viewing
@@ -48,10 +41,11 @@ export async function linkStatus(
       });
       const [note] = hits;
       if (!note) continue;
-      // ponytail: names the link's nullifier to the indexer; read whole
-      // `/nullifiers` chunks instead once the app decodes them.
-      const [spent] = await fetchSpent("ironwood", hexBytes(note.nf_mine));
-      return spent ? { state: "claimed" } : { state: "claimable", note };
+      const checked: Note = { ...note, id: "", spend: { status: "unchecked" } };
+      await checkSpends([checked], new AbortController().signal);
+      return checked.spend.status === "spent"
+        ? { state: "claimed" }
+        : { state: "claimable", note };
     }
     return { state: "funding" };
   } finally {
