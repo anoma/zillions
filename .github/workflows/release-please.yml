@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  # Reruns main when GitHub drops a push event.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -11,6 +13,8 @@ permissions:
 
 jobs:
   release-please:
+    # A manual run on another branch would push that branch to production.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       keychain_release_created: ${{ steps.release.outputs['apps/keychain--release_created'] }}

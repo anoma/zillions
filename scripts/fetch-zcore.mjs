@@ -54,11 +54,13 @@ async function gh(path) {
 }
 
 // Any branch can run its own workflow code and upload under main's hash, so
-// production and main's deploy take only builds from pushes to main or production.
+// production and main's deploy take only builds from pushes to main or production,
+// or manual runs on them.
+const pushed = (run) => ["push", "workflow_dispatch"].includes(run.event);
 const trusted = (run) =>
   run.head_repository.full_name === repo &&
   (!strict ||
-    (run.event === "push" && ["main", "production"].includes(run.head_branch)));
+    (pushed(run) && ["main", "production"].includes(run.head_branch)));
 
 async function find() {
   const { artifacts } = await (
@@ -75,18 +77,17 @@ async function find() {
 
 let found = await find();
 for (const start = Date.now(); !found; found = await find()) {
+  // Unfiltered: with head_sha= or branch=, GitHub can list a run an hour late.
   // A branch with no CI of its own (release-please's) needs main's build.
-  const runs = await Promise.all(
-    [`head_sha=${commit}`, "branch=main&event=push"].map(async (q) => {
-      const res = await gh(`/actions/runs?${q}&per_page=100`);
-      return (await res.json()).workflow_runs;
-    }),
+  const { workflow_runs } = await (
+    await gh("/actions/runs?per_page=100")
+  ).json();
+  const building = workflow_runs.some(
+    (r) =>
+      r.path === ".github/workflows/ci.yml" &&
+      r.status !== "completed" &&
+      (r.head_sha === commit || (r.head_branch === "main" && pushed(r))),
   );
-  const building = runs
-    .flat()
-    .some(
-      (r) => r.path === ".github/workflows/ci.yml" && r.status !== "completed",
-    );
   const waited = Date.now() - start;
   // A fresh push's run can take a minute to show up.
   if (!building && waited > 2 * 60_000) {
