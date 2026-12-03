@@ -403,7 +403,8 @@ mod tests {
         assert!(json["expiry"].is_number());
         assert!(json["inputs"][0]["prev_index"].is_number());
         assert!(json["outputs"][0]["address"].is_string());
-        assert!(json["outputs"][1]["addressN"].is_null());
+        // The change output names its key by path, not address.
+        assert!(json["outputs"][1]["address_n"].is_array());
     }
 
     #[test]
