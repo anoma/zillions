@@ -162,8 +162,12 @@ const answerUiRequests = (): void => {
       case UI_REQUESTS.REQUEST_PIN:
         notifyUi({ kind: "pin" });
         break;
-      // A passphrase would hide the account entirely; the account model
-      // here is the device's plain one, so it stays on the device and empty.
+      // A passphrase splits the device's seed into hidden wallets: the
+      // firmware asks for it here and it's typed on the device, staying
+      // there whatever the answer. The account the Keychain names is
+      // whatever the device then exposes — the plain one when it's empty —
+      // so the same passphrase must be typed at every ceremony: a different
+      // one signs with other keys, and the signing check says so.
       case UI_REQUESTS.REQUEST_PASSPHRASE:
         TrezorConnect.uiResponse({
           type: UI_RESPONSE.RECEIVE_PASSPHRASE,

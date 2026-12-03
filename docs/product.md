@@ -658,7 +658,10 @@ Challenges to check, one by one:
   firmware asks of the host (its PIN, by the positions the device's screen
   shows; a passphrase, which stays on the device; THP pairing) is answered
   in the Keychain's own pages. No Suite handoff, no page the device's data
-  leaks to. Chromium-based browsers only.
+  leaks to. Chromium-based browsers only. A firmware passphrase makes hidden
+  wallets on the device: it's typed on the Trezor itself, and the same one
+  must be typed at every ceremony — a different one holds different keys,
+  and the wallet refuses to sign rather than spend from the wrong account.
 - **The wallet supports what a Trezor supports, no more.** Its keys are
   transparent-only (Bitcoin-style P2PKH at BIP-44 paths): a Trezor account
   holds, sees, receives and spends transparent funds only. It can't hold,
