@@ -3,7 +3,6 @@ import type {
   QuoteResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
 import {
-  OneClickService,
   QuoteRequest,
   TokenResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
@@ -37,6 +36,7 @@ import type { StageEntry } from "../hooks/useSubmitStage";
 import { useWallet } from "../hooks/useWallet";
 import { SpinnerIcon } from "../icons/SpinnerIcon";
 import { SwapIcon } from "../icons/SwapIcon";
+import { OneClickService } from "../lib/oneClick";
 import { ZEC_TOKEN_ASSET_ID } from "../lib/swap";
 import {
   atomicToWhole,
