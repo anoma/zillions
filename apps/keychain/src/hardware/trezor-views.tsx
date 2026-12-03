@@ -162,7 +162,12 @@ export const TrezorSignView = ({
     abort.current = new AbortController();
     const { signal } = abort.current;
     try {
-      const signatures = await signTrezorPczt(input.pczt, setStep, signal);
+      const signatures = await signTrezorPczt(
+        input.pczt,
+        input.viewingKey,
+        setStep,
+        signal
+      );
       await onResult(JSON.stringify(signatures));
     } catch (e) {
       // The request stays pending until the background takes the signatures.

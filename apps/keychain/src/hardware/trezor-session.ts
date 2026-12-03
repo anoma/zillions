@@ -275,15 +275,33 @@ export const connectTrezor = async (
  * input — the keychain applies them by the Ledger engine's apply. The
  * firmware signs bare DER; apply reads the sighash off the last byte, so
  * each signature gets SIGHASH_ALL (0x01) appended.
+ *
+ * `viewingKey` is the account's, as stored: the connected device's own is
+ * read silently at the account's path and compared first, so a wrong Trezor
+ * (another one plugged in, or a different passphrase typed on this one,
+ * which signs with other keys) is named before the device asks for
+ * approval — not after, as a signature that fails to apply.
  */
 export const signTrezorPczt = async (
   pczt: string,
+  viewingKey: string,
   onStep: (step: TrezorStep) => void,
   signal?: AbortSignal
 ): Promise<{ transparent: string[] }> => {
   onStep("connect");
   return withTrezor(async () => {
     await initZillionsSdk();
+    const { xpub } = await call<{ xpub: string }>(
+      TrezorConnect.getPublicKey({
+        path: `m/44'/${coinType()}'/0'`,
+        coin: coin(),
+      })
+    );
+    if ((await ufvkFromTransparentXpub(xpub)) !== viewingKey) {
+      throw new Error(
+        "The connected Trezor holds a different account. Plug in the one this account was set up with."
+      );
+    }
     onStep("sign");
     const transaction = await trezorTransaction(pczt);
     const signed = await call<{ signatures: string[] }>(

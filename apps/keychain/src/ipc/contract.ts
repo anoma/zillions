@@ -86,6 +86,9 @@ export type DeviceSignTx = {
   device: DeviceKind;
   pczt: string;
   hdIndex: number;
+  /** The account's viewing key, as stored: the device's must match before
+   * it's asked to sign. */
+  viewingKey: string;
   /** The passkey credential to assert with, when the account's is one. */
   credentialId?: string;
 };

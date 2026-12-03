@@ -77,6 +77,9 @@ export type DeviceSignTx = {
   pczt: string;
   /** The signing account's ZIP-32 index. */
   hdIndex: number;
+  /** The account's viewing key, as stored: the device's must match before
+   * it's asked to sign. */
+  viewingKey: string;
   /** A passkey account's credential id (base64url): the ceremony must use
    * this credential, not whichever passkey the user picks. */
   credentialId?: string;

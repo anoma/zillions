@@ -581,6 +581,7 @@ export class ApprovalsService {
           device: device.device,
           pczt: pending.pczt,
           hdIndex: device.hdIndex,
+          viewingKey: device.ufvk,
           credentialId: device.credentialId,
         }
       : null;
