@@ -258,7 +258,7 @@ mod tests {
     use std::convert::Infallible;
 
     use pczt::roles::verifier::Verifier;
-    use zcash_address::unified::{Container, Encoding, Fvk, Revision, Ufvk, Uitem};
+    use zcash_address::unified::{Container, Encoding, Fvk, Ufvk};
     use zcash_keys::keys::UnifiedFullViewingKey;
 
     use super::*;
@@ -272,8 +272,8 @@ mod tests {
     /// The seed's account 0, as a Trezor exports it: its transparent key
     /// alone, in a Revision 2 viewing key.
     fn trezor_ufvk() -> String {
-        let (net, _, items) = Ufvk::decode(&wallet_ufvk()).unwrap();
-        let p2pkh = items
+        let (net, ufvk) = Ufvk::decode(&wallet_ufvk()).unwrap();
+        let p2pkh = ufvk
             .items()
             .into_iter()
             .find_map(|item| match item {
@@ -281,7 +281,7 @@ mod tests {
                 _ => None,
             })
             .unwrap();
-        Ufvk::try_from_items(Revision::R2, vec![Uitem::Data(Fvk::P2pkh(p2pkh))])
+        Ufvk::try_from_items(vec![Fvk::P2pkh(p2pkh)])
             .unwrap()
             .encode(&net)
     }
@@ -301,7 +301,7 @@ mod tests {
     /// The same send, planned and built for the viewing key given: a
     /// transparent-only account's pins V5, the seed account's stays V6.
     fn transparent_send_to(ufvk: UnifiedFullViewingKey) -> Pczt {
-        let encoded = ufvk.encode(&MAIN).unwrap();
+        let encoded = ufvk.encode(&MAIN);
         let ours = crate::transparent_tx::derive(&MAIN, &encoded, "external", 0, 1)
             .unwrap()
             .remove(0);

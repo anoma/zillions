@@ -1,0 +1,50 @@
+diff -ru a/src/address.rs b/src/address.rs
+--- a/src/address.rs	2006-07-24 02:21:28
++++ b/src/address.rs	2026-12-03 16:19:51
+@@ -124,6 +124,18 @@
+                 transparent,
+                 unknown: vec![],
+             })
++        } else if transparent.is_some() {
++            // A transparent-only Unified Address: what the zillions wallet's
++            // transparent-only hardware accounts (a Trezor's) hold, which
++            // ZIP 316 Revision 2 permits.
++            Some(Self {
++                #[cfg(feature = "orchard")]
++                orchard,
++                #[cfg(feature = "sapling")]
++                sapling,
++                transparent,
++                unknown: vec![],
++            })
+         } else {
+             // UAs require at least one shielded receiver.
+             None
+diff -ru a/src/keys.rs b/src/keys.rs
+--- a/src/keys.rs	2006-07-24 02:21:28
++++ b/src/keys.rs	2026-12-03 16:25:16
+@@ -1834,7 +1834,10 @@
+ 
+     /// Constructs the [`ReceiverRequirements`] that requires a receiver for each data item of this UIVK.
+     ///
+-    /// Returns an error if the resulting request would not include a shielded receiver.
++    /// A key with no shielded item (the zillions wallet's transparent-only
++    /// hardware accounts, a Trezor's) has only its transparent receiver to
++    /// ask for, so the request may omit both shielded receivers — what `new`
++    /// refuses, and `unsafe_new` permits.
+     #[allow(unused_mut)]
+     pub fn to_receiver_requirements(
+         &self,
+@@ -1859,7 +1862,11 @@
+             p2pkh = Require;
+         }
+ 
+-        ReceiverRequirements::new(orchard, sapling, p2pkh)
++        Ok(ReceiverRequirements {
++            orchard,
++            sapling,
++            p2pkh,
++        })
+     }
+ 
+     /// Returns the default external transparent address using the transparent account pubkey.

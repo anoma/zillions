@@ -10,13 +10,13 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use transparent::keys::{AccountPubKey, NonHardenedChildIndex};
 use wasm_bindgen::prelude::*;
-use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
+use zcash_address::unified::{Encoding, Fvk, Ufvk};
 use zcash_keys::address::Address;
 use zcash_keys::encoding::{encode_extended_spending_key, AddressCodec};
 use zcash_keys::keys::{
     Era, ReceiverRequirement, UnifiedAddressRequest, UnifiedFullViewingKey, UnifiedSpendingKey,
 };
-use zcash_protocol::consensus::{Network, NetworkConstants};
+use zcash_protocol::consensus::{Network, NetworkConstants, Parameters};
 use zcash_protocol::{PoolType, ShieldedPool};
 use zeroize::Zeroizing;
 use zip32::{fingerprint::SeedFingerprint, AccountId, DiversifierIndex};
@@ -50,14 +50,13 @@ fn account_from_ufvk(network: &Network, ufvk: &UnifiedFullViewingKey) -> Result<
         .default_address(UnifiedAddressRequest::AllAvailableKeys)
         .map_err(|e| e.to_string())?;
     // A key with no shielded item (a Trezor's) has no shielded address to
-    // ask for: its default is the transparent-only unified one.
-    let (shielded, _) = ufvk
-        .default_address(if ufvk.orchard().is_some() || ufvk.sapling().is_some() {
-            UnifiedAddressRequest::SHIELDED
-        } else {
-            UnifiedAddressRequest::TRANSPARENT_ONLY
-        })
-        .map_err(|e| e.to_string())?;
+    // ask for: its default is `all`, the transparent-only unified one.
+    let (shielded, _) = if ufvk.orchard().is_some() || ufvk.sapling().is_some() {
+        ufvk.default_address(UnifiedAddressRequest::SHIELDED)
+            .map_err(|e| e.to_string())?
+    } else {
+        (all.clone(), index)
+    };
     Ok(Account {
         ufvk: ufvk.encode(network),
         transparent: all.transparent().map(|addr| addr.encode(network)),
@@ -118,7 +117,7 @@ fn ufvk_from_transparent_xpub_inner(network: &Network, xpub: &str) -> Result<Str
         AccountPubKey::deserialize(decoded[13..78].try_into().map_err(|_| "bad key payload")?)
             .map_err(|e| e.to_string())?;
     let item = Fvk::P2pkh(key.serialize().try_into().map_err(|_| "bad key payload")?);
-    Ok(Ufvk::try_from_items(Revision::R2, vec![Uitem::Data(item)])
+    Ok(Ufvk::try_from_items(vec![item])
         .map_err(|e| format!("{e:?}"))?
         .encode(&network.network_type()))
 }
@@ -429,7 +428,7 @@ mod tests {
         let payload = spending_key(&Network::MainNetwork, &[7u8; 32], 0)
             .unwrap()
             .to_unified_full_viewing_key()
-            .p2pkh()
+            .transparent()
             .unwrap()
             .serialize();
         // Version bytes for a mainnet extended public key, depth 3, a
@@ -452,11 +451,11 @@ mod tests {
         let account_key = spending_key(&network, &[7u8; 32], 0)
             .unwrap()
             .to_unified_full_viewing_key()
-            .p2pkh()
+            .transparent()
             .unwrap()
             .serialize();
         let decoded = UnifiedFullViewingKey::decode(&network, &ufvk).unwrap();
-        assert_eq!(decoded.p2pkh().unwrap().serialize(), account_key);
+        assert_eq!(decoded.transparent().unwrap().serialize(), account_key);
         // Transparent addresses the account derives are the same chain the
         // device signs at.
         let from_key = account_from_ufvk(&network, &decoded).unwrap();

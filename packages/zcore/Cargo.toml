@@ -119,5 +119,7 @@ postcard = { version = "1", default-features = false, features = ["alloc"] }
 # crates.io releases with one change each, unpacked by ./patch-crates.sh;
 # see patches/README.md.
 [patch.crates-io]
+zakura-address = { path = "patched/zakura-address-5.4.0" }
+zakura-keys = { path = "patched/zakura-keys-5.4.0" }
 zakura-pasta-curves = { path = "patched/zakura-pasta-curves-5.4.0" }
 zakura-bls12-381 = { path = "patched/zakura-bls12-381-5.4.0" }
