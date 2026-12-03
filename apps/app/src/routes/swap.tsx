@@ -3,7 +3,6 @@ import type {
   QuoteResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
 import {
-  OneClickService,
   QuoteRequest,
   TokenResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
@@ -97,6 +96,7 @@ import { USDCoinIcon } from "../icons/USDCoinIcon";
 import { WrappedBitcoinIcon } from "../icons/WrappedBitcoinIcon";
 import { XrpIcon } from "../icons/XrpIcon";
 import { ZcashIcon } from "../icons/ZcashIcon";
+import { OneClickService } from "../lib/oneClick";
 import {
   atomicToWhole,
   scaledBigIntAdd,

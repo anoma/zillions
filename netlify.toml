@@ -1,0 +1,4 @@
+# The app's server side: only the 1Click proxy (`/api/1click`). Every other
+# build setting stays in the Netlify UI.
+[functions]
+  directory = "apps/app/netlify/functions"
