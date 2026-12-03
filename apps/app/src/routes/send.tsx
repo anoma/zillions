@@ -18,6 +18,7 @@ import {
   type Problem,
   SubmitBlock,
 } from "../components/TransferForm";
+import { useAccount } from "../hooks/useAccount";
 import {
   useAddressKind,
   useFreshAddress,
@@ -74,8 +75,12 @@ function SendRoute() {
     !isPaymentLink &&
     (toKind === "transparent" || (transparentOnly && hasTransparentReceiver));
   // The fee depends on the recipient. A payment link has none, and until an
-  // address is entered our own stands in, so Max and the fee still work.
-  const standInTo = useFreshAddress() ?? "";
+  // address is entered our own stands in, so Max and the fee still work —
+  // a transparent-only account's stand-in is its own transparent address,
+  // the only fresh one it has.
+  const ownTransparent = useAccount().transparent.address;
+  const fresh = useFreshAddress();
+  const standInTo = (transparentOnly ? ownTransparent : fresh) ?? "";
   const link = useNewLink();
 
   const memoBytes = isPaymentLink ? DESCRIPTION_BYTES : undefined;
