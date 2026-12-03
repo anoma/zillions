@@ -21,6 +21,7 @@ import {
   type IpcResponse,
   type LockState,
   type MnemonicValidation,
+  type PendingVote,
   type ResetPasswordResult,
   type SpendingKeys,
   type StoredAccount,
@@ -228,6 +229,19 @@ export class BackgroundClient {
   /** Confirm the pending "show a payment link again" request `msgId`. */
   submitOpenLinkKey(msgId: string, password: string): Promise<void> {
     return this.send("approvals/submitOpenLinkKey", { msgId, password });
+  }
+
+  /** The pending vote request `msgId`, for its approval window. */
+  queryVote(msgId: string): Promise<PendingVote> {
+    return this.send("approvals/queryVote", { msgId });
+  }
+
+  /** Confirm the pending vote request `msgId`: a reveal with the password, a passkey's cast with its `deviceData`. */
+  submitVote(
+    msgId: string,
+    proof: { password?: string; deviceData?: string } = {}
+  ): Promise<void> {
+    return this.send("approvals/submitVote", { msgId, ...proof });
   }
 
   /** Approval decisions, newest first. */

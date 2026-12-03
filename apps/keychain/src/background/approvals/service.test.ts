@@ -121,7 +121,8 @@ beforeEach(() => {
         return "the-key";
       },
     } as never,
-    { record: async () => undefined } as never
+    { record: async () => undefined } as never,
+    {} as never
   );
 });
 

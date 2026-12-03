@@ -104,6 +104,54 @@ const isTxPayload = (v: Record<string, unknown>): boolean =>
   ) &&
   JSON.stringify(v).length <= MAX_TX_PROPS_LENGTH;
 
+const isShortString = (v: unknown, max = 1_000): v is string =>
+  typeof v === "string" && v.length <= max;
+
+const isPoll = (v: unknown): boolean =>
+  isRecord(v) &&
+  isShortString(v.id, 128) &&
+  isShortString(v.title) &&
+  isIndex(v.snapshotHeight) &&
+  isIndex(v.endTime);
+
+/** A poll's choices, never more than a grant round's proposals. */
+const isChoices = (v: unknown): boolean =>
+  Array.isArray(v) &&
+  v.length <= 500 &&
+  // One choice per proposal: a repeat would cast it twice.
+  new Set(v.map((c) => (isRecord(c) ? c.proposal : undefined))).size === v.length &&
+  v.every(
+    (c) =>
+      isRecord(c) &&
+      isIndex(c.proposal) &&
+      isShortString(c.title) &&
+      (c.option === undefined ||
+        (isRecord(c.option) &&
+          isIndex(c.option.index) &&
+          isShortString(c.option.label)))
+  );
+
+const isVoteNotes = (v: unknown): boolean =>
+  Array.isArray(v) &&
+  v.length <= 10_000 &&
+  v.every(
+    (n) =>
+      isRecord(n) &&
+      isShortString(n.nullifier, 128) &&
+      typeof n.value === "string" &&
+      /^\d{1,20}$/.test(n.value) &&
+      isIndex(n.position)
+  );
+
+const isPicks = (v: unknown): boolean =>
+  isRecord(v) &&
+  Object.keys(v).length <= 500 &&
+  Object.entries(v).every(([p, o]) => isIndex(Number(p)) && isIndex(o));
+
+/** `{ account?, poll }`, as every vote call but `castVote` takes. */
+const isPollRef = (p: Record<string, unknown>): boolean =>
+  isOptionalString(p.account) && isShortString(p.poll, 128);
+
 /** A handler maps a typed request payload to a typed response (sync or async). */
 export type Handler<K extends IpcKind> = (
   payload: IpcRequest<K>,
@@ -165,10 +213,12 @@ export const handlers: HandlerMap = {
   },
 
   "vault/resetPassword": async ({ oldPassword, newPassword }) => {
-    const { vaultService, approvalLog } = await getServices();
+    const { vaultService, approvalLog, voteRecords } = await getServices();
     // Read under the old key; re-sealed under the new one below.
     const log = await approvalLog.entries().catch(() => []);
-    const result = await vaultService.resetPassword(oldPassword, newPassword);
+    const result = await voteRecords.reseal(() =>
+      vaultService.resetPassword(oldPassword, newPassword)
+    );
     if (result.ok) {
       await approvalLog.write(log);
       return { ok: true };
@@ -463,6 +513,51 @@ export const handlers: HandlerMap = {
     );
   },
 
+  "dapp/castVote": async (payload, ctx) => {
+    // Crosses from an untrusted web page — validate before trusting the shape.
+    const p = payload as Partial<Record<string, unknown>>;
+    if (
+      !isOptionalString(p.account) ||
+      !isPoll(p.poll) ||
+      !isChoices(p.choices) ||
+      !isVoteNotes(p.notes)
+    ) {
+      throw new Error("zc.castVote: invalid arguments");
+    }
+    const { approvals, broadcaster } = await getServices();
+    return approvals.approveVote(
+      requireOrigin(ctx),
+      payload,
+      (stage) => broadcaster.proveStage(ctx.tabId, stage),
+      ctx.tabId
+    );
+  },
+
+  "dapp/voteStatus": async (payload, ctx) => {
+    if (!isPollRef(payload as Record<string, unknown>)) {
+      throw new Error("zc.voteStatus: invalid arguments");
+    }
+    const { approvals } = await getServices();
+    return approvals.voteStatus(requireOrigin(ctx), payload);
+  },
+
+  "dapp/saveVoteDraft": async (payload, ctx) => {
+    const p = payload as Record<string, unknown>;
+    if (!isPollRef(p) || !isPicks(p.draft)) {
+      throw new Error("zc.saveVoteDraft: invalid arguments");
+    }
+    const { approvals } = await getServices();
+    await approvals.saveVoteDraft(requireOrigin(ctx), payload);
+  },
+
+  "dapp/revealVotes": async (payload, ctx) => {
+    if (!isPollRef(payload as Record<string, unknown>)) {
+      throw new Error("zc.revealVotes: invalid arguments");
+    }
+    const { approvals } = await getServices();
+    return approvals.revealVotes(requireOrigin(ctx), payload, ctx.tabId);
+  },
+
   // --- approvals (trusted UIs) ---
 
   "approvals/isConnectionApproved": async ({ origin }) => {
@@ -520,6 +615,16 @@ export const handlers: HandlerMap = {
   "approvals/submitOpenLinkKey": async ({ msgId, password }, ctx) => {
     const { approvals } = await getServices();
     await approvals.submitOpenLinkKey(requireTabId(ctx), msgId, password);
+  },
+
+  "approvals/queryVote": async ({ msgId }) => {
+    const { approvals } = await getServices();
+    return approvals.queryVote(msgId);
+  },
+
+  "approvals/submitVote": async ({ msgId, password, deviceData }, ctx) => {
+    const { approvals } = await getServices();
+    await approvals.submitVote(requireTabId(ctx), msgId, { password, deviceData });
   },
 
   "approvals/log": async () => {

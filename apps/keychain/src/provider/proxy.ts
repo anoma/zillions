@@ -24,6 +24,8 @@ const NEEDS_USER: ReadonlySet<ProxyMethod> = new Set([
   "openLinkKey",
   "sendTransaction",
   "claimLink",
+  "castVote",
+  "revealVotes",
 ]);
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -86,7 +88,11 @@ const relayMethod = async (
     case "decryptFull":
     case "transparentAddresses":
     case "sendTransaction":
-    case "claimLink": {
+    case "claimLink":
+    case "castVote":
+    case "voteStatus":
+    case "saveVoteDraft":
+    case "revealVotes": {
       if (!isObject(args)) {
         throw new Error(`zc.${method}: invalid arguments`);
       }

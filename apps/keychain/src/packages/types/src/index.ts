@@ -5,3 +5,4 @@ export * from "./pczt";
 export * from "./signer";
 export * from "./zillions";
 export * from "./wallet";
+export * from "./vote";

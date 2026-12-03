@@ -13,6 +13,15 @@ import type {
   SendTxProps,
   TransparentAddressesProps,
 } from "./wallet";
+import type {
+  CastVote,
+  CastVoteProps,
+  SaveVoteDraftProps,
+  VotePollProps,
+  VoteRecord,
+  VoteStage,
+  VoteStatus,
+} from "./vote";
 
 /**
  * Props for the PCZT sign flow.
@@ -95,6 +104,21 @@ export interface Zillions {
     props: ClaimLinkProps,
     onStage?: (stage: ProveStage) => void
   ): Promise<ProvedTx>;
+  /**
+   * Has the user approve the votes in `props.choices` (a passkey account in
+   * the passkey dialog), then casts them with the poll's voting key; the
+   * site relays the result.
+   */
+  castVote(
+    props: CastVoteProps,
+    onStage?: (stage: VoteStage) => void
+  ): Promise<CastVote>;
+  /** The account's picks not cast yet in a poll, and which proposals have a vote in. */
+  voteStatus(props: VotePollProps): Promise<VoteStatus>;
+  /** Keeps the account's picks in a poll, encrypted, until they're cast. */
+  saveVoteDraft(props: SaveVoteDraftProps): Promise<void>;
+  /** How the account voted in a poll, after the user enters the password. */
+  revealVotes(props: VotePollProps): Promise<VoteRecord>;
   genDisposableKeypair(): Promise<GenDisposableSignerResponse | undefined>;
   persistDisposableKeypair(props: PersistDisposableSignerProps): Promise<void>;
   clearDisposableKeypair(props: ClearDisposableSignerProps): Promise<void>;
