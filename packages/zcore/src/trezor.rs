@@ -334,7 +334,8 @@ mod tests {
 
     /// What a device holding the seed returns for `unsigned`: the
     /// signatures the keychain's own signer makes for the same transparent
-    /// keys, as connect's `signTransaction` hands them over.
+    /// keys, as connect's `signTransaction` hands them over — bare DER,
+    /// without the sighash byte the wallet's own signer keeps.
     fn device_signatures(unsigned: &Pczt) -> Vec<String> {
         let signed = crate::roles::sign(&MAIN, unsigned.clone(), &SEED, 0).unwrap();
         let mut transparent = Vec::new();
@@ -343,7 +344,10 @@ mod tests {
                 transparent = bundle
                     .inputs()
                     .iter()
-                    .map(|i| hex::encode(i.partial_signatures().values().next().unwrap()))
+                    .map(|i| {
+                        let sig = i.partial_signatures().values().next().unwrap();
+                        hex::encode(&sig[..sig.len() - 1])
+                    })
                     .collect();
                 Ok(())
             })
@@ -410,7 +414,12 @@ mod tests {
             crate::ledger::Signatures {
                 orchard: vec![],
                 ironwood: vec![],
-                transparent: device_signatures(&unsigned),
+                // What the session hands apply: the device's bare DER with
+                // SIGHASH_ALL appended.
+                transparent: device_signatures(&unsigned)
+                    .into_iter()
+                    .map(|s| format!("{s}01"))
+                    .collect(),
             },
         )
         .unwrap();

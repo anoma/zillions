@@ -272,7 +272,9 @@ export const connectTrezor = async (
 
 /**
  * The device's transparent signatures over `pczt` (base64), hex, one per
- * input — the keychain applies them by the Ledger engine's apply.
+ * input — the keychain applies them by the Ledger engine's apply. The
+ * firmware signs bare DER; apply reads the sighash off the last byte, so
+ * each signature gets SIGHASH_ALL (0x01) appended.
  */
 export const signTrezorPczt = async (
   pczt: string,
@@ -289,6 +291,8 @@ export const signTrezorPczt = async (
         transaction as Parameters<typeof TrezorConnect.signTransaction>[0]
       )
     );
-    return { transparent: signed.signatures };
+    // The firmware signs bare DER; apply reads the sighash off the last
+    // byte, so each signature gets SIGHASH_ALL appended.
+    return { transparent: signed.signatures.map((s) => `${s}01`) };
   }, signal);
 };
