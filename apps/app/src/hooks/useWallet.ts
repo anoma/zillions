@@ -16,8 +16,11 @@ export function useWallet(): Wallet {
  * transparent-only account (a Trezor's): it sends and receives transparently
  * only, and the shielded flows are off for it. The keychain holds the viewing
  * key and reports the pools it has a key for, none for a transparent-only one.
+ *
+ * `undefined` while the keychain hasn't answered yet: callers that act on the
+ * answer wait for it rather than assume either way.
  */
-export function useTransparentOnly(): boolean {
+export function useTransparentOnly(): boolean | undefined {
   const wallet = useWallet();
   const { data } = useQuery(
     queryOptions({
@@ -29,5 +32,5 @@ export function useTransparentOnly(): boolean {
       staleTime: Infinity,
     }),
   );
-  return data ?? false;
+  return data;
 }

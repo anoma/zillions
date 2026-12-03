@@ -71,7 +71,7 @@ function MigrateRoute() {
       ],
       queryFn: () => wallet.planMigration(),
       enabled:
-        !transparentOnly &&
+        transparentOnly === false &&
         (step === "choose" || (mode === "private" && step === "review")),
       // Each run draws a new order and timing: keep the one on screen.
       staleTime: Infinity,
@@ -87,6 +87,8 @@ function MigrateRoute() {
 
   // A transparent-only account (a Trezor's) holds no shielded funds to move;
   // home's migration prompt never links here, and a deep link lands home.
+  // Until the keychain answers, there's nothing to show yet.
+  if (transparentOnly === undefined) return <PageLoader />;
   if (transparentOnly) return <Navigate to="/" replace />;
 
   const steps: Screen[] =

@@ -16,8 +16,9 @@ export function useFreshAddress(round = 0) {
 
   useEffect(() => {
     // A transparent-only account (a Trezor's) names no shielded address to
-    // ask for: the keychain's would throw.
-    if (transparentOnly) return;
+    // ask for: the keychain's would throw. While the answer is pending,
+    // there's no address to show yet either.
+    if (transparentOnly !== false) return;
     let live = true;
     keychain()
       .freshAddress(account)

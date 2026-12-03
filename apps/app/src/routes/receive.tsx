@@ -20,14 +20,14 @@ function ReceiveRoute() {
   const transparentOnly = useTransparentOnly();
   const [preferTransparent, setPreferTransparent] = useState(false);
   // A transparent-only account (a Trezor's) receives transparently only.
-  const isTransparent = transparentOnly || preferTransparent;
+  const isTransparent = transparentOnly === true || preferTransparent;
   const shielded = useFreshAddress();
 
   const address = isTransparent ? account.transparent.address : shielded;
 
   return (
     <FormPage title="Receive">
-      {!transparentOnly && (
+      {transparentOnly === false && (
         <ShieldedTransparentToggle
           label="Address type"
           isTransparent={preferTransparent}

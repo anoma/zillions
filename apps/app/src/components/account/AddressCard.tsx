@@ -14,7 +14,7 @@ export function AddressCard() {
   const transparentOnly = useTransparentOnly();
   const [preferTransparent, setPreferTransparent] = useState(false);
   // A transparent-only account (a Trezor's) receives transparently only.
-  const isTransparent = transparentOnly || preferTransparent;
+  const isTransparent = transparentOnly === true || preferTransparent;
   // Mounted per drawer open, so each open shows a fresh shielded address.
   const shielded = useFreshAddress();
   const address = isTransparent ? account.transparent.address : shielded;
@@ -24,7 +24,7 @@ export function AddressCard() {
       <h3 className="mb-2 text-center text-xs text-neutral-500">
         Your address
       </h3>
-      {!transparentOnly && (
+      {transparentOnly === false && (
         <ShieldedTransparentToggle
           label="Address type"
           isTransparent={preferTransparent}

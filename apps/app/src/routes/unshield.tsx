@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FormPage } from "../components/FormPage";
+import { PageLoader } from "../components/PageLoader";
 import { FeeRow, PlannedFee } from "../components/PlannedFee";
 import { TransactionReceipt } from "../components/TransactionReceipt";
 import {
@@ -118,7 +119,9 @@ function UnshieldRoute() {
   }
 
   // A transparent-only account (a Trezor's) holds no shielded funds to move
-  // out: nothing links here, and a deep link lands home.
+  // out: nothing links here, and a deep link lands home. Until the keychain
+  // answers, there's nothing to show yet.
+  if (transparentOnly === undefined) return <PageLoader />;
   if (transparentOnly) return <Navigate to="/" replace />;
 
   const amountError =

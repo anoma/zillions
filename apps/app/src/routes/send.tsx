@@ -52,7 +52,7 @@ function SendRoute() {
   const transparentOnly = useTransparentOnly();
   const [preferTransparentFrom, setTransparentFrom] = useState(false);
   // A transparent-only account (a Trezor's) pays from transparent only.
-  const transparentFrom = transparentOnly || preferTransparentFrom;
+  const transparentFrom = transparentOnly === true || preferTransparentFrom;
   const amountField = useAmountField();
   const [isPaymentLink, setIsPaymentLink] = useState(false);
   const [to, setTo] = useState("");
@@ -73,7 +73,8 @@ function SendRoute() {
   const hasTransparentReceiver = transparentReceiver ?? false;
   const transparentTo =
     !isPaymentLink &&
-    (toKind === "transparent" || (transparentOnly && hasTransparentReceiver));
+    (toKind === "transparent" ||
+      (transparentOnly === true && hasTransparentReceiver));
   // The fee depends on the recipient. A payment link has none, and until an
   // address is entered our own stands in, so Max and the fee still work —
   // a transparent-only account's stand-in is its own transparent address,
@@ -133,7 +134,7 @@ function SendRoute() {
   // transparent receiver can't go. Blocked at the button, so no ceremony
   // runs into the signing refusal.
   const blocked =
-    transparentOnly &&
+    transparentOnly === true &&
     (isPaymentLink || (toKind === "shielded" && transparentReceiver === false));
   const blockedMessage = "Trezor devices can only pay transparent addresses.";
 
@@ -221,7 +222,7 @@ function SendRoute() {
 
   return (
     <FormPage title="Send" onSubmit={onSubmit}>
-      {!transparentOnly && (
+      {transparentOnly === false && (
         <FormCard heading="Pay from" htmlFor="send-from">
           <ShieldedTransparentToggle
             id="send-from"
@@ -271,7 +272,7 @@ function SendRoute() {
         heading="To"
         htmlFor={isPaymentLink ? undefined : "send-to-address"}
         aside={
-          !transparentOnly && (
+          transparentOnly === false && (
             <PaymentLinkToggle
               active={isPaymentLink}
               onChange={(value) => {

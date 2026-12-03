@@ -5,6 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { AmountDisplay } from "../components/AmountInput";
 import { FormPage } from "../components/FormPage";
 import { HeldFunds } from "../components/HeldFunds";
+import { PageLoader } from "../components/PageLoader";
 import { FeeRow } from "../components/PlannedFee";
 import { TransactionReceipt } from "../components/TransactionReceipt";
 import {
@@ -44,7 +45,7 @@ function ShieldRoute() {
     queryOptions({
       queryKey: ["shield", wallet.id, available.toString()],
       queryFn: () => wallet.proposeShield(),
-      enabled: !transparentOnly && available >= SHIELDING_THRESHOLD,
+      enabled: transparentOnly === false && available >= SHIELDING_THRESHOLD,
       retry: false,
     }),
   );
@@ -88,7 +89,9 @@ function ShieldRoute() {
   }
 
   // A transparent-only account (a Trezor's) has no shielded side to move
-  // funds into: nothing links here, and a deep link lands home.
+  // funds into: nothing links here, and a deep link lands home. Until the
+  // keychain answers, there's nothing to show yet.
+  if (transparentOnly === undefined) return <PageLoader />;
   if (transparentOnly) return <Navigate to="/" replace />;
 
   const onSubmit = () => {

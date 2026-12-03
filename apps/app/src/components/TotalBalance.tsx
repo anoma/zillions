@@ -13,7 +13,8 @@ export function TotalBalance() {
   const balance = useGetBalance();
   const transparentOnly = useTransparentOnly();
 
-  if (balance.isPending) {
+  // Which pools the account has decides the split below: wait for the answer.
+  if (balance.isPending || transparentOnly === undefined) {
     return <PageLoader />;
   }
 
