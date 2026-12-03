@@ -58,7 +58,7 @@ export type VotingConfig = {
   rounds: Record<string, RegistryEntry>;
 };
 
-export type ChainOption = {
+type ChainOption = {
   index?: number;
   label: string;
   description?: string;
@@ -223,7 +223,7 @@ export function stanceOf(label: string): Stance {
   return "Choice";
 }
 
-export function toOptions(options: ChainOption[]): VoteOption[] {
+function toOptions(options: ChainOption[]): VoteOption[] {
   const parsed = options.map((o) => ({
     // The chain omits a zero index, as protobuf JSON does every default.
     index: o.index ?? 0,
