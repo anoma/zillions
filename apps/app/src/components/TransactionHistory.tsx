@@ -1,7 +1,6 @@
-import type { TransactionDetails } from "@defuse-protocol/one-click-sdk-typescript";
-import {
+import type {
   GetExecutionStatusResponse,
-  type TokenResponse,
+  TokenResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
 import { Link } from "@tanstack/react-router";
 import { twMerge } from "tailwind-merge";
@@ -9,6 +8,12 @@ import { useGetSwaps } from "../hooks/useGetSwaps";
 import { useGetTokens } from "../hooks/useGetTokens";
 import { useGetTransactionHistory } from "../hooks/useGetTransactionHistory";
 import { ArrowsLeftRight } from "../icons/ArrowsLeftRight";
+import {
+  SWAP_STATUS_DESCRIPTIONS,
+  totalValueOf,
+  UNTRACKED_SWAP_DESCRIPTION,
+  ZEC_TOKEN_ASSET_ID,
+} from "../lib/swap";
 import { typeName } from "../lib/wallet/activity";
 import type { Activity } from "../lib/wallet/types";
 import { isStatusTracked, type SwapStatus } from "../lib/wallet/wallet";
@@ -27,48 +32,6 @@ const gridClassName =
   "grid gap-x-4 grid-cols-[auto_1fr_auto] lg:grid-cols-[auto_minmax(8rem,1fr)_minmax(0,2fr)_auto]";
 const rowClassName = "col-span-full grid grid-cols-subgrid items-center";
 const routeClassName = "max-lg:hidden";
-const ZEC_TOKEN_ASSET_ID = "nep141:zec.omft.near";
-
-const SwapState = GetExecutionStatusResponse.status;
-
-/**
- * What each swap status means, for the row. Every status has one: a status
- * the SDK adds fails the build until it's described here.
- */
-const SWAP_STATUS_DESCRIPTIONS: Record<
-  GetExecutionStatusResponse.status,
-  string
-> = {
-  [SwapState.PENDING_DEPOSIT]: "Awaiting your token deposit",
-  [SwapState.KNOWN_DEPOSIT_TX]: "Deposit transaction detected",
-  [SwapState.PROCESSING]: "Swap being executed",
-  [SwapState.SUCCESS]: "Tokens delivered to destination address",
-  [SwapState.INCOMPLETE_DEPOSIT]: "Deposit below required amount",
-  [SwapState.REFUNDED]: "Swap failed, funds returned to refund address",
-  [SwapState.FAILED]: "Swap encountered an error",
-};
-
-/**
- * Shown in place of the last status once the wallet stopped asking 1Click
- * about a swap that never finished: that status may no longer be true.
- */
-const UNTRACKED_SWAP_DESCRIPTION = "Swap no longer tracked";
-
-/**
- * The summed `value` of the transactions in `activities` whose txid is among
- * `hashes`, in zatoshi and signed as history signs it. History holds only this
- * wallet's Zcash transactions, so a hash on another chain, or one sync hasn't
- * found yet, never matches.
- */
-function totalValueOf(
-  hashes: TransactionDetails[] | undefined,
-  activities: Activity[],
-): bigint {
-  const wanted = new Set((hashes ?? []).map(({ hash }) => hash));
-  const matched = activities.filter((tx) => wanted.has(tx.txid));
-  return matched.reduce((total, tx) => total + tx.value, 0n);
-}
-
 /** The txids of the chain transactions behind `swaps`, on either side. */
 function swapTxids(swaps: GetExecutionStatusResponse[]) {
   return new Set(
@@ -235,9 +198,6 @@ function SwapRow({
   const value =
     totalValueOf(swap.swapDetails?.destinationChainTxHashes, activities) +
     totalValueOf(swap.swapDetails?.originChainTxHashes, activities);
-  // The explorer finds a swap by its deposit address.
-  const depositAddress = swap.quoteResponse.quote.depositAddress;
-
   // Look up symbols from the tokens array, fallback to the raw asset string if not found
   const originSymbol =
     tokens.find(
@@ -260,10 +220,9 @@ function SwapRow({
     />
   );
   return (
-    <a
-      href={`https://explorer.near-intents.org/transactions/${depositAddress}`}
-      target="_blank"
-      rel="noopener noreferrer"
+    <Link
+      to="/swaptx/$id"
+      params={{ id: swap.depositAddress }}
       className={twMerge(
         rowClassName,
         "py-4 px-4 transition-colors duration-300 hover:bg-card",
@@ -327,7 +286,7 @@ function SwapRow({
           "-"
         )}
       </div>
-    </a>
+    </Link>
   );
 }
 
