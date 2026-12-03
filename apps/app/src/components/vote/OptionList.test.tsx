@@ -2,7 +2,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { optionResults, toRound, toTally } from "../../lib/vote";
-import { OptionList, ShareBar } from "./VoteResults";
+import { OptionList } from "./OptionList";
+import { ShareBar } from "./ShareBar";
 
 afterEach(cleanup);
 

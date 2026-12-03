@@ -450,9 +450,9 @@ takes effect only through a network upgrade or the grant program.
 - **Polls and proposals.** Each vote is a **poll** (the vote chain's
   "round", e.g. "NU7.1 Poll" or a quarter's grant round) on one or more
   **proposals**. "Vote" in the sidebar lists the polls, newest first, each
-  in its own box: status ("Open · ends in 3 days", "Counting votes",
-  "Closed Nov 30, 2026") beside how many proposals it has, title,
-  description, then its proposals, numbered.
+  in its own box: a status label ("Open · ends in 3 days", "Counting
+  votes", "Closed · Nov 30, 2026") beside how many proposals it has,
+  title, description, then its proposals, numbered.
 - **Filters** at the top: status (All, Open, Closed; a poll being counted
   counts as open, as its results aren't out), a single poll, and a search
   over proposal titles and descriptions. They live in the URL, so a filtered
@@ -484,9 +484,36 @@ takes effect only through a network upgrade or the grant program.
 - **Privacy:** the list is public data, read from the vote chain's servers
   (the Zcash Foundation's first); nothing about the account is sent.
 - Needs a ready Keychain like every other page (2.8).
-- _Planned_: casting a vote from the wallet, with the Keychain approving it
-  (3.4). _To confirm_: whether ZEC held in Ironwood counts, as the vote
-  chain's snapshot counts Orchard notes.
+- _In progress_ (dev server only; the vote chain and the proofs are
+  stand-ins): **casting votes**, with the Keychain approving them.
+  - **Voting weight** is the account's ZEC in Ironwood at the poll's
+    snapshot: the vote chain counts Ironwood notes only, not Orchard or
+    Sapling. So moving to Ironwood (2.9) before a snapshot is what makes
+    Orchard funds count. With none, the review says so and points Orchard
+    funds to Move to Ironwood.
+  - **The ballot**: "Vote now" on an open poll goes proposal by proposal,
+    with a progress bar, a Confirm for each pick, and Skip; a review lists
+    every pick before voting. Picks not cast yet are kept by the Keychain,
+    encrypted, so they survive a reload.
+  - **Approval**: the Keychain window shows the poll, the voting weight and
+    each proposal with the option picked or "No vote yet"; an unlocked
+    Keychain approves without the password, and a passkey account approves
+    in the passkey dialog. Votes can't be changed once cast.
+  - **Voting on the rest**: proposals left without a vote can be voted on
+    until the poll ends, with the same voting weight; each time is a new
+    approval.
+  - **Privacy of a vote**: how the account voted stays in the Keychain,
+    encrypted, never in the site's storage. The site knows only which
+    proposals have a vote in. "Show my votes" asks for the password every
+    time, then shows each proposal's vote in the poll's list until hidden or
+    reloaded, without keeping it.
+  - **While a vote is prepared**, leaving asks first: closing the tab before
+    it's sent loses the vote, and its proposals can't be voted on again.
+  - **Delivery**: after a vote is cast, the site sends its shares to the
+    helper servers at random times before voting ends, retrying on other
+    servers, and picks up after a reload; the poll shows what's left.
+  - Not yet on Ledger or Keystone accounts: their keys never leave the
+    device (3.4 device signing).
 
 ## 3. Keychain (browser extension)
 
