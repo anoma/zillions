@@ -389,12 +389,11 @@ attacker grinding collisions; a wallet only checks its own, random values.
 | -------- | ----------------------- | --------------- | ------- |
 | Sapling  | 2.14M                   | 8 full + tail   | ~20 MB  |
 | Orchard  | ~50.5M (one per action) | 192 full + tail | ~461 MB |
-| Ironwood | 0.66M (one per action)  | 2 full + tail   | ~6 MB   |
+| Ironwood | ~1.55M (one per action) | 5 full + tail   | ~14 MB  |
 
-The client reads them for every spend check (see Sync as built). Blocker on
-the indexer: the tail takes past CloudFront's 90 s to build, so CloudFront
-serves a stale copy (Orchard's was ~24 h old on 2026-12-02) and recent spends
-are missed until it's fresh.
+The client reads them for every spend check (see Sync as built). Since
+heliaxdev/zcrawler#22 a tail builds fresh in ~2–4 s (2026-12-04). A full
+chunk's first request ever can take ~30 s; CloudFront keeps it afterwards.
 
 ### Threat model
 
@@ -430,8 +429,8 @@ are missed until it's fresh.
    a `--confirmations` lag (see Reorgs above); depth and whether year-long
    `immutable` chunks can still hold stale notes, nullifiers or tree roots
    are undecided.
-9. **The nullifier tails take past 90 s to build** (an `OFFSET` scan), so
-   CloudFront serves stale ones. Blocks the spend check.
+9. ~~The nullifier tails take past 90 s to build~~ — fixed by
+   heliaxdev/zcrawler#22 (2026-12-04).
 10. **`/{pool}/locators/{chunk}`** to replace `/spent` (heliaxdev/zcrawler#16)
     for placing spends: entry `i` is the height and transaction index of
     nullifier `i` in the same `/nullifiers` chunk.
