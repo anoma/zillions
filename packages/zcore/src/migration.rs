@@ -4,10 +4,10 @@
 //! when it's due (docs/design/migration.md); a transfer is an ordinary send
 //! of its amount from its note, which `send.rs` plans as a crossing.
 //!
-//! Upstream (zcash_protocol 0.11 `zip318`, zcash_client_backend 0.25) has the
+//! Zakura (`zakura-protocol`'s `zip318`, `zakura-client-backend`) has the
 //! constants, the fee and the denomination series but no planner; this
-//! follows the ZIP's text on top of them. TODO: switch to upstream's planner
-//! if one lands.
+//! follows the ZIP's text on top of them. TODO: switch to Zakura's planner if
+//! one lands.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -245,18 +245,14 @@ pub(crate) fn preparation(
     let activation = network
         .activation_height(NetworkUpgrade::Nu6_3)
         .ok_or("NU6.3 isn't scheduled on this network")?;
-    // zakura dropped `ConfirmationsPolicy::bucketed`; the anchor height is the
-    // caller's choice now. Take the newest boundary but one: ZIP 318 draws an
-    // anchor age in `[1, ANCHOR_AGE_CAP]` boundaries behind the most recent
-    // one, and age 1 is the modal draw under the migration's `Geometric(1/2)`.
-    // The confirmations then land `MIN.anchor_height` on that boundary —
-    // zakura's anchor sits one below upstream's for the same policy.
+    // Age 1: ZIP 318's youngest anchor age, and its modal draw.
     let grid = zip318(&network).anchor_grid();
     let boundary = grid
         .boundary_before(grid.boundary_at_or_below(ConfirmationsPolicy::MIN.anchor_height(target)))
         .filter(|boundary| *boundary > activation)
         .ok_or("no bucket boundary to anchor to yet")?;
-    let trusted = NonZeroU32::new(u32::from(target) - 1 - u32::from(boundary))
+    // `orchard_notes` counts from the target: only notes mined by the boundary.
+    let trusted = NonZeroU32::new(u32::from(target) - u32::from(boundary))
         .ok_or("no bucket boundary to anchor to yet")?;
     let policy = ConfirmationsPolicy::new(trusted, trusted, true).map_err(|e| format!("{e:?}"))?;
     let fee = preparation_fee(&network, height)?;
@@ -307,7 +303,8 @@ pub(crate) fn preparation(
         BTreeMap::new(),
         vec![],
         Some(ShieldedInputs::from_parts(notes)),
-        policy.anchor_height(target),
+        // Zakura's `policy.anchor_height` would land a block below it.
+        boundary,
         balance,
         StandardFeeRule::Zip317,
         target,
@@ -576,6 +573,39 @@ mod tests {
         )
         .unwrap();
         let err = preparation(&fresh, &[CENT]).unwrap_err();
+        assert!(err.starts_with("not ready"), "{err}");
+    }
+
+    #[test]
+    fn a_preparation_spends_only_notes_mined_by_its_anchor() {
+        let target = TargetHeight::from(BlockHeight::from(TIP + 1));
+        let grid = zip318(&Network::MainNetwork).anchor_grid();
+        let boundary = grid
+            .boundary_before(
+                grid.boundary_at_or_below(ConfirmationsPolicy::MIN.anchor_height(target)),
+            )
+            .unwrap();
+        let prepare = |mined: BlockHeight| {
+            let wallet = Wallet::new(
+                Network::MainNetwork,
+                &WalletData {
+                    tip: TIP,
+                    notes: vec![orchard_family_note(
+                        "orchard",
+                        Scope::External,
+                        COIN,
+                        mined.into(),
+                        1,
+                    )],
+                    utxos: vec![],
+                },
+            )
+            .unwrap();
+            preparation(&wallet, &[CENT]).map(|(p, _)| p.steps().first().anchor_height())
+        };
+
+        assert_eq!(prepare(boundary), Ok(Some(boundary)));
+        let err = prepare(boundary + 1).unwrap_err();
         assert!(err.starts_with("not ready"), "{err}");
     }
 
