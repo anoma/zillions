@@ -23,17 +23,10 @@ export function PaymentLinkToggle({
         id="send-payment-link"
         active={active}
         className={twMerge(
-          "transition-colors duration-300",
-          active
-            ? "bg-gold border-gold"
-            : "group-hover/link:border-line-strong",
+          "h-[26px] w-[45px] p-1 border-0 transition-colors duration-300",
+          active ? "bg-gold" : "bg-white dark:bg-line-strong",
         )}
-        toggleClassname={twMerge(
-          "duration-300",
-          active
-            ? "bg-black"
-            : "bg-neutral-400 group-hover/link:bg-neutral-600",
-        )}
+        toggleClassname="bg-black duration-300"
         onChange={onChange}
       />
     </div>

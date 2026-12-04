@@ -2,22 +2,21 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FormPage } from "../components/FormPage";
 import { FeeRow, PlannedFee } from "../components/PlannedFee";
+import { AvailableBalance } from "../components/send/AvailableBalance";
 import { MemoField } from "../components/send/MemoField";
 import { PaymentLinkCreated } from "../components/send/PaymentLinkCreated";
 import { PaymentLinkFields } from "../components/send/PaymentLinkFields";
 import { PaymentLinkToggle } from "../components/send/PaymentLinkToggle";
 import { PrivacyNotice } from "../components/send/PrivacyNotice";
 import { RecipientField } from "../components/send/RecipientField";
+import { UsdValue } from "../components/send/UsdValue";
 import { ShieldedTransparentToggle } from "../components/ShieldedTransparentToggle";
 import { TransactionReceipt } from "../components/TransactionReceipt";
-import {
-  AmountField,
-  BalanceWithMax,
-  Breakdown,
-  FormCard,
-  type Problem,
-  SubmitBlock,
-} from "../components/TransferForm";
+import { AmountField } from "../components/transfer/AmountField";
+import { Breakdown } from "../components/transfer/Breakdown";
+import { FormCard } from "../components/transfer/FormCard";
+import { type Problem } from "../components/transfer/problem";
+import { SubmitBlock } from "../components/transfer/SubmitBlock";
 import { useAccount } from "../hooks/useAccount";
 import {
   useAddressKind,
@@ -31,6 +30,7 @@ import { useCreateLink, useNewLink } from "../hooks/usePaymentLink";
 import {
   planProblem,
   shieldedChangeOf,
+  useMaxSend,
   useSend,
   useSendPlan,
 } from "../hooks/useSend";
@@ -92,16 +92,18 @@ function SendRoute() {
   const { typed, isMax } = amountField;
   // A link is funded with its amount plus the claim fee.
   const extra = isPaymentLink ? CLAIM_FEE : 0n;
+  const recipient = (max: boolean) =>
+    planRecipient({
+      to,
+      valid: Boolean(toKind),
+      isMax: max,
+      isPaymentLink,
+      standIn: (isPaymentLink && link?.address) || standInTo,
+    });
   const planned = useSendPlan(
     {
       from,
-      to: planRecipient({
-        to,
-        valid: Boolean(toKind),
-        isMax,
-        isPaymentLink,
-        standIn: (isPaymentLink && link?.address) || standInTo,
-      }),
+      to: recipient(isMax),
       amount: typed > 0n ? typed + extra : typed,
       memo,
       transparentReceiver: transparentOnly,
@@ -115,6 +117,17 @@ function SendRoute() {
   const most =
     maxAmount.data ?? (maxAmount.isError && waiting ? 0n : undefined);
   const amount = isMax ? withoutExtra((most ?? 0n) + waiting, extra) : typed;
+  // What Max fills in, worked out before it's clicked so the label shows the same.
+  const maxSend = useMaxSend({
+    from,
+    to: recipient(true),
+    memo,
+    transparentReceiver: transparentOnly,
+  });
+  const sendable =
+    maxSend.data === undefined
+      ? undefined
+      : withoutExtra(maxSend.data + waiting, extra);
   const send = useSend();
   const createLink = useCreateLink(send);
 
@@ -223,48 +236,49 @@ function SendRoute() {
   return (
     <FormPage title="Send" onSubmit={onSubmit}>
       {transparentOnly === false && (
-        <FormCard heading="Pay from" htmlFor="send-from">
-          <ShieldedTransparentToggle
-            id="send-from"
-            label="Pay from"
-            isTransparent={transparentFrom}
-            setIsTransparent={(value) => {
-              setTransparentFrom(value);
-              clear();
-            }}
-          />
-        </FormCard>
+        <ShieldedTransparentToggle
+          id="send-from"
+          label="Pay from"
+          isTransparent={transparentFrom}
+          setIsTransparent={(value) => {
+            setTransparentFrom(value);
+            clear();
+          }}
+        />
       )}
 
       <FormCard
         heading="Amount"
         htmlFor="send-amount"
+        className="gap-6"
         aside={
           <div id="send-available">
-            <BalanceWithMax
-              balance={balance.data?.[from].balance ?? 0n}
+            <AvailableBalance
+              amount={sendable}
               waiting={waiting}
               pool={from}
-              isMax={isMax}
-              onToggleMax={() => {
-                amountField.toggleMax();
+              onMax={() => {
+                if (!isMax) amountField.toggleMax();
                 clear();
               }}
             />
           </div>
         }
       >
-        <AmountField
-          id="send-amount"
-          ref={amountRef}
-          value={amountField.shown(most === undefined ? undefined : amount)}
-          describedBy="send-available"
-          error={amountError}
-          onChange={(value) => {
-            amountField.type(value);
-            clear();
-          }}
-        />
+        <div className="flex flex-col gap-3">
+          <AmountField
+            id="send-amount"
+            ref={amountRef}
+            value={amountField.shown(most === undefined ? undefined : amount)}
+            describedBy="send-available"
+            error={amountError}
+            onChange={(value) => {
+              amountField.type(value);
+              clear();
+            }}
+          />
+          <UsdValue zat={amount} />
+        </div>
       </FormCard>
 
       <FormCard
@@ -313,7 +327,11 @@ function SendRoute() {
         />
       </FormCard>
 
-      <Breakdown total={total}>
+      <Breakdown
+        total={total}
+        // Closer to the memo than the page's section gap, as in the design.
+        className="-mt-2 gap-2 px-2.5 pt-0 border-t-0"
+      >
         <FeeRow
           label={isPaymentLink ? "Link amount" : "Amount"}
           fee={amount > 0n ? amount : undefined}

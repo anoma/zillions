@@ -21,12 +21,16 @@ export const getDefaultColorString = (color: Color): string =>
 export const focusRingClassName =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
 
-/** A text input or textarea, in a card. */
+/** A text input or textarea. */
 export const inputClassName = twMerge(
-  "w-full px-4 font-medium rounded-lg border border-line bg-card outline-none",
-  "transition-colors duration-300 hover:border-line-strong focus:border-black",
+  "w-full px-4 font-medium rounded-[10px] border border-line-strong bg-transparent outline-none",
+  "transition-colors duration-300 hover:border-black/40 focus:border-black",
   placeholderClassName,
 );
+
+/** A form's full-width submit button. */
+export const submitButtonClassName =
+  "w-full h-13 rounded-[10px] before:rounded-[10px] text-sm tracking-[0.015em]";
 
 /** A small pill button in a card, like "Max" or "Paste". */
 export const pillButtonClassName = twMerge(

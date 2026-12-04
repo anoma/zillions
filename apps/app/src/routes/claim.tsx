@@ -6,7 +6,7 @@ import { AppLoader } from "../components/AppLoader";
 import { FinalStatePage } from "../components/FinalStatePage";
 import { KeychainWall } from "../components/KeychainWall";
 import { EnableNav } from "../components/MainNav";
-import { SubmitBlock } from "../components/TransferForm";
+import { SubmitBlock } from "../components/transfer/SubmitBlock";
 import { ActionButton } from "../components/ui/ActionButton";
 import { WalletProvider } from "../components/WalletProvider";
 import { useNow } from "../hooks/useNow";

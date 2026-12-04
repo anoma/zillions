@@ -18,15 +18,17 @@ import { CopyToClipboardControl } from "../components/CopyToClipboardControl";
 import { FormPage } from "../components/FormPage";
 import { LabelledTokenIcon, TokenIcon } from "../components/TokenIcon";
 import { TransactionReceipt } from "../components/TransactionReceipt";
-import {
-  AmountField,
-  BalanceWithMax,
-  FormCard,
-  FormError,
-  SubmitBlock,
-} from "../components/TransferForm";
+import { AmountField } from "../components/transfer/AmountField";
+import { BalanceWithMax } from "../components/transfer/BalanceWithMax";
+import { FormCard } from "../components/transfer/FormCard";
+import { FormError } from "../components/transfer/FormError";
+import { SubmitBlock } from "../components/transfer/SubmitBlock";
 import { ActionButton } from "../components/ui/ActionButton";
-import { inputClassName, qrClassName } from "../components/ui/utils";
+import {
+  inputClassName,
+  qrClassName,
+  submitButtonClassName,
+} from "../components/ui/utils";
 import { useAccount } from "../hooks/useAccount";
 import { useFreshAddress } from "../hooks/useAddresses";
 import { useGetBalance } from "../hooks/useGetBalance";
@@ -629,7 +631,7 @@ function SwapForm({
 
       <ActionButton
         size="md"
-        className="w-full h-12"
+        className={submitButtonClassName}
         backgroundColor="black"
         textColor="white"
       >
