@@ -32,7 +32,6 @@ import {
   SWAP_STATUS_DESCRIPTIONS,
   swapExplorerUrl,
   UNTRACKED_SWAP_DESCRIPTION,
-  ZEC_TOKEN_ASSET_ID,
 } from "../lib/swap";
 import { fitFontSize, zatoshiToZec } from "../lib/utils";
 import { typeName } from "../lib/wallet/activity";
@@ -50,20 +49,7 @@ const copyFieldClassName =
 const linkClassName =
   "inline-flex items-center gap-1 text-xs font-medium rounded-sm underline decoration-transparent underline-offset-2 transition-colors duration-300 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
 
-/** ZEC's logos, without waiting for 1Click's token list to name it. */
-const ZEC_TOKEN = { symbol: "ZEC", blockchain: TokenResponse.blockchain.ZEC };
-
 const SwapState = GetExecutionStatusResponse.status;
-
-/** An amount in atomic units as 1Click writes it, or nothing if it isn't one. */
-function atomic(amount: string | undefined): bigint | undefined {
-  if (!amount) return undefined;
-  try {
-    return BigInt(amount);
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * A swap the wallet recorded, found by its deposit address: its status from
@@ -290,57 +276,48 @@ function SwapReceipt({
 
   // Until a transaction of the wallet's own shows what the swap took or
   // gave, the quote says what it's expected to.
-  const expectedZec = swap.outbound
-    ? atomic(quote.amountIn)
-    : (atomic(details?.amountOut) ?? atomic(quote.amountOut));
-  const zec = legs.length ? (moved < 0n ? -moved : moved) : expectedZec;
   const zecExpected = !legs.length;
+  const zec = zecExpected ? undefined : moved < 0n ? -moved : moved;
 
-  // The other side, named by 1Click's token list once it's here.
-  const otherAsset = swap.outbound
-    ? quoteRequest.destinationAsset
-    : quoteRequest.originAsset;
-  const other = tokens.find((t) => t.assetId === otherAsset) ?? {
-    symbol: otherAsset,
+  // What 1Click reports was swapped, or else what it quoted.
+  const reportedIn = details?.amountInFormatted;
+  const inAmount = reportedIn || quote.amountInFormatted;
+  const inExpected = !reportedIn;
+  const inToken = tokens.find(
+    (t) => t.assetId === quoteRequest.originAsset,
+  ) ?? {
+    symbol: quoteRequest.originAsset,
     blockchain: "unknown",
   };
-  // What 1Click reports was swapped, or else what it quoted.
-  const reportedOther = swap.outbound
-    ? details?.amountOutFormatted
-    : details?.amountInFormatted;
-  const otherAmount =
-    reportedOther ||
-    (swap.outbound ? quote.amountOutFormatted : quote.amountInFormatted);
-  const otherExpected = !reportedOther;
-  const zecToken =
-    tokens.find((t) => t.assetId === ZEC_TOKEN_ASSET_ID) ?? ZEC_TOKEN;
-  const originSymbol = swap.outbound ? zecToken.symbol : other.symbol;
-  const destinationSymbol = swap.outbound ? other.symbol : zecToken.symbol;
+  const originSymbol = inToken.symbol;
 
-  const zecSide = (
+  const reportedOut = details?.amountOutFormatted;
+  const outAmount = reportedOut || quote.amountOutFormatted;
+  const outExpected = !reportedOut;
+  const outToken = tokens.find(
+    (t) => t.assetId === quoteRequest.destinationAsset,
+  ) ?? {
+    symbol: quoteRequest.destinationAsset,
+    blockchain: "unknown",
+  };
+  const destinationSymbol = outToken.symbol;
+
+  const inSide = (
     <SwapSide
-      label={swap.outbound ? "From" : "To"}
-      token={zecToken}
-      note={
-        zecExpected
-          ? swap.outbound
-            ? "Quoted"
-            : "Expected"
-          : swap.outbound
-            ? "Sent from your wallet"
-            : "Deposited to your wallet"
-      }
+      label={"From"}
+      token={inToken}
+      note={inExpected ? "Expected" : "Sent from your wallet"}
     >
-      {zec !== undefined ? <ZecValue zat={zec} /> : "–"}
+      {inAmount ? `${inAmount} ${inToken.symbol}` : "–"}
     </SwapSide>
   );
-  const otherSide = (
+  const outSide = (
     <SwapSide
-      label={swap.outbound ? "To" : "From"}
-      token={other}
-      note={otherExpected ? "Quoted" : undefined}
+      label={"To"}
+      token={outToken}
+      note={outExpected ? "Quoted" : "Deposited to your wallet"}
     >
-      {otherAmount ? `${otherAmount} ${other.symbol}` : "–"}
+      {outAmount ? `${outAmount} ${outToken.symbol}` : "–"}
     </SwapSide>
   );
 
@@ -390,7 +367,7 @@ function SwapReceipt({
         {/* Origin above destination, as the swap form's review shows them. */}
         <FormCard heading="Swap summary" headingId="swap-summary">
           <div className="flex flex-col gap-3 px-4 py-4 rounded-xl border border-line bg-card">
-            {swap.outbound ? zecSide : otherSide}
+            {inSide}
             <div
               aria-hidden="true"
               className="flex items-center gap-4 text-black/50"
@@ -399,7 +376,7 @@ function SwapReceipt({
               <span>↓</span>
               <div className="flex-1 h-px bg-line" />
             </div>
-            {swap.outbound ? otherSide : zecSide}
+            {outSide}
           </div>
         </FormCard>
 
