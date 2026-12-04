@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { GoX } from "react-icons/go";
 import { twMerge } from "tailwind-merge";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { ExitIcon } from "../../icons/ExitIcon";
 import { keychain } from "../../lib/keychain/keychain";
 import { SyncIndicator } from "../SyncIndicator";
@@ -14,11 +15,7 @@ export function AccountDrawer({ onClose }: { onClose: () => void }) {
   const [closing, setClosing] = useState(false);
   const close = () => setClosing(true);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setClosing(true);
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  useEscapeKey(close);
 
   return createPortal(
     <div className="fixed inset-0 z-50">

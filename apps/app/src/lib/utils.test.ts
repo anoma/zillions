@@ -1,10 +1,14 @@
 import { expect, test } from "vitest";
 
 import {
+  abbreviateString,
   atomicToWhole,
   capDecimals,
+  formatAmount,
+  formatUsd,
   singleton,
   transactionValue,
+  usdValue,
   wholeToAtomic,
   wholeToScaledBigInt,
 } from "./utils";
@@ -64,4 +68,18 @@ test("a price becomes an exact integer and its scale", () => {
   expect(wholeToScaledBigInt(1315.9)).toEqual([13159n, 1]);
   expect(wholeToScaledBigInt("0.0001")).toEqual([1n, 4]);
   expect(wholeToScaledBigInt("-2.50")).toEqual([-250n, 2]);
+});
+
+test("abbreviateString cuts past the limit", () => {
+  expect(abbreviateString("BLACKDRAGON", 8)).toBe("BLACKDRA...");
+  expect(abbreviateString("BTC", 8)).toBe("BTC");
+});
+
+test("formatUsd and formatAmount read for people", () => {
+  expect(formatUsd("1234.5")).toBe("$1,234.50");
+  expect(formatAmount("5.0379476812")).toBe("5.03795");
+});
+
+test("usdValue multiplies units by price", () => {
+  expect(usdValue("2", 1.5)).toBe("3");
 });

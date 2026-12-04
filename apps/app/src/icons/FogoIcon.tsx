@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 // raw-svgs/tokens/background/FOGO.svg, with its square background made circular.
 export function FogoIcon(props: ComponentProps<"svg">) {
   return (
-    <svg viewBox="0 0 24 24" width="64" height="64" fill="none" {...props}>
+    <svg viewBox="0 0 24 24" fill="none" {...props}>
       <defs>
         <clipPath id="fogo-clip">
           <circle cx="12" cy="12" r="12" />
