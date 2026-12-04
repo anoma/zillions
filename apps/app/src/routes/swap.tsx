@@ -13,7 +13,7 @@ import { useFreshAddress } from "../hooks/useAddresses";
 import { getSwaps } from "../hooks/useGetSwaps";
 import { useSend } from "../hooks/useSend";
 import { useWallet } from "../hooks/useWallet";
-import { ZEC_TOKEN_ASSET_ID, slippagePercent } from "../lib/swap";
+import { ZEC_TOKEN_ASSET_ID } from "../lib/swap";
 import type { PendingTx } from "../lib/wallet/types";
 
 const Stage = {
@@ -45,7 +45,7 @@ function SwapRoute() {
     decimals: 8,
   });
   const [error, setError] = useState<string | undefined>();
-  const [fromAmount, setFromAmount] = useState("0");
+  const [fromAmount, setFromAmount] = useState("");
   const [refundAddress, setRefundAddress] = useState<string>("");
   const [recipientAddress, setRecipientAddress] = useState<string>("");
   const [slippage, setSlippage] = useState("auto");
@@ -80,40 +80,18 @@ function SwapRoute() {
     })();
   }, [shielded, isOutbound]);
 
-  if (stage == Stage.Swap) {
+  if (stage == Stage.Swap || stage == Stage.ReviewQuote) {
     // Step one: solicit the user to enter the amount and cryptocurrency they
-    // want to exchange
+    // want to exchange. Step two, the quote review, opens over it once the
+    // quote is in: the fees and amounts, and the user's go-ahead.
+    const reviewing = stage == Stage.ReviewQuote;
     const onGetQuote = () => {
       // Forget any earlier quote so ReviewQuote fetches one for these inputs.
       setQuoteResponse(null);
-      // Move to the ReviewQuote screen
+      // Fetch the quote; its review opens once it arrives.
       setStage(Stage.ReviewQuote);
     };
 
-    return (
-      <SwapForm
-        onSubmit={onGetQuote}
-        setFromToken={setFromToken}
-        setToToken={setToToken}
-        fromToken={fromToken}
-        toToken={toToken}
-        isOutbound={isOutbound}
-        setIsOutbound={setIsOutbound}
-        fromAmount={fromAmount}
-        setFromAmount={setFromAmount}
-        refundAddress={refundAddress}
-        setRefundAddress={setRefundAddress}
-        slippage={slippage}
-        setSlippage={setSlippage}
-        error={error}
-        setError={setError}
-        recipientAddress={recipientAddress}
-        setRecipientAddress={setRecipientAddress}
-      />
-    );
-  } else if (stage == Stage.ReviewQuote) {
-    // Step two: display the quote provided by the One Click endpoint, break down
-    // the swap fees, and get the user to confirm whether they'd like to proceed.
     const onFailure = (data: { message: string }) => {
       setError(data.message);
       setStage(Stage.Swap);
@@ -155,31 +133,46 @@ function SwapRoute() {
     };
 
     return (
-      <QuoteReview
-        fromToken={fromToken}
-        quoteResponse={quoteResponse}
-        setQuoteResponse={setQuoteResponse}
-        toToken={toToken}
-        send={send}
-        recipientAddress={recipientAddress}
-        fromAmount={fromAmount}
-        slippage={slippagePercent(slippage)}
-        refundAddress={refundAddress}
-        isOutbound={isOutbound}
-        onFailure={onFailure}
-        onConfirm={onConfirm}
-        onSubmit={onSubmit}
-      >
-        {/* Provide a back button in case the user would like to modify the cryptocurrency
-        exchange. */}
-        <button
-          type="button"
-          onClick={() => setStage(Stage.Swap)}
-          className="rounded-xl border border-line bg-card px-6 py-3 text-sm font-medium transition-colors hover:bg-neutral-50 focus:border-black focus:outline-none"
-        >
-          Back
-        </button>
-      </QuoteReview>
+      <>
+        <SwapForm
+          onSubmit={onGetQuote}
+          setFromToken={setFromToken}
+          setToToken={setToToken}
+          fromToken={fromToken}
+          toToken={toToken}
+          isOutbound={isOutbound}
+          setIsOutbound={setIsOutbound}
+          fromAmount={fromAmount}
+          setFromAmount={setFromAmount}
+          refundAddress={refundAddress}
+          setRefundAddress={setRefundAddress}
+          slippage={slippage}
+          setSlippage={setSlippage}
+          error={error}
+          setError={setError}
+          recipientAddress={recipientAddress}
+          setRecipientAddress={setRecipientAddress}
+          loading={reviewing && !quoteResponse}
+        />
+        {reviewing && (
+          <QuoteReview
+            fromToken={fromToken}
+            quoteResponse={quoteResponse}
+            setQuoteResponse={setQuoteResponse}
+            toToken={toToken}
+            send={send}
+            recipientAddress={recipientAddress}
+            fromAmount={fromAmount}
+            slippage={slippage}
+            refundAddress={refundAddress}
+            isOutbound={isOutbound}
+            onFailure={onFailure}
+            onConfirm={onConfirm}
+            onSubmit={onSubmit}
+            onClose={() => setStage(Stage.Swap)}
+          />
+        )}
+      </>
     );
   } else if (stage == Stage.DepositAmount) {
     // Step three: display amount the user needs to deposit and the address they

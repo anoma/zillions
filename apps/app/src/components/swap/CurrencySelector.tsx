@@ -41,12 +41,12 @@ export function CurrencySelector({
         onClick={() => setPickerOpen(true)}
         title={label}
         className={twMerge(
-          "flex items-center gap-2.5 rounded-lg py-1 pr-1 text-xl font-medium",
+          "flex items-center gap-4 rounded-lg py-1 pr-1 text-xl font-medium",
           "enabled:cursor-pointer",
           focusRingClassName,
         )}
       >
-        <TokenIcon token={token} className="size-8" />
+        <TokenIcon token={token} className="size-10" />
         {abbreviateString(token.symbol, 8)}
         {!readOnly && (
           <ChevronDownIcon aria-hidden="true" className="size-3.5" />

@@ -1,6 +1,7 @@
 import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import { twMerge } from "tailwind-merge";
-import { blockchainName, formatUsd } from "../../lib/swap";
+import { blockchainName } from "../../lib/swap";
+import { formatUsd, usdValue } from "../../lib/utils";
 import { focusRingClassName } from "../ui/utils";
 import { TokenIcon } from "./TokenIcon";
 
@@ -32,7 +33,7 @@ export function TokenOption({
       )}
     >
       <TokenIcon token={token} className="size-8 shrink-0" />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="truncate text-sm font-semibold">{token.symbol}</span>
         <span className="truncate text-[0.6875rem] font-medium text-gray-500">
           {chain}
@@ -42,7 +43,7 @@ export function TokenOption({
         <span className="flex flex-col items-end gap-0.5 text-right">
           <span className="text-sm font-semibold">{balance}</span>
           <span className="text-[0.6875rem] font-medium text-gray-500">
-            {formatUsd(String(Number(balance) * token.price))}
+            {formatUsd(usdValue(balance, token.price))}
           </span>
         </span>
       )}

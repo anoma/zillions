@@ -185,3 +185,19 @@ export function quoteErrorMessage(
     return invalidAddressMessage("recipient", toToken.blockchain);
   return message;
 }
+
+/**
+ * How much the dollar value out differs from the value in, in percent: what
+ * fees and the market take, negative when the user ends up with less.
+ */
+export function priceImpact(
+  quote: Pick<Quote, "amountInUsd" | "amountOutUsd">,
+) {
+  const valueIn = Number(quote.amountInUsd);
+  return valueIn ? (Number(quote.amountOutUsd) / valueIn - 1) * 100 : 0;
+}
+
+/** A percent change with its sign, as "+0.02%" or "-1.30%". */
+export function formatChange(percent: number) {
+  return `${percent >= 0 ? "+" : ""}${percent.toFixed(2)}%`;
+}

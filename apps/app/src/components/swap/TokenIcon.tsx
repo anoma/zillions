@@ -1,5 +1,6 @@
 import { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import { twMerge } from "tailwind-merge";
+import { cn } from "tailwind-variants";
 import { AaveIcon } from "../../icons/AaveIcon";
 import { AdiIcon } from "../../icons/AdiIcon";
 import { AleoIcon } from "../../icons/AleoIcon";
@@ -155,7 +156,12 @@ export function TokenIcon({
       {/* Main cryptocurrency logo */}
       {symbolLogo(token.symbol)}
       {/* Blockchain logo overlaid on bottom right */}
-      <div className="absolute -bottom-1 -right-1 flex items-center justify-center w-1/2 h-1/2 bg-white rounded-full border border-gray-100 overflow-hidden">
+      <div
+        className={cn(
+          "absolute -bottom-1 -right-1 flex items-center justify-center w-[40%]",
+          "aspect-square bg-white rounded-full overflow-hidden",
+        )}
+      >
         <ChainIcon blockchain={token.blockchain} />
       </div>
     </div>

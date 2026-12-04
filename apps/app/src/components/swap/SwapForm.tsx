@@ -61,6 +61,7 @@ export function SwapForm({
   setError,
   recipientAddress,
   setRecipientAddress,
+  loading = false,
 }: {
   onSubmit: () => void;
   setFromToken: (token: TokenResponse) => void;
@@ -80,6 +81,8 @@ export function SwapForm({
   setError: (error: string | undefined) => void;
   recipientAddress: string;
   setRecipientAddress: (address: string) => void;
+  /** A quote is being fetched for what's entered. */
+  loading?: boolean;
 }) {
   const account = useAccount();
   const shielded = useFreshAddress();
@@ -94,7 +97,8 @@ export function SwapForm({
   let amountInBigInt = 0n;
   let amountInError: string | undefined;
   try {
-    amountInBigInt = wholeToAtomic(fromAmount, fromToken.decimals);
+    // Empty shows the "0" placeholder and counts as nothing entered.
+    amountInBigInt = wholeToAtomic(fromAmount || "0", fromToken.decimals);
   } catch {
     amountInError = "Not a valid amount";
   }
@@ -184,7 +188,7 @@ export function SwapForm({
     const tmpAmount = scaledBigIntToWhole(toAmount);
     setFromToken(toToken);
     setToToken(tmpToken);
-    setFromAmount(tmpAmount);
+    setFromAmount(toAmount[0] === 0n ? "" : tmpAmount);
     if (!isOutbound) {
       // Outbound transfer refunds are automatically returned to this wallet.
       // So only the recipient address is required from the user.
@@ -270,7 +274,7 @@ export function SwapForm({
     <FormPage
       title="Swap"
       onSubmit={() => {
-        if (!problem) onSubmit();
+        if (!problem && !loading) onSubmit();
       }}
     >
       <div className="mt-6 flex flex-col">
@@ -397,10 +401,10 @@ export function SwapForm({
         <GoldButton
           id="swap-submit"
           type="submit"
-          disabled={Boolean(problem)}
+          disabled={Boolean(problem) || loading}
           aria-live="polite"
         >
-          {problem ?? "Get a quote"}
+          {loading ? "Loading..." : (problem ?? "Review Swap")}
         </GoldButton>
         <div className="mt-5">
           <SwapSummary
