@@ -66,6 +66,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "base58"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6107fe1be6682a68940da878d9e9f5e90ca5745b3dec9fd1bb393c8777d4f581"
+
+[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1380,8 +1386,6 @@ dependencies = [
 [[package]]
 name = "zakura-address"
 version = "5.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6cd74bf7037498e0d4239c742e5aca1ae8c65f95baab713ec8fae20dd3e6a96b"
 dependencies = [
  "bech32",
  "blake2b_simd",
@@ -1563,8 +1567,6 @@ dependencies = [
 [[package]]
 name = "zakura-keys"
 version = "5.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9917505db95ff05dcc0b7043594ff5b88723176aa3aa851305c0f975187cc2a"
 dependencies = [
  "bech32",
  "bip32",
@@ -1966,6 +1968,7 @@ name = "zcore"
 version = "0.1.0"
 dependencies = [
  "argon2",
+ "base58",
  "bip32",
  "blake2b_simd",
  "chacha20",

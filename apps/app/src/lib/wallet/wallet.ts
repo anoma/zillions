@@ -920,6 +920,13 @@ export class Wallet {
     return { txid, expiryHeight, timestamp };
   };
 
+  /** The shielded pools the account's viewing key names: none for a transparent-only one. */
+  pools = async () => {
+    await this.#seed();
+    invariant(this.#info, "The wallet has no account info");
+    return this.#info.pools;
+  };
+
   /** The next internal address, shown nowhere; see `nextInternalAddress` for when it's null. */
   internalAddress = async () => {
     await this.#seed();

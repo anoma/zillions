@@ -38,6 +38,8 @@ export type SendRequest = {
    * `orchard` spends Orchard notes alone: moving them to Ironwood.
    */
   from: "shielded" | "transparent" | "orchard";
+  /** Pay a unified address's transparent receiver: an account that can only pay transparent. */
+  transparentReceiver?: boolean;
 };
 
 type Flow = { pool: Pool | "transparent"; value: number };
@@ -71,10 +73,11 @@ export type WalletData = {
   utxos: (OwnUtxo & { height: number })[];
 };
 
-const request = ({ memoHex, ...send }: SendRequest) => ({
+const request = ({ memoHex, transparentReceiver, ...send }: SendRequest) => ({
   ...send,
   amount: Number(send.amount),
   memo_hex: memoHex,
+  transparent_receiver: transparentReceiver ?? false,
 });
 
 export async function planSend(wallet: WalletData, send: SendRequest) {

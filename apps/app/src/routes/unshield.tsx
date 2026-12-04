@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FormPage } from "../components/FormPage";
+import { PageLoader } from "../components/PageLoader";
 import { FeeRow, PlannedFee } from "../components/PlannedFee";
 import { TransactionReceipt } from "../components/TransactionReceipt";
 import {
@@ -18,7 +19,7 @@ import { useAmountField } from "../hooks/useAmountField";
 import { useConfirming } from "../hooks/useConfirming";
 import { useGetBalance } from "../hooks/useGetBalance";
 import { planProblem, useSend, useSendPlan } from "../hooks/useSend";
-import { useWallet } from "../hooks/useWallet";
+import { useTransparentOnly, useWallet } from "../hooks/useWallet";
 import { isOverBalance } from "../lib/amount";
 import { zatoshiToZec } from "../lib/utils";
 
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/unshield")({
 function UnshieldRoute() {
   const balance = useGetBalance();
   const amountField = useAmountField();
+  const transparentOnly = useTransparentOnly();
   const [amountProblem, setAmountProblem] = useState("");
   const [formProblem, setFormProblem] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
@@ -115,6 +117,12 @@ function UnshieldRoute() {
   if (send.data) {
     return <TransactionReceipt tx={{ ...send.data, status: "Pending" }} />;
   }
+
+  // A transparent-only account (a Trezor's) holds no shielded funds to move
+  // out: nothing links here, and a deep link lands home. Until the keychain
+  // answers, there's nothing to show yet.
+  if (transparentOnly === undefined) return <PageLoader />;
+  if (transparentOnly) return <Navigate to="/" replace />;
 
   const amountError =
     amountProblem ||
