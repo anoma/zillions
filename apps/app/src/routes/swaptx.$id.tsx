@@ -26,7 +26,6 @@ import { useWallet } from "../hooks/useWallet";
 import { ArrowsLeftRight } from "../icons/ArrowsLeftRight";
 import { ExternalLinkIcon } from "../icons/ExternalLinkIcon";
 import { SpinnerIcon } from "../icons/SpinnerIcon";
-import { ZcashIcon } from "../icons/ZcashIcon";
 import {
   activitiesOf,
   SWAP_STATUS_DESCRIPTIONS,
@@ -270,18 +269,16 @@ function SwapReceipt({
     ],
     activities,
   );
-  // What they moved, signed as history signs it, and the fees they paid.
+  // What they moved, signed as history signs it.
   const moved = legs.reduce((total, tx) => total + tx.value, 0n);
 
-  // The wallet's transactions behind the swap, on either side: the ones
-  // history hides behind its swap row.
-  const inLegs = activitiesOf(details?.originChainTxHashes ?? [], activities);
+  // The wallet's transactions behind the swap, on the origin side
+  const originLegs = activitiesOf(details?.originChainTxHashes, activities);
   // What they moved, signed as history signs it, and the fees they paid.
-  const inMoved = inLegs.reduce((total, tx) => total + tx.value, 0n);
-  const inFees = inLegs.reduce((total, tx) => total + tx.fee, 0n);
+  const originMoved = originLegs.reduce((total, tx) => total + tx.value, 0n);
+  const originFees = originLegs.reduce((total, tx) => total + tx.fee, 0n);
 
-  // Until a transaction of the wallet's own shows what the swap took or
-  // gave, the quote says what it's expected to.
+  // Nothing to show until one of the wallet's own transactions appears
   const zecExpected = !legs.length;
   const zec = zecExpected ? undefined : moved < 0n ? -moved : moved;
 
@@ -312,7 +309,13 @@ function SwapReceipt({
     <SwapSide
       label={"From"}
       token={inToken}
-      note={inExpected ? "Expected" : "Sent from your wallet"}
+      note={
+        inExpected
+          ? "Quoted"
+          : swap.outbound
+            ? "Sent from your wallet"
+            : "Received by NEAR Intents"
+      }
     >
       {inAmount ? `${inAmount} ${inToken.symbol}` : "–"}
     </SwapSide>
@@ -321,14 +324,20 @@ function SwapReceipt({
     <SwapSide
       label={"To"}
       token={outToken}
-      note={outExpected ? "Quoted" : "Deposited to your wallet"}
+      note={
+        outExpected
+          ? "Quoted"
+          : swap.outbound
+            ? "Delivered to recipient"
+            : "Deposited to your wallet"
+      }
     >
       {outAmount ? `${outAmount} ${outToken.symbol}` : "–"}
     </SwapSide>
   );
 
-  // +2 for the half-size " ZEC" suffix, +2 for the logo before it.
-  const valueChars = zatoshiToZec(zec ?? 0n).length + 4;
+  // +2 for the half-size " ZEC" suffix.
+  const valueChars = zatoshiToZec(zec ?? 0n).length + 2;
   const created = new Date(timestamp);
   const refunded = details?.refundedAmountFormatted;
 
@@ -345,16 +354,14 @@ function SwapReceipt({
             Swap · {originSymbol} → {destinationSymbol}
           </div>
           <div
-            className="py-3 flex items-center gap-[0.25em] leading-none font-medium"
+            className="py-3 flex items-center leading-none font-medium"
             style={{ fontSize: fitFontSize(valueChars, "3.75rem") }}
           >
-            {/* The ZEC logo, sized to the amount beside it. */}
-            <ZcashIcon aria-hidden="true" className="size-[0.8em] shrink-0" />
             {zec !== undefined ? <ZecValue zat={zec} /> : "–"}
           </div>
           {zecExpected && (
             <div className="-mt-1 text-xs text-gray-600">
-              {swap.outbound ? "Quoted" : "Expected"} · not in your wallet yet
+              Not in your wallet yet
             </div>
           )}
           {!isNaN(created.getTime()) && (
@@ -387,10 +394,10 @@ function SwapReceipt({
         </FormCard>
 
         {/* As a send's receipt: what went to the swap, its fee, and the sum. */}
-        {swap.outbound && legs.length > 0 && (
-          <Breakdown label="Total spent" total={-inMoved + inFees}>
-            <FeeRow label="Sent to swap" fee={-inMoved} pending={false} />
-            <FeeRow fee={inFees} pending={false} />
+        {swap.outbound && originLegs.length > 0 && (
+          <Breakdown label="Total spent" total={-originMoved + originFees}>
+            <FeeRow label="Sent to swap" fee={-originMoved} pending={false} />
+            <FeeRow fee={originFees} pending={false} />
           </Breakdown>
         )}
 
