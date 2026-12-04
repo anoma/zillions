@@ -33,7 +33,7 @@ export const TREZOR_STEPS: Record<TrezorStep, DeviceProgressStep> = {
   pair: {
     key: "pair",
     title: "Pair the Keychain",
-    hint: "The device shows a one-time code — confirm it on the Trezor.",
+    hint: "Type the one-time code the Trezor shows.",
   },
   unlock: {
     key: "unlock",
@@ -118,6 +118,15 @@ export const submitTrezorPin = (pin: string): void => {
   TrezorConnect.uiResponse({ type: UI_RESPONSE.RECEIVE_PIN, payload: pin });
 };
 
+/** The pairing code the device shows. */
+export const submitTrezorPairingCode = (code: string): void => {
+  notifyUi({ kind: "idle" });
+  TrezorConnect.uiResponse({
+    type: UI_RESPONSE.RECEIVE_THP_PAIRING_TAG,
+    payload: { tag: code },
+  });
+};
+
 let init: Promise<void> | undefined;
 
 /** Bring the transport up once per page. A failed start alone is retried:
@@ -182,19 +191,11 @@ const answerUiRequests = (): void => {
           payload: true,
         });
         break;
-      // THP pairing: the only host answer is which way to pair; the code
-      // itself the device shows and confirms on its own screen.
-      case UI_REQUESTS.REQUEST_THP_PAIRING_TAG: {
-        const [method] = event.payload?.availableMethods ?? [];
-        if (method) {
-          TrezorConnect.uiResponse({
-            type: UI_RESPONSE.RECEIVE_THP_PAIRING_TAG,
-            payload: { selectedMethod: method },
-          });
-        }
+      // THP pairing by CodeEntry, connect's default method: the device shows
+      // a code and the view's field sends it back as the tag.
+      case UI_REQUESTS.REQUEST_THP_PAIRING_TAG:
         notifyUi({ kind: "pair" });
         break;
-      }
     }
   });
 };

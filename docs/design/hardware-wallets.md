@@ -292,8 +292,8 @@ keys at all, so its account is transparent-only end to end.
   the positions the device's screen shows, since the pad's layout is
   scrambled on purpose — a passphrase stays on the device and empty (the
   account model is the device's plain one), connect's own confirmations
-  pass, and THP pairing takes the first method the device offers while
-  the code check happens on the device's screen. The browser's own
+  pass, and THP pairing is by code entry (connect's default): the device
+  shows a one-time code and the view's field sends it back. The browser's own
   `requestDevice` picker (a user gesture) grants the device; WebUSB
   reaches only granted devices afterwards, so a re-connect re-arms the
   gesture through the retry button. Chromium-based browsers only.
@@ -348,7 +348,7 @@ keys at all, so its account is transparent-only end to end.
 - `src/hardware/trezor-session.ts` — connect-core + WebUSB transport:
   init, UI answers, read the xpub, sign.
 - `src/hardware/trezor.ts` — the Trezor engine.
-- `src/hardware/trezor-views.tsx` — the Trezor screens (PIN pad).
+- `src/hardware/trezor-views.tsx` — the Trezor screens (PIN pad, pairing code).
 - `src/hardware/device-progress.tsx` — the shared progress screen.
 - `src/hardware/engines.ts` / `index.ts` — the registries.
 

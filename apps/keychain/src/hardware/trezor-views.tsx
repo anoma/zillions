@@ -3,10 +3,11 @@
  * and have it sign a PCZT (approval popup). Both drive a session through the
  * same connect → pair → unlock machine, reporting progress through
  * `DeviceProgress`; when the device asks for its PIN, a pad takes it by the
- * positions the device's screen shows. The signing output leaves as an
+ * positions the device's screen shows, and when it pairs, a field takes the
+ * code it shows. The signing output leaves as an
  * opaque `deviceData` string — only the engine (`trezor.ts`) decodes it.
  */
-import { ActionButton } from "@zillions/components";
+import { ActionButton, Input } from "@zillions/components";
 import { useEffect, useRef, useState } from "react";
 
 import { engines } from "./engines";
@@ -15,6 +16,7 @@ import {
   connectTrezor,
   onTrezorUiRequest,
   signTrezorPczt,
+  submitTrezorPairingCode,
   submitTrezorPin,
   TREZOR_STEPS,
   type TrezorStep,
@@ -32,7 +34,7 @@ const CONNECT_STEPS: DeviceProgressStep[] = (
 ).map((key) => TREZOR_STEPS[key]);
 
 const SIGN_STEPS: DeviceProgressStep[] = (
-  ["connect", "unlock", "sign"] as const
+  ["connect", "pair", "unlock", "sign"] as const
 ).map((key) => TREZOR_STEPS[key]);
 
 /** When the device waits on its PIN: the pad takes the typed positions. */
@@ -51,7 +53,7 @@ const TrezorPinPad = ({ onSubmit }: { onSubmit: (pin: string) => void }) => {
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((position) => (
           <ActionButton
             key={position}
-            onClick={() => setPin((p) => (p.length < 9 ? `${p}${position}` : p))}
+            onClick={() => setPin((p) => (p.length < 50 ? `${p}${position}` : p))}
           >
             {position}
           </ActionButton>
@@ -69,6 +71,32 @@ const TrezorPinPad = ({ onSubmit }: { onSubmit: (pin: string) => void }) => {
         </ActionButton>
       </div>
     </div>
+  );
+};
+
+/** When the device pairs: the field takes the code its screen shows. */
+const TrezorPairCode = ({ onSubmit }: { onSubmit: (code: string) => void }) => {
+  const [code, setCode] = useState("");
+  return (
+    <form
+      className="bg-black/[0.05] rounded-xl p-5 flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(code);
+      }}
+    >
+      <Input
+        label="Pairing code"
+        value={code}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+      />
+      <ActionButton type="submit" disabled={code.length !== 6}>
+        Pair
+      </ActionButton>
+    </form>
   );
 };
 
@@ -116,8 +144,9 @@ export const TrezorConnectView = ({
     // Run the session once; retry goes through the progress UI's button.
   }, []);
 
-  // A PIN request pauses the ceremony mid-step: show the pad as the step.
-  const current = ui.kind === "pin" ? "unlock" : step;
+  // A PIN or pairing request pauses the ceremony mid-step: show it as the step.
+  const current =
+    ui.kind === "pin" ? "unlock" : ui.kind === "pair" ? "pair" : step;
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -133,6 +162,9 @@ export const TrezorConnectView = ({
       />
       {ui.kind === "pin" && !error && (
         <TrezorPinPad onSubmit={submitTrezorPin} />
+      )}
+      {ui.kind === "pair" && !error && (
+        <TrezorPairCode onSubmit={submitTrezorPairingCode} />
       )}
     </div>
   );
@@ -182,8 +214,9 @@ export const TrezorSignView = ({
     // Run the session once; retry goes through the progress UI's button.
   }, []);
 
-  // A PIN request pauses the ceremony mid-step: show the pad as the step.
-  const current = ui.kind === "pin" ? "unlock" : step;
+  // A PIN or pairing request pauses the ceremony mid-step: show it as the step.
+  const current =
+    ui.kind === "pin" ? "unlock" : ui.kind === "pair" ? "pair" : step;
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -199,6 +232,9 @@ export const TrezorSignView = ({
       />
       {ui.kind === "pin" && !error && (
         <TrezorPinPad onSubmit={submitTrezorPin} />
+      )}
+      {ui.kind === "pair" && !error && (
+        <TrezorPairCode onSubmit={submitTrezorPairingCode} />
       )}
     </div>
   );
