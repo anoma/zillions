@@ -3,6 +3,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { version } from "./package.json";
+import { voteServers, votingConfigUrls } from "./src/lib/vote";
 import {
   firstChunkFrom,
   lastChunk,
@@ -42,8 +43,9 @@ const ONE_CLICK_URL = "https://1click.chaindefuser.com";
 
 /**
  * Netlify reads `_headers` from the publish directory. Written at build time
- * so the CSP's `connect-src` follows the deployment's indexer and lightwalletd.
- * Swaps also reach the 1Click API, for tokens, quotes and swap status.
+ * so the CSP's `connect-src` follows the deployment's indexer and lightwalletd,
+ * plus the vote chain the Vote page reads. Swaps also reach the 1Click API,
+ * for tokens, quotes and swap status.
  */
 function netlifyHeaders(env: Record<string, string>): Plugin {
   return {
@@ -51,9 +53,13 @@ function netlifyHeaders(env: Record<string, string>): Plugin {
     apply: "build",
     generateBundle() {
       const servers = new Set(
-        [env.VITE_INDEXER_URL, env.VITE_GRPC_URL, ONE_CLICK_URL].map(
-          (url) => new URL(url).origin,
-        ),
+        [
+          env.VITE_INDEXER_URL,
+          env.VITE_GRPC_URL,
+          ONE_CLICK_URL,
+          ...votingConfigUrls,
+          ...voteServers,
+        ].map((url) => new URL(url).origin),
       );
       const csp = [
         "default-src 'self'",

@@ -1,9 +1,9 @@
-import { useBlocker } from "@tanstack/react-router";
-import { useEffect, useId, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { GoAlert, GoCheck } from "react-icons/go";
 import QRCode from "react-qr-code";
 import { twMerge } from "tailwind-merge";
 import { useGetTransactionHistory } from "../../hooks/useGetTransactionHistory";
+import { useLeaveGuard } from "../../hooks/useLeaveGuard";
 import {
   usePendingProgress,
   type PendingTx,
@@ -12,6 +12,7 @@ import { SpinnerIcon } from "../../icons/SpinnerIcon";
 import { zatoshiToZec } from "../../lib/utils";
 import { CopyToClipboardControl } from "../CopyToClipboardControl";
 import { FormPage } from "../FormPage";
+import { LeaveDialog } from "../LeaveDialog";
 import { ActionButton } from "../ui/ActionButton";
 import { qrClassName } from "../ui/utils";
 
@@ -44,16 +45,7 @@ export function PaymentLinkCreated({
   // Closing the tab before the broadcast drops the funding. Navigating
   // within the app doesn't, but it leaves the only page showing the link.
   const sending = !tx && !error;
-  useLeaveWarning(sending);
-  const leaving = useBlocker({
-    shouldBlockFn: () => sending,
-    enableBeforeUnload: false,
-    withResolver: true,
-  });
-  // Sent while the dialog was open: nothing left to ask about.
-  useEffect(() => {
-    if (!sending && leaving.status === "blocked") leaving.proceed();
-  }, [sending, leaving]);
+  const leaving = useLeaveGuard(sending);
   const zec = `${zatoshiToZec(amount)} ZEC`;
 
   if (error || funding?.status === "Expired") {
@@ -101,58 +93,14 @@ export function PaymentLinkCreated({
       </p>
       <LinkShare url={url} description={description} />
       {leaving.status === "blocked" && (
-        <LeaveDialog onStay={leaving.reset} onLeave={leaving.proceed} />
-      )}
-    </FormPage>
-  );
-}
-
-/** Asked when the user navigates away while the funding is still being proved: it goes on, but the link leaves the screen. */
-function LeaveDialog({
-  onStay,
-  onLeave,
-}: {
-  onStay: () => void;
-  onLeave: () => void;
-}) {
-  const titleId = useId();
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-6">
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="w-full max-w-90 flex flex-col gap-3 rounded-2xl bg-surface p-6 text-center"
-      >
-        <h2 id={titleId} className="text-base font-semibold">
-          Leave this page?
-        </h2>
-        <p className="text-sm text-gray-600">
+        <LeaveDialog onStay={leaving.reset} onLeave={leaving.proceed}>
           The Keychain is still making the proof for this payment, which can
           take a little while. The payment goes on if you leave, but the link is
           only shown here: to see it again, open the payment in Transactions
           once it's confirmed.
-        </p>
-        <div className="mt-3 flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={onLeave}
-            className="px-4 py-2 rounded-full text-sm font-medium text-gray-600 transition-colors duration-300 hover:bg-black/5"
-          >
-            Leave anyway
-          </button>
-          <ActionButton
-            type="button"
-            size="sm"
-            outlineColor="black"
-            autoFocus
-            onClick={onStay}
-          >
-            Stay
-          </ActionButton>
-        </div>
-      </div>
-    </div>
+        </LeaveDialog>
+      )}
+    </FormPage>
   );
 }
 
@@ -285,14 +233,4 @@ function Note({ children }: { children: ReactNode }) {
       {children}
     </p>
   );
-}
-
-/** Asks before closing the tab while `active`; browsers show only their own text there. */
-function useLeaveWarning(active: boolean) {
-  useEffect(() => {
-    if (!active) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [active]);
 }

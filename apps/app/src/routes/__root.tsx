@@ -12,6 +12,7 @@ import { KeychainWall } from "../components/KeychainWall";
 import { EnableNav } from "../components/MainNav";
 import { NotFound } from "../components/NotFound";
 import { WalletProvider } from "../components/WalletProvider";
+import { useDeliverVotes } from "../hooks/useVoteOutbox";
 import { queryClient } from "../lib/queryClient";
 
 export const Route = createRootRoute({ component: RootLayout });
@@ -21,6 +22,7 @@ export const Route = createRootRoute({ component: RootLayout });
 const publicPaths = ["/claim", "/privacy-policy"];
 
 function RootLayout() {
+  useDeliverVotes();
   const isPublic = useRouterState({
     select: (s) => publicPaths.includes(s.location.pathname),
   });

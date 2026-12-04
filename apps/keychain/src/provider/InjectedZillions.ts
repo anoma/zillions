@@ -11,6 +11,8 @@
 import {
   Events,
   type AccountInfo,
+  type CastVote,
+  type CastVoteProps,
   type ClaimLinkProps,
   type ClearDisposableSignerProps,
   type CompactChunk,
@@ -25,10 +27,15 @@ import {
   type PersistDisposableSignerProps,
   type ProveStage,
   type ProvedTx,
+  type SaveVoteDraftProps,
   type SendTxProps,
   type SignProps,
   type SiteAccount,
   type TransparentAddressesProps,
+  type VotePollProps,
+  type VoteRecord,
+  type VoteStage,
+  type VoteStatus,
 } from "@zillions/types";
 
 import { InjectedProxy } from "./InjectedProxy";
@@ -39,14 +46,14 @@ const notSupported = (method: string): never => {
 };
 
 /** Calls `onStage` with each proving step the Keychain reports while `run` lasts. */
-const withStages = async <T>(
-  onStage: ((stage: ProveStage) => void) | undefined,
+const withStages = async <T, S extends string = ProveStage>(
+  onStage: ((stage: S) => void) | undefined,
   run: () => Promise<T>,
 ): Promise<T> => {
   if (!onStage) return run();
   const listener = (e: Event) => {
     const { detail } = e as CustomEvent<unknown>;
-    if (typeof detail === "string") onStage(detail as ProveStage);
+    if (typeof detail === "string") onStage(detail as S);
   };
   window.addEventListener(Events.ProveStage, listener);
   try {
@@ -158,6 +165,36 @@ export class InjectedZillions implements IZillions {
   ): Promise<ProvedTx> {
     return await withStages(onStage, () =>
       InjectedProxy.requestMethod<ClaimLinkProps, ProvedTx>("claimLink", props),
+    );
+  }
+
+  public async castVote(
+    props: CastVoteProps,
+    onStage?: (stage: VoteStage) => void,
+  ): Promise<CastVote> {
+    return await withStages(onStage, () =>
+      InjectedProxy.requestMethod<CastVoteProps, CastVote>("castVote", props),
+    );
+  }
+
+  public async voteStatus(props: VotePollProps): Promise<VoteStatus> {
+    return await InjectedProxy.requestMethod<VotePollProps, VoteStatus>(
+      "voteStatus",
+      props,
+    );
+  }
+
+  public async saveVoteDraft(props: SaveVoteDraftProps): Promise<void> {
+    return await InjectedProxy.requestMethod<SaveVoteDraftProps, void>(
+      "saveVoteDraft",
+      props,
+    );
+  }
+
+  public async revealVotes(props: VotePollProps): Promise<VoteRecord> {
+    return await InjectedProxy.requestMethod<VotePollProps, VoteRecord>(
+      "revealVotes",
+      props,
     );
   }
 

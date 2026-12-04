@@ -22,6 +22,8 @@ const KIND_LABEL: Record<ApprovalLogEntry["kind"], string> = {
   sign: "Sign transaction",
   "default-account": "Switch account",
   "open-link": "Show payment link",
+  vote: "Vote",
+  "reveal-votes": "Show votes",
 };
 
 const OUTCOME: Record<
@@ -46,7 +48,9 @@ const relativeTime = (at: number, now: number): string => {
 const entryTitle = (entry: ApprovalLogEntry): string =>
   entry.kind === "sign" && entry.amount
     ? `Send ${formatZec(entry.amount)}`
-    : KIND_LABEL[entry.kind];
+    : entry.kind === "vote" && entry.votes
+      ? `Vote on ${entry.votes} ${entry.votes === 1 ? "proposal" : "proposals"}`
+      : KIND_LABEL[entry.kind];
 
 export const ApprovalLog = () => {
   const client = useMemo(() => createBackgroundClient(), []);
@@ -113,6 +117,7 @@ export const ApprovalLog = () => {
             subtitle={[
               siteHost(entry.origin),
               entry.to && `to ${shortenAddress(entry.to, 6, 4, "…")}`,
+              entry.poll,
               relativeTime(entry.at, now),
             ]
               .filter(Boolean)

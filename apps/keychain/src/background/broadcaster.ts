@@ -7,7 +7,7 @@
  * to the origins it concerns; a connection-revoked event targets the specific
  * (now-unapproved) origin.
  */
-import { Events, type ProveStage } from "@zillions/types";
+import { Events, type ProveStage, type VoteStage } from "@zillions/types";
 import browser from "webextension-polyfill";
 
 import type { LocalStorage } from "../storage";
@@ -46,8 +46,11 @@ export class Broadcaster {
     return this.broadcastToConnected(Events.ExtensionUnlocked);
   }
 
-  /** A transaction the tab `tabId` asked for reached proving step `stage`. */
-  async proveStage(tabId: number | undefined, stage: ProveStage): Promise<void> {
+  /** A transaction or vote the tab `tabId` asked for reached proving step `stage`. */
+  async proveStage(
+    tabId: number | undefined,
+    stage: ProveStage | VoteStage
+  ): Promise<void> {
     if (tabId === undefined) return;
     const message: DappEventMessage = {
       type: "zillions/event",

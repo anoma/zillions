@@ -8,6 +8,7 @@ export default {
   approveDisconnection: (): string => "/approve-disconnection",
   approveSwitchAccount: (): string => "/approve-switch-account",
   approveOpenLinkKey: (): string => "/approve-open-link-key",
+  approveVote: (): string => "/approve-vote",
   approveSignTx: (
     msgId: string = ":msgId",
     origin: string = ":origin",

@@ -19,6 +19,7 @@ import { ApprovalLog, ApprovalsService } from "./approvals";
 import { Broadcaster } from "./broadcaster";
 import { Keyring } from "./keyring";
 import { AccountRepository, UtilityStore, VaultService } from "./vault";
+import { VoteRecords } from "./vote/records";
 
 // Key prefixes for the backing stores.
 const PREFIX_INDEXEDDB = "Zillions::IndexedDB";
@@ -26,6 +27,7 @@ const PREFIX_UTILITY = "Zillions::Utility";
 const PREFIX_SESSION = "Zillions::SessionStorage";
 const PREFIX_LOCALSTORAGE = "Zillions::LocalStorage";
 const PREFIX_APPROVAL_LOG = "Zillions::ApprovalLog";
+const PREFIX_VOTES = "Zillions::Votes";
 
 export type Services = {
   vaultService: VaultService;
@@ -35,6 +37,8 @@ export type Services = {
   accounts: AccountRepository;
   approvals: ApprovalsService;
   approvalLog: ApprovalLog;
+  /** Voting keys and how each poll was voted, encrypted. */
+  voteRecords: VoteRecords;
   localStorage: LocalStorage;
   /** Broadcasts wallet state changes to connected dapp tabs. */
   broadcaster: Broadcaster;
@@ -78,12 +82,18 @@ export const getServices = (): Promise<Services> => {
         new IndexedDBKVStore(PREFIX_APPROVAL_LOG),
         vaultService
       );
+      // IndexedDB, as the log: the sealed records hold Uint8Arrays.
+      const voteRecords = new VoteRecords(
+        new IndexedDBKVStore(PREFIX_VOTES),
+        vaultService
+      );
       const approvals = new ApprovalsService(
         localStorage,
         vaultService,
         accounts,
         keyring,
-        approvalLog
+        approvalLog,
+        voteRecords
       );
       const broadcaster = new Broadcaster(localStorage);
 
@@ -93,6 +103,7 @@ export const getServices = (): Promise<Services> => {
         accounts,
         approvals,
         approvalLog,
+        voteRecords,
         localStorage,
         broadcaster,
       };

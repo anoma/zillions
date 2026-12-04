@@ -7,7 +7,7 @@ export const Events = {
   ExtensionLocked: "zc-extension-locked",
   ExtensionUnlocked: "zc-extension-unlocked",
   ConnectionRevoked: "zc-connection-revoked",
-  /** A transaction the site asked for reached a proving step; `detail` names it. */
+  /** A transaction or vote the site asked for reached a proving step; `detail` names it. */
   ProveStage: "zc-prove-stage",
 } as const;
 
