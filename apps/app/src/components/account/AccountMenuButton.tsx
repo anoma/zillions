@@ -15,7 +15,7 @@ export function AccountMenuButton() {
         tooltipClassName="left-auto right-0 translate-x-0"
       />
       <button
-        className="flex items-center gap-2 py-1 pl-3 pr-1 rounded-full font-montserrat text-sm transition-colors duration-300 hover:bg-gold/15 cursor-pointer"
+        className="flex items-center gap-2 py-1 pl-3 pr-1 rounded-full text-sm transition-colors duration-300 hover:bg-gold/15 cursor-pointer"
         aria-label="Account menu"
         onClick={() => setOpen(true)}
       >

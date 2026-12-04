@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/montserrat";
 @import "@fontsource-variable/space-grotesk";
 @import "@fontsource/montaga";
 
@@ -9,7 +8,6 @@
 
 @theme {
   --font-sans: "Space Grotesk Variable", sans-serif;
-  --font-montserrat: "Montserrat Variable", sans-serif;
   --font-grotesk: "Space Grotesk Variable", sans-serif;
   --font-montaga: "Montaga", serif;
 
