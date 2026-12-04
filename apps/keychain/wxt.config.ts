@@ -186,9 +186,12 @@ export default defineConfig({
     // service worker and extension pages, which the default MV3 CSP
     // (`script-src 'self'`) forbids. `'wasm-unsafe-eval'` is the only addition
     // Chrome MV3 allows for this and is what enables WASM instantiation.
+    // `connect-src 'self'` keeps the Keychain offline (product.md 3.5):
+    // Trezor connect's firmware-list and firmware-check requests to
+    // data.trezor.io fail, and it falls back to its bundled copy.
     content_security_policy: {
       extension_pages:
-        "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
+        "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self';",
     },
     // No web_accessible_resources: any entry is fetchable by every site,
     // which detects the wallet by it (and, on Firefox, its URL holds the

@@ -542,7 +542,9 @@ Challenges to check, one by one:
    network, so the app would have to do it.
 7. **Enforced, not promised.** The extension should be technically unable to
    reach the network (its permissions and security policy), so "offline" is a
-   guarantee rather than a habit.
+   guarantee rather than a habit. Its pages and workers already can't fetch
+   anything outside the extension (`connect-src 'self'`); images, fonts and
+   other loads aren't restricted yet.
 
 ### 3.6 Ledger hardware wallet — Built
 
