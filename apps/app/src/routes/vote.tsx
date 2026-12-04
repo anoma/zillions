@@ -79,7 +79,7 @@ function VoteRoute() {
         once voting ends.
       </p>
 
-      <div className="mt-8 flex flex-wrap items-center gap-3">
+      <div className="mt-8 pb-6 flex flex-wrap items-center gap-3 border-b border-line-strong">
         <StatusTabs
           value={status}
           counts={{

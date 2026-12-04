@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { LuCheck } from "react-icons/lu";
+import { LuCheck, LuChevronRight } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import { useBallot } from "../../hooks/useBallot";
 import {
@@ -45,8 +45,8 @@ export function ProposalRow({
       to="/vote/$roundId/$proposalId"
       params={{ roundId: round.id, proposalId: String(proposal.id) }}
       className={twMerge(
-        "grid gap-x-12 gap-y-4 items-center",
-        (closed || picked) && "lg:grid-cols-[minmax(0,1fr)_16rem]",
+        "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-4 items-center",
+        (closed || picked) && "lg:grid-cols-[minmax(0,1fr)_auto_18rem]",
         // The highlight bleeds into the margin, so the text stays in line with the poll's.
         "-mx-4 px-4 py-5 rounded-xl transition-colors duration-300 hover:bg-black/4",
         "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black",
@@ -65,8 +65,9 @@ export function ProposalRow({
           )}
         </div>
       </div>
+      <LuChevronRight aria-hidden="true" className="size-4 shrink-0" />
       {picked && (
-        <span className="flex items-center gap-2 text-xs font-medium max-lg:ml-7">
+        <span className="flex items-center gap-2 text-xs font-medium max-lg:col-span-2 max-lg:ml-7 lg:pl-8">
           <LuCheck aria-hidden="true" className="size-3.5 shrink-0 text-gold" />
           <span className="sr-only">
             {voted ? "Your vote" : "Your pick, not cast yet"}:
@@ -76,7 +77,7 @@ export function ProposalRow({
       )}
       {closed &&
         (total > 0n ? (
-          <div className="flex flex-col gap-2.5 max-lg:ml-7">
+          <div className="flex flex-col gap-2.5 max-lg:col-span-2 max-lg:ml-7 lg:pl-8">
             <div className="flex items-baseline justify-between gap-4 text-sm">
               <span className="min-w-0 text-xs font-medium line-clamp-2">
                 {leader ? leader.label : "Only abstentions"}
@@ -93,7 +94,7 @@ export function ProposalRow({
             />
           </div>
         ) : (
-          <span className="text-xs text-gray-600 max-lg:ml-7">
+          <span className="text-xs text-gray-600 max-lg:col-span-2 max-lg:ml-7 lg:pl-8">
             No votes recorded
           </span>
         ))}
