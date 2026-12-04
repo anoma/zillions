@@ -21,6 +21,8 @@ import {
 import { extensionUrl } from "../lib/urls";
 import { AccountProvider } from "./AccountProvider";
 import { FinalStatePage } from "./FinalStatePage";
+import { ConnectKeychain } from "./onboarding/ConnectKeychain";
+import { Welcome } from "./onboarding/Welcome";
 import { PageError } from "./PageError";
 import { PageLoader } from "./PageLoader";
 import { ActionButton } from "./ui/ActionButton";
@@ -137,7 +139,11 @@ function Connect({ children, claiming }: WallProps) {
   }
 
   if (status === "disconnected") {
-    return <Setup installed claiming={claiming} onConnect={connect} />;
+    return claiming ? (
+      <Setup installed claiming onConnect={connect} />
+    ) : (
+      <ConnectKeychain onConnect={connect} />
+    );
   }
 
   return <>{children}</>;
@@ -145,7 +151,7 @@ function Connect({ children, claiming }: WallProps) {
 
 function Download({ children, claiming }: WallProps) {
   if (!isKeychainAvailable()) {
-    return <Setup installed={false} claiming={claiming} />;
+    return claiming ? <Setup installed={false} claiming /> : <Welcome />;
   }
 
   if (!isKeychainVersionSupported()) {
@@ -287,7 +293,7 @@ function Setup({
           >
             Approve the connection in the Keychain window.
             {onConnect && (
-              <div className="mt-5">
+              <div className="mt-7">
                 <ActionButton size="sm" onClick={onConnect}>
                   Connect
                 </ActionButton>
