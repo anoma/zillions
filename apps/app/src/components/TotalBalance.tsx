@@ -33,14 +33,11 @@ export function TotalBalance() {
       <section aria-labelledby="balance-total" className="flex flex-col gap-8">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="flex flex-col gap-4">
-            <h2
-              id="balance-total"
-              className={twMerge(sectionLabelClassName, "font-montserrat")}
-            >
+            <h2 id="balance-total" className={sectionLabelClassName}>
               Total balance
             </h2>
             <div
-              className="[--max:3rem] xl:[--max:4.5rem] leading-none font-montserrat"
+              className="[--max:3rem] xl:[--max:4.5rem] leading-none"
               style={{ fontSize: fitFontSize(totalChars, "var(--max)") }}
             >
               <ZecValue zat={totalBalance} />

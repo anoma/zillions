@@ -80,9 +80,6 @@ importers:
       '@defuse-protocol/one-click-sdk-typescript':
         specifier: 0.1.26
         version: 0.1.26
-      '@fontsource-variable/montserrat':
-        specifier: 'catalog:'
-        version: 5.3.0
       '@fontsource-variable/space-grotesk':
         specifier: 5.3.0
         version: 5.3.0
