@@ -70,7 +70,7 @@ const actionButtonText = tv({
 });
 
 const actionButtonIcon = tv({
-  base: "flex items-center justify-center absolute top-1/2 -translate-y-1/2 w-6",
+  base: "flex items-center justify-center absolute top-1/2 -translate-y-1/2 w-6 transition-colors duration-100",
   variants: {
     position: {
       left: "left-3",

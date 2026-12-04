@@ -27,6 +27,7 @@ export function AddressCard() {
       {transparentOnly === false && (
         <ShieldedTransparentToggle
           label="Address type"
+          size="sm"
           isTransparent={preferTransparent}
           setIsTransparent={setPreferTransparent}
         />
