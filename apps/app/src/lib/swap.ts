@@ -69,3 +69,48 @@ export function conversionFeeOf(quote: Quote, fromToken: TokenResponse) {
   // Finally convert the fee into the given token
   return scaledBigIntDiv(fee, priceUsd, fromToken.decimals)[0];
 }
+
+const BLOCKCHAIN_NAMES: Record<string, string> = {
+  abs: "Abstract",
+  adi: "ADI",
+  aleo: "Aleo",
+  aptos: "Aptos",
+  arb: "Arbitrum",
+  avax: "Avalanche",
+  base: "Base",
+  bch: "Bitcoin Cash",
+  bera: "Berachain",
+  bsc: "BNB Chain",
+  btc: "Bitcoin",
+  cardano: "Cardano",
+  dash: "Dash",
+  doge: "Dogecoin",
+  eth: "Ethereum",
+  fogo: "Fogo",
+  gnosis: "Gnosis",
+  hlevm: "HyperEVM",
+  hood: "Robinhood Chain",
+  hypercore: "Hyperliquid",
+  ltc: "Litecoin",
+  monad: "Monad",
+  movement: "Movement",
+  near: "NEAR",
+  op: "Optimism",
+  plasma: "Plasma",
+  pol: "Polygon",
+  scroll: "Scroll",
+  sol: "Solana",
+  starknet: "Starknet",
+  stellar: "Stellar",
+  sui: "Sui",
+  ton: "TON",
+  tron: "Tron",
+  xlayer: "X Layer",
+  xrp: "XRP Ledger",
+  zec: "Zcash",
+};
+
+/** A 1Click blockchain id (`arb`) as people know it ("Arbitrum"). */
+export function blockchainName(blockchain: string) {
+  return BLOCKCHAIN_NAMES[blockchain] ?? blockchain.toUpperCase();
+}

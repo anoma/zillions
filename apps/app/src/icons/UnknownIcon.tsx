@@ -4,8 +4,6 @@ export function UnknownIcon(props: ComponentProps<"svg">) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="64"
-      height="64"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"

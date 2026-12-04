@@ -13,6 +13,7 @@ import { SpinnerIcon } from "../../icons/SpinnerIcon";
 import {
   SLIPPAGE_DECIMALS,
   USD_DECIMALS,
+  ZEC_TOKEN_ASSET_ID,
   formatUsd,
   hasPrice,
 } from "../../lib/swap";
@@ -76,6 +77,8 @@ export function SwapForm({
   const balance = useGetBalance();
   const tokensQuery = useGetTokens();
   const tokens = (tokensQuery.data ?? []).filter(hasPrice);
+  // ZEC on Zcash is this wallet's own side of every swap, never the other.
+  const pickable = tokens.filter((t) => t.assetId !== ZEC_TOKEN_ASSET_ID);
   const from = "shielded";
   // Whether the address the swap still needs has been asked for.
   const [addressOpen, setAddressOpen] = useState(false);
@@ -286,10 +289,11 @@ export function SwapForm({
           </div>
           <div className="mt-3 flex items-center gap-4">
             <CurrencySelector
-              tokens={tokens}
+              tokens={pickable}
               token={fromToken}
               setToken={setFromToken}
               readOnly={isOutbound}
+              pickerTitle="Your assets to swap"
               onChange={() => {
                 setError(undefined);
               }}
@@ -357,10 +361,12 @@ export function SwapForm({
           </h2>
           <div className="mt-3 flex items-center gap-4">
             <CurrencySelector
-              tokens={tokens}
+              tokens={pickable}
               token={toToken}
               setToken={setToToken}
               readOnly={!isOutbound}
+              pickerTitle="Asset to receive"
+              pickerSectionLabel="All assets"
               onChange={() => {
                 setError(undefined);
               }}

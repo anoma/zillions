@@ -86,6 +86,9 @@ importers:
       '@fontsource-variable/space-grotesk':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource/montaga':
+        specifier: 5.3.0
+        version: 5.3.0
       '@tanstack/react-query':
         specifier: 5.108.4
         version: 5.108.4(@types/react@19.3.0)(react@19.3.1)
@@ -730,6 +733,9 @@ packages:
 
   '@fontsource-variable/space-grotesk@5.3.0':
     resolution: {integrity: sha512-2IxmvfB08i9vnGB3Ym/AXvhRE+8XOjWMXIyDum03c+tPwH0FUoMNQfGpU8NXPxjbws0Vvss3AH0Zqt4oJBBAdw==}
+
+  '@fontsource/montaga@5.3.0':
+    resolution: {integrity: sha512-1b6JhJrGMB7/zNUWJfaGAMonGn6nznxxtd8DJG4h9BkPE8FTbNBooGacb1UGOSgEU0HOuoThovkGPitXfzJaWA==}
 
   '@fregante/relaxed-json@2.0.0':
     resolution: {integrity: sha512-PyUXQWB42s4jBli435TDiYuVsadwRHnMc27YaLouINktvTWsL3FcKrRMGawTayFk46X+n5bE23RjUTWQwrukWw==}
@@ -5112,6 +5118,8 @@ snapshots:
   '@fontsource-variable/montserrat@5.3.0': {}
 
   '@fontsource-variable/space-grotesk@5.3.0': {}
+
+  '@fontsource/montaga@5.3.0': {}
 
   '@fregante/relaxed-json@2.0.0': {}
 

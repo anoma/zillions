@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 
 export function BitcoinIcon(props: ComponentProps<"svg">) {
   return (
-    <svg viewBox="0 0 64 64" height="64" width="64" version="1.1" {...props}>
+    <svg viewBox="0 0 64 64" version="1.1" {...props}>
       <g transform="translate(0.00630876,-0.00301984)">
         <path
           fill="#f7931a"
