@@ -24,8 +24,10 @@ shared with another wallet, so the patches
   (default `false`, as before) that `Ufvk` and Unified Address set, and the
   `TRANSPARENT_ONLY_HRP`s those two encode with and decode from — Revision
   2's `uvf` and `tu`, per upstream `zcash_address` 0.14, where the revision
-  system they mirror comes from — leaving `Uivk` and every other invariant
-  (typecode order, duplicates, P2pkh-with-P2sh) as strict as they were; and
+  system they mirror comes from. A transparent-only container under a
+  Revision 0 HRP (`u1…`, `uview1…`) still fails to decode. This leaves `Uivk`
+  and every other invariant (typecode order, duplicates, P2pkh-with-P2sh) as
+  strict as they were; and
 - let `zakura-keys` build the transparent-only request (`unsafe_new` trusts
   its caller, as its name always said) and hand back the address
   `from_receivers` makes.
