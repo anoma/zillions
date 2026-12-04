@@ -13,7 +13,7 @@ import { useFreshAddress } from "../hooks/useAddresses";
 import { getSwaps } from "../hooks/useGetSwaps";
 import { useSend } from "../hooks/useSend";
 import { useWallet } from "../hooks/useWallet";
-import { ZEC_TOKEN_ASSET_ID } from "../lib/swap";
+import { ZEC_TOKEN_ASSET_ID, slippagePercent } from "../lib/swap";
 import type { PendingTx } from "../lib/wallet/types";
 
 const Stage = {
@@ -48,7 +48,7 @@ function SwapRoute() {
   const [fromAmount, setFromAmount] = useState("0");
   const [refundAddress, setRefundAddress] = useState<string>("");
   const [recipientAddress, setRecipientAddress] = useState<string>("");
-  const [slippage] = useState("0.5");
+  const [slippage, setSlippage] = useState("auto");
   // The default to token to use before the available tokens have been received
   // from the One Click endpoint.
   const [toToken, setToToken] = useState<TokenResponse>({
@@ -104,6 +104,7 @@ function SwapRoute() {
         refundAddress={refundAddress}
         setRefundAddress={setRefundAddress}
         slippage={slippage}
+        setSlippage={setSlippage}
         error={error}
         setError={setError}
         recipientAddress={recipientAddress}
@@ -162,7 +163,7 @@ function SwapRoute() {
         send={send}
         recipientAddress={recipientAddress}
         fromAmount={fromAmount}
-        slippage={slippage}
+        slippage={slippagePercent(slippage)}
         refundAddress={refundAddress}
         isOutbound={isOutbound}
         onFailure={onFailure}

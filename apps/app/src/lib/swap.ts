@@ -4,7 +4,13 @@ import {
   TokenResponse,
   type TransactionDetails,
 } from "@defuse-protocol/one-click-sdk-typescript";
-import { scaledBigIntDiv, scaledBigIntSub, wholeToScaledBigInt } from "./utils";
+import {
+  type Scaled,
+  scaledBigIntDiv,
+  scaledBigIntMul,
+  scaledBigIntSub,
+  wholeToScaledBigInt,
+} from "./utils";
 import type { Activity } from "./wallet/types";
 
 /** 1Click's id for ZEC: every swap this wallet makes has it on one side. */
@@ -105,17 +111,6 @@ export function hasPrice(t: TokenResponse): boolean {
  */
 export const QUOTE_REVIEW_MS = 5 * 60 * 1000;
 
-export function abbreviateString(str: string, maxLength: number) {
-  return str.length > maxLength ? `${str.slice(0, maxLength)}...` : str;
-}
-
-/** A whole-dollar string, as "$1,234.50". */
-export function formatUsd(whole: string) {
-  return Number(whole).toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-  });
-}
 
 /**
  * The conversion fee in the from token's atomic units: the difference between
@@ -175,7 +170,79 @@ export function blockchainName(blockchain: string) {
   return BLOCKCHAIN_NAMES[blockchain] ?? blockchain.toUpperCase();
 }
 
-/** 0x and 40 hex digits. Mixed-case checksums aren't verified. */
-export function isEvmAddress(address: string) {
-  return /^0x[0-9a-fA-F]{40}$/.test(address);
+/** Max slippage choices, in percent; "auto" lets the app pick. */
+export const SLIPPAGE_PRESETS = ["0.5", "1", "2"];
+/** The tolerance "auto" stands for: 1Click needs a number. */
+export const AUTO_SLIPPAGE = "0.5";
+/** A slippage setting ("auto" or a percent) as the percent to quote with. */
+export function slippagePercent(slippage: string) {
+  return slippage === "auto" ? AUTO_SLIPPAGE : slippage;
+}
+/** How a slippage setting reads: "Auto" or "0.5%". */
+export function slippageLabel(slippage: string) {
+  return slippage === "auto" ? "Auto" : `${slippage}%`;
+}
+/** A positive percent with up to 2 decimal places. */
+export function isSlippage(value: string) {
+  return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0;
+}
+
+/** `amount` less `percent`%, at `decimals` places. */
+export function applySlippage(
+  amount: Scaled,
+  percent: string,
+  decimals: number,
+): Scaled {
+  const hundred = wholeToScaledBigInt(100);
+  const kept = scaledBigIntSub(hundred, wholeToScaledBigInt(percent));
+  return scaledBigIntDiv(scaledBigIntMul(amount, kept), hundred, decimals);
+}
+
+/** The blockchains the tokens are on, once each, by name. */
+export function tokenBlockchains(tokens: TokenResponse[]) {
+  return [...new Set(tokens.map((t) => t.blockchain))].sort((a, b) =>
+    blockchainName(a).localeCompare(blockchainName(b)),
+  );
+}
+
+/**
+ * Whether a token is on `blockchain` (any, when undefined) and its symbol or
+ * blockchain name contains `query`, ignoring case.
+ */
+export function matchesToken(
+  token: TokenResponse,
+  query: string,
+  blockchain?: string,
+) {
+  const q = query.trim().toLowerCase();
+  return (
+    (blockchain === undefined || token.blockchain === blockchain) &&
+    (token.symbol.toLowerCase().includes(q) ||
+      blockchainName(token.blockchain).toLowerCase().includes(q))
+  );
+}
+
+/** What to say when the user's refund or recipient address doesn't fit its blockchain. */
+export function invalidAddressMessage(
+  role: "refund" | "recipient",
+  blockchain: string,
+) {
+  return `Invalid ${blockchainName(blockchain)} ${role} address`;
+}
+
+/**
+ * 1Click's quote errors name request fields ("refundTo is not valid"); say
+ * which address is wrong instead. The refund goes back on the from token's
+ * blockchain, the recipient is on the to token's.
+ */
+export function quoteErrorMessage(
+  message: string,
+  fromToken: TokenResponse,
+  toToken: TokenResponse,
+) {
+  if (/\brefundTo\b/.test(message))
+    return invalidAddressMessage("refund", fromToken.blockchain);
+  if (/\brecipient\b/.test(message))
+    return invalidAddressMessage("recipient", toToken.blockchain);
+  return message;
 }

@@ -9,17 +9,19 @@ import { useGetTokens } from "../../hooks/useGetTokens";
 import { useSendPlan } from "../../hooks/useSend";
 import { NearLogo } from "../../icons/NearLogo";
 import { ShieldCheckIcon } from "../../icons/ShieldCheckIcon";
-import { SpinnerIcon } from "../../icons/SpinnerIcon";
+import { isAddressOn } from "../../lib/address";
 import {
-  SLIPPAGE_DECIMALS,
+  applySlippage,
+  blockchainName,
+  hasPrice,
+  invalidAddressMessage,
+  slippagePercent,
   USD_DECIMALS,
   ZEC_TOKEN_ASSET_ID,
-  formatUsd,
-  hasPrice,
-  isEvmAddress,
 } from "../../lib/swap";
 import {
   atomicToWhole,
+  formatUsd,
   scaledBigIntDiv,
   scaledBigIntMul,
   scaledBigIntScale,
@@ -29,13 +31,14 @@ import {
 } from "../../lib/utils";
 import { AmountDisplay, AmountInput } from "../AmountInput";
 import { FormPage } from "../FormPage";
-import { FormError } from "../transfer/FormError";
+import { PageLoader } from "../PageLoader";
 import { Notice } from "../transfer/Notice";
 import { focusRingClassName, textButtonClassName } from "../ui/utils";
 import { ZecValue } from "../ZecValue";
 import { AddressControl } from "./AddressControl";
 import { CurrencySelector } from "./CurrencySelector";
 import { GoldButton } from "./GoldButton";
+import { SwapSummary } from "./SwapSummary";
 
 // Display a form allowing a user to select the input amount and currency and also
 // the output currency of a swap. The form automatically displays what output amount
@@ -53,6 +56,7 @@ export function SwapForm({
   refundAddress,
   setRefundAddress,
   slippage,
+  setSlippage,
   error,
   setError,
   recipientAddress,
@@ -69,7 +73,9 @@ export function SwapForm({
   setFromAmount: (amount: string) => void;
   refundAddress: string;
   setRefundAddress: (address: string) => void;
+  /** "auto" or a percent, like "0.5". */
   slippage: string;
+  setSlippage: (slippage: string) => void;
   error: string | undefined;
   setError: (error: string | undefined) => void;
   recipientAddress: string;
@@ -91,15 +97,6 @@ export function SwapForm({
     amountInBigInt = wholeToAtomic(fromAmount, fromToken.decimals);
   } catch {
     amountInError = "Not a valid amount";
-  }
-  let slippageError: string | undefined;
-  try {
-    if (wholeToAtomic(slippage, SLIPPAGE_DECIMALS) <= 0n) {
-      slippageError = "Slippage tolerance must be positive";
-    }
-  } catch {
-    slippageError =
-      "Slippage tolerance must be positive, with up to 2 decimal places";
   }
 
   // Compute the transaction fee that will be applied to the swap. This is only
@@ -172,6 +169,13 @@ export function SwapForm({
     toToken.decimals,
   );
 
+  // The output once the worst allowed slippage is taken off.
+  const minToAmount = applySlippage(
+    toAmount,
+    slippagePercent(slippage),
+    toToken.decimals,
+  );
+
   // Swap the from amount and token with the to amount and token. Additionally
   // the refund address is needed from the user for inbound swaps whereas a
   // recipient address is needed for outbound swaps.
@@ -197,19 +201,36 @@ export function SwapForm({
 
   // If the token data is still loading, then display a spinner instead
   if (tokensQuery.isPending) {
-    return (
-      <div className="size-52 grid place-items-center">
-        <SpinnerIcon className="size-5 text-gold" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   const addressMissing = isOutbound
     ? recipientAddress === ""
     : refundAddress === "";
-  const addressLabel = isOutbound
-    ? "Add recipient address"
-    : "Add refund address";
+  // Refunds go back on the from token's blockchain; recipients are on the to token's.
+  const addressRole = isOutbound ? "recipient" : "refund";
+  const addressChain = isOutbound ? toToken.blockchain : fromToken.blockchain;
+  const givenAddress = isOutbound ? recipientAddress : refundAddress;
+  const addressInvalid =
+    givenAddress !== "" && !isAddressOn(addressChain, givenAddress);
+  const validateAddress = (address: string) =>
+    isAddressOn(addressChain, address)
+      ? undefined
+      : `Enter a valid ${blockchainName(addressChain)} address`;
+
+  // The one thing stopping a quote, if any, shown as the button's label.
+  const problem =
+    amountInError ??
+    error ??
+    (amountInBigInt === 0n
+      ? "Enter an amount"
+      : addressMissing
+        ? isOutbound
+          ? "Add recipient address"
+          : "Add refund address"
+        : addressInvalid
+          ? invalidAddressMessage(addressRole, addressChain)
+          : undefined);
   const fromUsd = formatUsd(
     scaledBigIntToWhole(scaledBigIntScale(totalPrice, USD_DECIMALS), true),
   );
@@ -222,7 +243,8 @@ export function SwapForm({
       label="Add recipient address"
       title="Recipient Address"
       description="The swapped tokens will be sent to this address"
-      placeholder="Enter recipient address..."
+      placeholder={`Enter ${blockchainName(addressChain)} address...`}
+      validate={validateAddress}
       value={recipientAddress}
       onChange={(v) => {
         setRecipientAddress(v);
@@ -234,10 +256,8 @@ export function SwapForm({
       label="Add refund address"
       title="Refund Address"
       description="If the swap fails you will be refunded to this address"
-      placeholder="Enter refund address..."
-      validate={(address) =>
-        isEvmAddress(address) ? undefined : "Enter a valid EVM address (0x…)"
-      }
+      placeholder={`Enter ${blockchainName(addressChain)} address...`}
+      validate={validateAddress}
       value={refundAddress}
       onChange={(v) => {
         setRefundAddress(v);
@@ -250,11 +270,7 @@ export function SwapForm({
     <FormPage
       title="Swap"
       onSubmit={() => {
-        if (!addressMissing && !amountInError && !error && !slippageError) {
-          // If an error is asserted for the amount input or a global error, say,
-          // from another screen.
-          onSubmit();
-        }
+        if (!problem) onSubmit();
       }}
     >
       <div className="mt-6 flex flex-col">
@@ -306,10 +322,7 @@ export function SwapForm({
               aria-label={`Amount in ${fromToken.symbol}`}
               aria-invalid={Boolean(amountInError)}
               aria-describedby={
-                [
-                  amountInError && "swap-from-amount-error",
-                  isOutbound && "swap-available",
-                ]
+                [amountInError && "swap-submit", isOutbound && "swap-available"]
                   .filter(Boolean)
                   .join(" ") || undefined
               }
@@ -327,15 +340,6 @@ export function SwapForm({
           <p className="mt-1.5 text-right text-xs font-medium text-gray-500">
             {fromUsd}
           </p>
-          {amountInError && (
-            <p
-              id="swap-from-amount-error"
-              role="alert"
-              className="mt-1 text-right text-xs font-medium text-red-700 motion-safe:animate-fade-in"
-            >
-              {amountInError}
-            </p>
-          )}
           {!isOutbound && <div className="mt-4">{address}</div>}
         </section>
 
@@ -356,7 +360,10 @@ export function SwapForm({
           <div className="h-px flex-1 bg-line-strong" />
         </div>
 
-        <section aria-labelledby="swap-to-label" className="flex flex-col">
+        <section
+          aria-labelledby="swap-to-label"
+          className="-mt-4 flex flex-col"
+        >
           <h2 id="swap-to-label" className="text-xs font-medium">
             To
           </h2>
@@ -386,15 +393,32 @@ export function SwapForm({
         </section>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-6 border-t border-line-strong pt-6">
         <GoldButton
+          id="swap-submit"
           type="submit"
-          disabled={
-            amountInBigInt === 0n || Boolean(amountInError) || addressMissing
-          }
+          disabled={Boolean(problem)}
+          aria-live="polite"
         >
-          {addressMissing ? addressLabel : "Get a quote"}
+          {problem ?? "Get a quote"}
         </GoldButton>
+        <div className="mt-5">
+          <SwapSummary
+            fromToken={fromToken}
+            toToken={toToken}
+            amounts={
+              amountInBigInt > 0n && !amountInError
+                ? {
+                    from: fromAmount,
+                    to: scaledBigIntToWhole(toAmount),
+                    minTo: scaledBigIntToWhole(minToAmount),
+                  }
+                : undefined
+            }
+            slippage={slippage}
+            setSlippage={setSlippage}
+          />
+        </div>
         <Notice
           className="text-xs"
           icon={
@@ -406,7 +430,6 @@ export function SwapForm({
             ? "This swap is partly shielded"
             : "This swap is shielded"}
         </Notice>
-        {error && <FormError>{error}</FormError>}
       </div>
 
       <div className="mt-8 flex flex-col items-center gap-1.5">
