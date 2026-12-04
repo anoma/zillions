@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/anoma/zillions/compare/zillions-app-v1.21.0...zillions-app-v1.22.0) (2026-12-04)
+
+
+### Features
+
+* swap page via 1Click ([#225](https://github.com/anoma/zillions/issues/225)) ([e7f4505](https://github.com/anoma/zillions/commit/e7f4505bb1bf119ede30356f693d8f6801ab647d))
+
 ## [1.21.0](https://github.com/anoma/zillions/compare/zillions-app-v1.20.0...zillions-app-v1.21.0) (2026-11-27)
 
 
