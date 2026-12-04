@@ -368,7 +368,7 @@ mod tests {
         let input = &tx.inputs[0];
         assert_eq!(
             input.address_n,
-            // The account hardened, the coin, the change chain, the index.
+            // Purpose, coin and account hardened, then the chain and the index.
             vec![44 | HARDENED, 133 | HARDENED, HARDENED, 0, 0]
         );
         assert_eq!(input.amount, 100_000);
