@@ -4,13 +4,14 @@
  * approves, keeps the voting key and proves; this page only relays.
  *
  * The vote chain here is a stand-in, as the Keychain's proofs are (see its
- * background/vote/engine.ts): nothing is sent. So voting is offered on the
- * dev server only.
+ * background/vote/engine.ts): nothing is sent.
  */
 import type { VoteNote } from "@zillions/keychain-types";
 import type { Note } from "./wallet/types";
 
-export const VOTING = import.meta.env.DEV;
+// Temporary: on in every build, so the team can try voting on a deploy
+// preview. Back to `import.meta.env.DEV` before this reaches production.
+export const VOTING = true;
 
 /**
  * The notes that vote: Ironwood only, as the vote chain counts no other pool,

@@ -1,11 +1,11 @@
 /**
  * A made-up open poll, for working on voting while no real poll is open.
- * Dev server only, with `VITE_VOTE_MOCK=true` in `.env.local`.
  */
 import { toOptions, type Proposal, type Round } from "./vote";
 
-export const VOTE_POLL_MOCK =
-  import.meta.env.DEV && import.meta.env.VITE_VOTE_MOCK === "true";
+// Temporary: shown in every build, so the team can try voting on a deploy
+// preview. Remove before this reaches production.
+export const VOTE_POLL_MOCK = true;
 
 const DAY = 86_400;
 
