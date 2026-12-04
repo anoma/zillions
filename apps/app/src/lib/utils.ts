@@ -33,7 +33,7 @@ export function clockAt(tip: number, height: number) {
 
 /**
  * CSS font size that fits `chars` characters in the nearest `@container`,
- * never above `max`. 0.65em is Montserrat's widest digit.
+ * never above `max`. 0.65em covers Space Grotesk's widest digit (0.645em).
  */
 export function fitFontSize(chars: number, max: string) {
   return `min(${max}, 100cqw / ${(Math.max(chars, 1) * 0.65).toFixed(2)})`;

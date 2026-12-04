@@ -6,9 +6,8 @@ import { account, test } from "./fixtures";
 test.describe("not connected", () => {
   test.use({ connected: false });
 
-  test("connecting shows the balances", async ({ page }) => {
+  test("connecting on arrival shows the balances", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Connect" }).click();
     const balance = page.getByRole("region", { name: "Total balance" });
     await expect(balance).toContainText("0.01 ZEC");
     await expect(

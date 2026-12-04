@@ -1,14 +1,17 @@
 @import "tailwindcss";
-@import "@fontsource-variable/montserrat";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource/montaga";
 
 @source inline("{bg,text,border,before:bg,before:border}-neutral-{500,700,800}");
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Montserrat Variable", sans-serif;
+  --font-sans: "Space Grotesk Variable", sans-serif;
+  --font-grotesk: "Space Grotesk Variable", sans-serif;
+  --font-montaga: "Montaga", serif;
 
-  --color-surface: #ecebe7;
+  --color-surface: #f2f2f2;
   --color-gold: #ceb462;
   --color-on-gold: #000;
   --color-card: #f6f5f2;
