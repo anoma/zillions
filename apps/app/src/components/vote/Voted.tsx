@@ -22,7 +22,7 @@ export function Voted({
 }) {
   const shown = new Set(voted);
   return (
-    <FormPage title="Your vote is in">
+    <FormPage title="Your vote is in" className="max-w-2xl">
       <div className="-mt-2 flex flex-col items-center gap-3">
         <span className="size-10 rounded-full bg-gold/20 grid place-items-center">
           <LuCheck aria-hidden="true" className="size-5" />

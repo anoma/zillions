@@ -138,7 +138,11 @@ export function ReviewPage({ round }: { round: Round }) {
   };
 
   return (
-    <FormPage title="Review your vote" onSubmit={busy ? undefined : vote}>
+    <FormPage
+      title="Review your vote"
+      className="max-w-2xl"
+      onSubmit={busy ? undefined : vote}
+    >
       <p className="-mt-2 text-center text-sm text-gray-600">
         {round.title} ·{" "}
         <Link

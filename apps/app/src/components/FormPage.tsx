@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { twMerge } from "tailwind-merge";
 
 /**
  * A form page: a centered column under a title. With `onSubmit`
@@ -7,10 +8,13 @@ import { type ReactNode, useId } from "react";
 export function FormPage({
   title,
   onSubmit,
+  className,
   children,
 }: {
   title: string;
   onSubmit?: () => void;
+  /** For a page whose column isn't the usual width. */
+  className?: string;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -21,7 +25,10 @@ export function FormPage({
       <Card
         aria-labelledby={titleId}
         // Isolated so ActionButton's fill, painted at z-index -1, stays above the card.
-        className="isolate mx-auto max-w-2xl flex flex-col gap-4"
+        className={twMerge(
+          "isolate mx-auto max-w-120 flex flex-col gap-4",
+          className,
+        )}
         onSubmit={
           onSubmit &&
           ((e) => {
