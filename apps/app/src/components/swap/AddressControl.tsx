@@ -1,63 +1,59 @@
+import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { WalletCardsIcon } from "../../icons/WalletCardsIcon";
-import { inputClassName, textButtonClassName } from "../ui/utils";
+import { abbreviateString } from "../../lib/swap";
+import { textButtonClassName } from "../ui/utils";
+import { AddressModal } from "./AddressModal";
 
-/**
- * "Add … address" under an amount; once opened, the address field. The field
- * stays while it holds an address.
- */
+/** "Add … address" under an amount, or the address once given; either opens the address modal. */
 export function AddressControl({
-  id,
   label,
+  title,
+  description,
   placeholder,
-  open,
-  onOpen,
   value,
+  validate,
   onChange,
 }: {
-  id: string;
   label: string;
+  title: string;
+  description: string;
   placeholder: string;
-  open: boolean;
-  onOpen: () => void;
   value: string;
+  validate?: (address: string) => string | undefined;
   onChange: (value: string) => void;
 }) {
-  if (!open) {
-    return (
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={onOpen}
-          className={twMerge(
-            textButtonClassName,
-            "flex items-center gap-1.5 text-xs font-semibold",
-          )}
-        >
-          <WalletCardsIcon aria-hidden="true" className="size-4" />
-          {label}
-        </button>
-      </div>
-    );
-  }
+  const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-1.5 motion-safe:animate-fade-in">
-      <input
-        id={id}
-        aria-label={label.replace(/^Add r/, "R")}
-        type="text"
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        autoFocus={!value}
-        autoComplete="off"
-        spellCheck={false}
+    <div className="flex justify-end">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={value ? `${title}: ${value}` : undefined}
+        title={value || undefined}
+        onClick={() => setOpen(true)}
         className={twMerge(
-          inputClassName,
-          // 16px on phones: iOS zooms into any smaller field on focus.
-          "h-11 text-base sm:text-sm text-ellipsis",
+          textButtonClassName,
+          "flex items-center gap-1.5 text-xs font-semibold",
         )}
-      />
+      >
+        <WalletCardsIcon aria-hidden="true" className="size-4" />
+        {value ? abbreviateString(value, 16) : label}
+      </button>
+      {open && (
+        <AddressModal
+          title={title}
+          description={description}
+          placeholder={placeholder}
+          value={value}
+          validate={validate}
+          onSubmit={(address) => {
+            onChange(address);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </div>
   );
 }

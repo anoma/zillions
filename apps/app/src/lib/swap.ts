@@ -174,3 +174,8 @@ const BLOCKCHAIN_NAMES: Record<string, string> = {
 export function blockchainName(blockchain: string) {
   return BLOCKCHAIN_NAMES[blockchain] ?? blockchain.toUpperCase();
 }
+
+/** 0x and 40 hex digits. Mixed-case checksums aren't verified. */
+export function isEvmAddress(address: string) {
+  return /^0x[0-9a-fA-F]{40}$/.test(address);
+}

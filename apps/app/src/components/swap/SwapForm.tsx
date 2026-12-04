@@ -1,5 +1,5 @@
 import { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { LuArrowDownUp } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import { useAccount } from "../../hooks/useAccount";
@@ -16,6 +16,7 @@ import {
   ZEC_TOKEN_ASSET_ID,
   formatUsd,
   hasPrice,
+  isEvmAddress,
 } from "../../lib/swap";
 import {
   atomicToWhole,
@@ -34,6 +35,7 @@ import { focusRingClassName, textButtonClassName } from "../ui/utils";
 import { ZecValue } from "../ZecValue";
 import { AddressControl } from "./AddressControl";
 import { CurrencySelector } from "./CurrencySelector";
+import { GoldButton } from "./GoldButton";
 
 // Display a form allowing a user to select the input amount and currency and also
 // the output currency of a swap. The form automatically displays what output amount
@@ -81,8 +83,6 @@ export function SwapForm({
   // ZEC on Zcash is this wallet's own side of every swap, never the other.
   const pickable = tokens.filter((t) => t.assetId !== ZEC_TOKEN_ASSET_ID);
   const from = "shielded";
-  // Whether the address the swap still needs has been asked for.
-  const [addressOpen, setAddressOpen] = useState(false);
 
   // Attempt to convert the input amount into a big integer
   let amountInBigInt = 0n;
@@ -193,7 +193,6 @@ export function SwapForm({
       setRefundAddress("");
     }
     setIsOutbound(!isOutbound);
-    setAddressOpen(false);
   };
 
   // If the token data is still loading, then display a spinner instead
@@ -220,11 +219,10 @@ export function SwapForm({
   // back in this wallet when sending ZEC out, and ZEC coming in lands here.
   const address = isOutbound ? (
     <AddressControl
-      id="swap-recipient-address"
       label="Add recipient address"
-      placeholder="Address to receive swapped tokens"
-      open={addressOpen || recipientAddress !== ""}
-      onOpen={() => setAddressOpen(true)}
+      title="Recipient Address"
+      description="The swapped tokens will be sent to this address"
+      placeholder="Enter recipient address..."
       value={recipientAddress}
       onChange={(v) => {
         setRecipientAddress(v);
@@ -233,11 +231,13 @@ export function SwapForm({
     />
   ) : (
     <AddressControl
-      id="swap-refund-address"
       label="Add refund address"
-      placeholder="Address to refund if swap fails"
-      open={addressOpen || refundAddress !== ""}
-      onOpen={() => setAddressOpen(true)}
+      title="Refund Address"
+      description="If the swap fails you will be refunded to this address"
+      placeholder="Enter refund address..."
+      validate={(address) =>
+        isEvmAddress(address) ? undefined : "Enter a valid EVM address (0x…)"
+      }
       value={refundAddress}
       onChange={(v) => {
         setRefundAddress(v);
@@ -387,20 +387,14 @@ export function SwapForm({
       </div>
 
       <div className="mt-4">
-        <button
+        <GoldButton
           type="submit"
           disabled={
             amountInBigInt === 0n || Boolean(amountInError) || addressMissing
           }
-          className={twMerge(
-            "h-12 w-full rounded-lg bg-gold text-sm font-medium text-on-gold cursor-pointer",
-            "transition-colors duration-300 hover:bg-gold/80",
-            "disabled:cursor-default disabled:bg-gold/35 disabled:text-black/50",
-            focusRingClassName,
-          )}
         >
           {addressMissing ? addressLabel : "Get a quote"}
-        </button>
+        </GoldButton>
         <Notice
           className="text-xs"
           icon={
