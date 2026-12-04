@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 
 export function ZcashIcon(props: ComponentProps<"svg">) {
   return (
-    <svg viewBox="0 0 65 65" width="65" height="65" {...props}>
+    <svg viewBox="0 0 65 65" {...props}>
       <g>
         <path
           fill="#f3b724"
