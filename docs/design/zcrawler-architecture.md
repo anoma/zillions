@@ -392,8 +392,8 @@ attacker grinding collisions; a wallet only checks its own, random values.
 | Ironwood | ~1.55M (one per action) | 5 full + tail   | ~14 MB  |
 
 The client reads them for every spend check (see Sync as built). Since
-heliaxdev/zcrawler#22 a tail builds fresh in ~2–4 s (2026-12-04). A full
-chunk's first request ever can take ~30 s; CloudFront keeps it afterwards.
+heliaxdev/zcrawler#22 a tail builds fresh in ~2–4 s, and a full chunk's first
+request takes ~2–4 s, then ~0.1 s from CloudFront (2026-12-04).
 
 ### Threat model
 
