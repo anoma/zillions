@@ -1,0 +1,423 @@
+import { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
+import { useEffect, useState } from "react";
+import { LuArrowDownUp } from "react-icons/lu";
+import { twMerge } from "tailwind-merge";
+import { useAccount } from "../../hooks/useAccount";
+import { useFreshAddress } from "../../hooks/useAddresses";
+import { useGetBalance } from "../../hooks/useGetBalance";
+import { useGetTokens } from "../../hooks/useGetTokens";
+import { useSendPlan } from "../../hooks/useSend";
+import { NearLogo } from "../../icons/NearLogo";
+import { ShieldCheckIcon } from "../../icons/ShieldCheckIcon";
+import { SpinnerIcon } from "../../icons/SpinnerIcon";
+import {
+  SLIPPAGE_DECIMALS,
+  USD_DECIMALS,
+  formatUsd,
+  hasPrice,
+} from "../../lib/swap";
+import {
+  atomicToWhole,
+  scaledBigIntDiv,
+  scaledBigIntMul,
+  scaledBigIntScale,
+  scaledBigIntToWhole,
+  wholeToAtomic,
+  wholeToScaledBigInt,
+} from "../../lib/utils";
+import { AmountDisplay, AmountInput } from "../AmountInput";
+import { FormPage } from "../FormPage";
+import { FormError, Notice } from "../TransferForm";
+import { focusRingClassName, textButtonClassName } from "../ui/utils";
+import { ZecValue } from "../ZecValue";
+import { AddressControl } from "./AddressControl";
+import { CurrencySelector } from "./CurrencySelector";
+
+// Display a form allowing a user to select the input amount and currency and also
+// the output currency of a swap. The form automatically displays what output amount
+// the user should expect to get.
+export function SwapForm({
+  onSubmit,
+  setFromToken,
+  setToToken,
+  fromToken,
+  toToken,
+  isOutbound,
+  setIsOutbound,
+  fromAmount,
+  setFromAmount,
+  refundAddress,
+  setRefundAddress,
+  slippage,
+  error,
+  setError,
+  recipientAddress,
+  setRecipientAddress,
+}: {
+  onSubmit: () => void;
+  setFromToken: (token: TokenResponse) => void;
+  setToToken: (token: TokenResponse) => void;
+  fromToken: TokenResponse;
+  toToken: TokenResponse;
+  isOutbound: boolean;
+  setIsOutbound: (isOutbound: boolean) => void;
+  fromAmount: string;
+  setFromAmount: (amount: string) => void;
+  refundAddress: string;
+  setRefundAddress: (address: string) => void;
+  slippage: string;
+  error: string | undefined;
+  setError: (error: string | undefined) => void;
+  recipientAddress: string;
+  setRecipientAddress: (address: string) => void;
+}) {
+  const account = useAccount();
+  const shielded = useFreshAddress();
+  const balance = useGetBalance();
+  const tokensQuery = useGetTokens();
+  const tokens = (tokensQuery.data ?? []).filter(hasPrice);
+  const from = "shielded";
+  // Whether the address the swap still needs has been asked for.
+  const [addressOpen, setAddressOpen] = useState(false);
+
+  // Attempt to convert the input amount into a big integer
+  let amountInBigInt = 0n;
+  let amountInError: string | undefined;
+  try {
+    amountInBigInt = wholeToAtomic(fromAmount, fromToken.decimals);
+  } catch {
+    amountInError = "Not a valid amount";
+  }
+  let slippageError: string | undefined;
+  try {
+    if (wholeToAtomic(slippage, SLIPPAGE_DECIMALS) <= 0n) {
+      slippageError = "Slippage tolerance must be positive";
+    }
+  } catch {
+    slippageError =
+      "Slippage tolerance must be positive, with up to 2 decimal places";
+  }
+
+  // Compute the transaction fee that will be applied to the swap. This is only
+  // used for outbound transfers.
+  const sendPlan = useSendPlan(
+    {
+      from,
+      to: account.transparent.address,
+      // Mask the input amount for inbound transfers
+      amount: isOutbound ? amountInBigInt : 0n,
+      memo: undefined,
+    },
+    false,
+    0n,
+  );
+  // Also compute the maximum amount that can be spent. THis is only used for
+  // outbound transfers.
+  const maxSendPlan = useSendPlan(
+    {
+      from,
+      to: account.transparent.address,
+      // Mask the input amount for inbound transfers
+      amount: isOutbound ? amountInBigInt : 0n,
+      memo: undefined,
+    },
+    true,
+    0n,
+  );
+  // Disable the usage of balances that are not confirmed
+  const waitingBalance = 0n;
+  // Max is the whole balance: what's spendable now, plus what's confirming.
+  const maxAmount = maxSendPlan.maxAmount.data
+    ? maxSendPlan.maxAmount.data + waitingBalance
+    : maxSendPlan.maxAmount.isError && waitingBalance
+      ? waitingBalance
+      : undefined;
+  amountInError ??= sendPlan.ceiling ? sendPlan.plan.error?.message : undefined;
+
+  // Refresh the chosen tokens' prices from the list, cached or just fetched.
+  useEffect(() => {
+    setFromToken(
+      tokens.find((token) => token.assetId === fromToken.assetId) ?? fromToken,
+    );
+    setToToken(
+      tokens.find((token) => token.assetId === toToken.assetId) ?? toToken,
+    );
+  }, [tokensQuery.data]);
+
+  // Report a list that couldn't be fetched, once per failure.
+  useEffect(() => {
+    const error = tokensQuery.error;
+    if (!error) return;
+    setError(
+      (error as { body?: { message?: string } }).body?.message ||
+        error.message ||
+        "Failed to fetch tokens",
+    );
+  }, [tokensQuery.error]);
+
+  // Compute the currency conversions
+  const fromTokenPriceAtomic = wholeToScaledBigInt(fromToken.price);
+  const toTokenPriceAtomic = wholeToScaledBigInt(toToken.price);
+  const totalPrice = scaledBigIntMul(
+    [amountInBigInt, fromToken.decimals],
+    fromTokenPriceAtomic,
+  );
+  const toAmount = scaledBigIntDiv(
+    totalPrice,
+    toTokenPriceAtomic,
+    toToken.decimals,
+  );
+
+  // Swap the from amount and token with the to amount and token. Additionally
+  // the refund address is needed from the user for inbound swaps whereas a
+  // recipient address is needed for outbound swaps.
+  const reverseExchange = () => {
+    const tmpToken = fromToken;
+    const tmpAmount = scaledBigIntToWhole(toAmount);
+    setFromToken(toToken);
+    setToToken(tmpToken);
+    setFromAmount(tmpAmount);
+    if (!isOutbound) {
+      // Outbound transfer refunds are automatically returned to this wallet.
+      // So only the recipient address is required from the user.
+      setRecipientAddress("");
+      setRefundAddress(shielded ?? "");
+    } else {
+      // Inbound transfers automatically directed to this wallet. So only the
+      // refund address is required from the user.
+      setRecipientAddress(shielded ?? "");
+      setRefundAddress("");
+    }
+    setIsOutbound(!isOutbound);
+    setAddressOpen(false);
+  };
+
+  // If the token data is still loading, then display a spinner instead
+  if (tokensQuery.isPending) {
+    return (
+      <div className="size-52 grid place-items-center">
+        <SpinnerIcon className="size-5 text-gold" />
+      </div>
+    );
+  }
+
+  const addressMissing = isOutbound
+    ? recipientAddress === ""
+    : refundAddress === "";
+  const addressLabel = isOutbound
+    ? "Add recipient address"
+    : "Add refund address";
+  const fromUsd = formatUsd(
+    scaledBigIntToWhole(scaledBigIntScale(totalPrice, USD_DECIMALS), true),
+  );
+  const fromBalance = balance.data?.[from].balance ?? 0n;
+
+  // Shown only for the side whose address the user must give: refunds land
+  // back in this wallet when sending ZEC out, and ZEC coming in lands here.
+  const address = isOutbound ? (
+    <AddressControl
+      id="swap-recipient-address"
+      label="Add recipient address"
+      placeholder="Address to receive swapped tokens"
+      open={addressOpen || recipientAddress !== ""}
+      onOpen={() => setAddressOpen(true)}
+      value={recipientAddress}
+      onChange={(v) => {
+        setRecipientAddress(v);
+        setError(undefined);
+      }}
+    />
+  ) : (
+    <AddressControl
+      id="swap-refund-address"
+      label="Add refund address"
+      placeholder="Address to refund if swap fails"
+      open={addressOpen || refundAddress !== ""}
+      onOpen={() => setAddressOpen(true)}
+      value={refundAddress}
+      onChange={(v) => {
+        setRefundAddress(v);
+        setError(undefined);
+      }}
+    />
+  );
+
+  return (
+    <FormPage
+      title="Swap"
+      onSubmit={() => {
+        if (!addressMissing && !amountInError && !error && !slippageError) {
+          // If an error is asserted for the amount input or a global error, say,
+          // from another screen.
+          onSubmit();
+        }
+      }}
+    >
+      <div className="mt-6 flex flex-col">
+        <section aria-labelledby="swap-from-label" className="flex flex-col">
+          <div className="flex items-center justify-between gap-4 text-xs font-medium">
+            <h2 id="swap-from-label">
+              <label htmlFor="swap-from-amount">From</label>
+            </h2>
+            {/* Only ZEC is held here: other tokens come from outside wallets,
+                whose balances this wallet can't see. Outbound, the from token is ZEC. */}
+            {isOutbound && (
+              <p id="swap-available">
+                Available:{" "}
+                <button
+                  type="button"
+                  aria-pressed={amountInBigInt === maxAmount}
+                  onClick={() => {
+                    if (maxAmount !== undefined) {
+                      setFromAmount(
+                        atomicToWhole(maxAmount, fromToken.decimals),
+                      );
+                    }
+                  }}
+                  className={twMerge(
+                    textButtonClassName,
+                    "underline decoration-dotted decoration-current underline-offset-2",
+                  )}
+                >
+                  <ZecValue zat={fromBalance} />
+                </button>
+              </p>
+            )}
+          </div>
+          <div className="mt-3 flex items-center gap-4">
+            <CurrencySelector
+              tokens={tokens}
+              token={fromToken}
+              setToken={setFromToken}
+              readOnly={isOutbound}
+              onChange={() => {
+                setError(undefined);
+              }}
+            />
+            <AmountInput
+              id="swap-from-amount"
+              value={fromAmount}
+              unit=""
+              aria-label={`Amount in ${fromToken.symbol}`}
+              aria-invalid={Boolean(amountInError)}
+              aria-describedby={
+                [
+                  amountInError && "swap-from-amount-error",
+                  isOutbound && "swap-available",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              maxFontSize="3.75rem"
+              className={twMerge(
+                "h-16 min-w-0 flex-1 justify-end font-grotesk",
+                amountInError && "text-red-700",
+              )}
+              onChange={(e) => {
+                setFromAmount(e.target.value);
+                setError(undefined);
+              }}
+            />
+          </div>
+          <p className="mt-1.5 text-right text-xs font-medium text-gray-500">
+            {fromUsd}
+          </p>
+          {amountInError && (
+            <p
+              id="swap-from-amount-error"
+              role="alert"
+              className="mt-1 text-right text-xs font-medium text-red-700 motion-safe:animate-fade-in"
+            >
+              {amountInError}
+            </p>
+          )}
+          {!isOutbound && <div className="mt-4">{address}</div>}
+        </section>
+
+        <div className="my-2 flex items-center">
+          <div className="h-px flex-1 bg-line-strong" />
+          <button
+            type="button"
+            aria-label="Switch direction"
+            onClick={reverseExchange}
+            className={twMerge(
+              "mx-1.5 rounded-md p-0.5 text-gold cursor-pointer",
+              "transition-opacity duration-300 hover:opacity-70",
+              focusRingClassName,
+            )}
+          >
+            <LuArrowDownUp aria-hidden="true" className="size-10" />
+          </button>
+          <div className="h-px flex-1 bg-line-strong" />
+        </div>
+
+        <section aria-labelledby="swap-to-label" className="flex flex-col">
+          <h2 id="swap-to-label" className="text-xs font-medium">
+            To
+          </h2>
+          <div className="mt-3 flex items-center gap-4">
+            <CurrencySelector
+              tokens={tokens}
+              token={toToken}
+              setToken={setToToken}
+              readOnly={!isOutbound}
+              onChange={() => {
+                setError(undefined);
+              }}
+            />
+            <AmountDisplay
+              value={scaledBigIntToWhole(toAmount)}
+              unit=""
+              maxFontSize="3.75rem"
+              className="h-16 min-w-0 flex-1 justify-end font-grotesk"
+            />
+          </div>
+          <p className="mt-1.5 text-right text-xs font-medium text-gray-500">
+            {fromUsd}
+          </p>
+          {isOutbound && <div className="mt-4">{address}</div>}
+        </section>
+      </div>
+
+      <div className="mt-4">
+        <button
+          type="submit"
+          disabled={
+            amountInBigInt === 0n || Boolean(amountInError) || addressMissing
+          }
+          className={twMerge(
+            "h-12 w-full rounded-lg bg-gold text-sm font-medium text-on-gold cursor-pointer",
+            "transition-colors duration-300 hover:bg-gold/80",
+            "disabled:cursor-default disabled:bg-gold/35 disabled:text-black/50",
+            focusRingClassName,
+          )}
+        >
+          {addressMissing ? addressLabel : "Get a quote"}
+        </button>
+        <Notice
+          className="text-xs"
+          icon={
+            <ShieldCheckIcon aria-hidden="true" className="size-4 text-gold" />
+          }
+        >
+          {/* ZEC coming in lands shielded; going out, the deposit address is transparent. */}
+          {isOutbound
+            ? "This swap is partly shielded"
+            : "This swap is shielded"}
+        </Notice>
+        {error && <FormError>{error}</FormError>}
+      </div>
+
+      <div className="mt-8 flex flex-col items-center gap-1.5">
+        <span className="text-[0.625rem] font-medium text-gray-500">
+          Powered by
+        </span>
+        <NearLogo
+          role="img"
+          aria-label="NEAR"
+          className="h-4.5 text-gray-400"
+        />
+      </div>
+    </FormPage>
+  );
+}
