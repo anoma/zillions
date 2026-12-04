@@ -4,7 +4,7 @@ import { focusRingClassName } from "../ui/utils";
 import { ChainIcon } from "./ChainIcon";
 
 const chipClassName = twMerge(
-  "grid size-8 shrink-0 place-items-center rounded-lg cursor-pointer",
+  "grid size-5 shrink-0 place-items-center rounded-lg cursor-pointer",
   "opacity-40 transition-opacity duration-200 hover:opacity-80",
   "aria-pressed:opacity-100",
   focusRingClassName,
@@ -24,7 +24,7 @@ export function ChainFilter({
   return (
     <nav
       aria-label="Filter by blockchain"
-      className="flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-line py-3"
+      className="flex w-22 shrink-0 flex-col items-center gap-3.5 overflow-y-auto border-r border-line py-6"
     >
       <button
         type="button"
@@ -42,7 +42,7 @@ export function ChainFilter({
           aria-label={blockchainName(blockchain)}
           title={blockchainName(blockchain)}
           onClick={() => onChange(blockchain)}
-          className={twMerge(chipClassName, "[&_svg]:size-6")}
+          className={twMerge(chipClassName)}
         >
           <ChainIcon blockchain={blockchain} />
         </button>

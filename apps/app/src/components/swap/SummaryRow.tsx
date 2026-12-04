@@ -15,7 +15,7 @@ export function SummaryRow({
   return (
     <div
       className={twMerge(
-        "flex items-center justify-between gap-4 text-xs font-semibold transition-opacity duration-200",
+        "flex items-center justify-between gap-4 text-[10px] font-semibold transition-opacity duration-200",
         muted && "opacity-50",
       )}
     >

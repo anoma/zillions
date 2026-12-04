@@ -6,6 +6,7 @@ import {
 } from "@defuse-protocol/one-click-sdk-typescript";
 import type { DefaultError, UseMutateFunction } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { LuArrowDown } from "react-icons/lu";
 import { useSendPlan } from "../../hooks/useSend";
 import type { StageEntry } from "../../hooks/useSubmitStage";
 import {
@@ -14,29 +15,33 @@ import {
   USD_DECIMALS,
   conversionFeeOf,
   depositDeadline,
+  formatChange,
+  priceImpact,
   quoteErrorMessage,
+  slippageLabel,
+  slippagePercent,
 } from "../../lib/swap";
 import {
   atomicToWhole,
-  scaledBigIntAdd,
+  formatAmount,
+  formatUsd,
   scaledBigIntMul,
   scaledBigIntScale,
   scaledBigIntToWhole,
+  shortenAddress,
   wholeToAtomic,
   wholeToScaledBigInt,
-  zatoshiToZec,
 } from "../../lib/utils";
 import type { PendingTx } from "../../lib/wallet/types";
-import { FormPage } from "../FormPage";
-import { PageLoader } from "../PageLoader";
-import { FormCard } from "../transfer/FormCard";
-import { SubmitBlock } from "../transfer/SubmitBlock";
-import { TokenIcon } from "./TokenIcon";
+import { SubmitProgress } from "../transfer/SubmitProgress";
+import { GoldButton } from "./GoldButton";
+import { Modal } from "./Modal";
+import { QuoteAmount } from "./QuoteAmount";
+import { SummaryRow } from "./SummaryRow";
 
-// This form requests a quote for the currency exchange specified by the user and
-// displays the response. Essentially the input and output amount and currencies are
-// displayed and the fees are broken down. The user is left to decide whether to
-// proceed.
+// Requests a quote for the exchange the user specified and, once it's in, shows
+// it in a modal: the amounts in and out, the rate and fees. The user is left to
+// decide whether to proceed.
 export function QuoteReview({
   fromToken,
   fromAmount,
@@ -51,11 +56,12 @@ export function QuoteReview({
   onFailure,
   onConfirm,
   onSubmit,
-  children,
+  onClose,
 }: {
   fromToken: TokenResponse;
   fromAmount: string;
   refundAddress: string;
+  /** "auto" or a percent, like "0.5". */
   slippage: string;
   /** The quote under review; null until one is fetched, which then lands here. */
   quoteResponse: QuoteResponse | null;
@@ -66,7 +72,8 @@ export function QuoteReview({
   onFailure: ({ message }: { message: string }) => void;
   onConfirm: (isOutgoing: boolean) => void;
   onSubmit: (sendData: PendingTx) => void;
-  children: React.JSX.Element;
+  /** Back to the form, the quote unused. */
+  onClose: () => void;
   send: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     data: any;
@@ -88,8 +95,6 @@ export function QuoteReview({
   // Everything shown comes from the quote, so a quote kept across screens
   // shows exactly as it did when it was fetched.
   const quote = quoteResponse?.quote;
-  const amountInUsd = wholeToScaledBigInt(quote?.amountInUsd ?? "0");
-  const amountOutUsd = wholeToScaledBigInt(quote?.amountOutUsd ?? "0");
   const conversionFee = quote ? conversionFeeOf(quote, fromToken) : 0n;
   const amountInBigInt = BigInt(quote?.amountIn ?? "0");
   // When the quote under review arrived, by this device's clock: 1Click's
@@ -156,7 +161,9 @@ export function QuoteReview({
     const quoteRequest = {
       dry: false,
       swapType: QuoteRequest.swapType.EXACT_INPUT,
-      slippageTolerance: Number(wholeToAtomic(slippage, SLIPPAGE_DECIMALS)),
+      slippageTolerance: Number(
+        wholeToAtomic(slippagePercent(slippage), SLIPPAGE_DECIMALS),
+      ),
       originAsset: fromToken.assetId,
       depositType: QuoteRequest.depositType.ORIGIN_CHAIN,
       destinationAsset: toToken.assetId,
@@ -196,248 +203,107 @@ export function QuoteReview({
     toToken,
   ]);
 
-  // If the quote data is still loading, then display a spinner instead
-  if (!quoteResponse) {
-    return <PageLoader />;
-  }
+  // The form's button says "Loading..." until the quote is in.
+  if (!quote) return null;
+
+  const networkFee = isOutbound ? sendPlan.plan.data?.fee : undefined;
+  // In the from token's atomic units, with what they're worth.
+  const amountWithUsd = (atomic: bigint) =>
+    `${atomicToWhole(atomic, fromToken.decimals)} ${fromToken.symbol} (${formatUsd(
+      scaledBigIntToWhole(
+        scaledBigIntScale(
+          scaledBigIntMul(
+            [atomic, fromToken.decimals],
+            wholeToScaledBigInt(fromToken.price),
+          ),
+          USD_DECIMALS,
+        ),
+        true,
+      ),
+    )})`;
+  const impact = priceImpact(quote);
+  const address = isOutbound ? recipientAddress : refundAddress;
 
   return (
-    <FormPage title="Review Quote" onSubmit={onConfirmAux}>
-      <FormCard heading="Swap Summary">
-        <div className="flex flex-col gap-4">
-          {/* Display the chosen input amount and currency. */}
-          <div className="flex items-center justify-between">
-            <TokenIcon token={fromToken} />
-            <div className="flex flex-col items-end">
-              <span className="text-lg font-medium">
-                {quote?.amountInFormatted ?? "0"} {fromToken.symbol}
-              </span>
-              <span className="text-xs text-neutral-500">
-                ~ $
-                {scaledBigIntToWhole(
-                  scaledBigIntScale(amountInUsd, USD_DECIMALS),
-                  true,
-                )}{" "}
-                USD
-              </span>
-            </div>
-          </div>
-          {/* Horizontal Lines with Centered, Overlapping, Transparent Down Arrow */}
-          <div className="flex items-center justify-center text-neutral-400 relative z-10">
-            <div className="flex-1 h-px bg-line"></div>
-
-            {/* Negative margin (-my-6) makes the arrow extend into the top/bottom divs */}
-            <div className="px-4 -my-6">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="48"
-                viewBox="0 0 24 48"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {/* Path stretched to 48px to accommodate the overlap */}
-                <path d="M12 0v48M19 41l-7 7-7-7" />
-              </svg>
-            </div>
-
-            <div className="flex-1 h-px bg-line"></div>
-          </div>
-          {/* Display the chosen output amount and currency. */}
-          <div className="flex items-center justify-between">
-            <TokenIcon token={toToken} />
-            <div className="flex flex-col items-end">
-              <span className="text-lg font-medium">
-                {quote?.amountOutFormatted ?? "0"} {toToken.symbol}
-              </span>
-              <span className="text-xs text-neutral-500">
-                ~ $
-                {scaledBigIntToWhole(
-                  scaledBigIntScale(amountOutUsd, USD_DECIMALS),
-                  true,
-                )}{" "}
-                USD
-              </span>
-            </div>
-          </div>
+    <Modal
+      title="Review Swap"
+      // An outbound transfer under way finishes on this screen.
+      onClose={send.isPending ? () => {} : onClose}
+      className="max-w-100"
+    >
+      <form
+        className="flex flex-col px-7 pt-6 pb-7"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!send.isPending) onConfirmAux();
+        }}
+      >
+        <div className="flex flex-col gap-2">
+          <QuoteAmount
+            token={fromToken}
+            amount={quote.amountInFormatted}
+            usd={quote.amountInUsd}
+          />
+          <LuArrowDown aria-hidden="true" className="ml-2 size-6 -mt-1.5" />
+          <QuoteAmount
+            token={toToken}
+            amount={quote.amountOutFormatted}
+            usd={quote.amountOutUsd}
+          />
         </div>
-      </FormCard>
 
-      <FormCard heading="Transaction Details">
-        <div className="flex flex-col gap-4 text-sm">
-          {/* Outbound transfers have their refund address fixed to this wallet.
-          So only display the recipient address that the user chose. */}
-          {isOutbound && (
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-neutral-500">
-                Recipient address
-              </span>
-              <span className="font-medium break-all">{recipientAddress}</span>
-            </div>
+        <dl className="mt-15 mb-2 flex flex-col gap-2.5">
+          <SummaryRow label="Exchange rate">
+            {formatAmount(quote.amountInFormatted)} {fromToken.symbol} ≈{" "}
+            {formatAmount(quote.amountOutFormatted)} {toToken.symbol}
+          </SummaryRow>
+          <SummaryRow label="Max slippage">
+            {slippageLabel(slippage)}
+          </SummaryRow>
+          <SummaryRow label="Receive at least">
+            {formatAmount(
+              atomicToWhole(BigInt(quote.minAmountOut), toToken.decimals),
+            )}{" "}
+            {toToken.symbol}
+          </SummaryRow>
+          <SummaryRow label="Price impact">
+            <span className={impact >= 0 ? "text-green-700" : undefined}>
+              {formatChange(impact)}
+            </span>
+          </SummaryRow>
+          {/* Inbound fees are only the conversion's: the origin chain charges
+          its own transaction fee. Outbound also pays the Zcash transfer fee. */}
+          <SummaryRow label="Fees">
+            {isOutbound
+              ? networkFee !== undefined &&
+                amountWithUsd(conversionFee + BigInt(networkFee))
+              : amountWithUsd(conversionFee)}
+          </SummaryRow>
+          {isOutbound && networkFee !== undefined && (
+            <SummaryRow label="Total sent">
+              {amountWithUsd(amountInBigInt + BigInt(networkFee))}
+            </SummaryRow>
           )}
+          <SummaryRow
+            label={isOutbound ? "Recipient address" : "Refund address"}
+          >
+            <span title={address}>{shortenAddress(address, 7, 5)}</span>
+          </SummaryRow>
+        </dl>
 
-          {/* Inbound transfers have their recipient address fixed to this wallet.
-          So only display the refund address that the user chose. */}
-          {!isOutbound && (
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-neutral-500">
-                Refund address
-              </span>
-              <span className="font-medium break-all">{refundAddress}</span>
-            </div>
-          )}
-
-          <div className="h-px w-full bg-line" />
-
-          {/* Outbound transfers incur two fees: the conversion fee and the Zcash
-          transaction fee. Display these two components and their sum. */}
-          {isOutbound && sendPlan.plan.data?.fee && (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-neutral-500">
-                  Transfer fee
-                </span>
-                <span className="font-medium">
-                  {zatoshiToZec(BigInt(sendPlan.plan.data?.fee))}{" "}
-                  {fromToken.symbol}
-                </span>
-              </div>
-
-              <div className="h-px w-full bg-line" />
-
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-neutral-500">
-                  Conversion fee
-                </span>
-                <span className="font-medium">
-                  {zatoshiToZec(BigInt(conversionFee))} {fromToken.symbol}
-                </span>
-              </div>
-
-              <div className="h-px w-full bg-line" />
-
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-neutral-500">Total fee</span>
-                <div className="flex flex-col items-end">
-                  <span className="text-lg font-bold text-black">
-                    {zatoshiToZec(
-                      conversionFee + BigInt(sendPlan.plan.data?.fee),
-                    )}{" "}
-                    {fromToken.symbol}
-                  </span>
-                  <span className="text-xs text-neutral-500">
-                    ~ $
-                    {scaledBigIntToWhole(
-                      scaledBigIntScale(
-                        scaledBigIntMul(
-                          [
-                            conversionFee + BigInt(sendPlan.plan.data?.fee),
-                            fromToken.decimals,
-                          ],
-                          wholeToScaledBigInt(fromToken.price),
-                        ),
-                        USD_DECIMALS,
-                      ),
-                      true,
-                    )}{" "}
-                    USD
-                  </span>
-                </div>
-              </div>
-
-              <div className="h-px w-full bg-line" />
-
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-neutral-700">
-                  Total amount taken
-                </span>
-                <div className="flex flex-col items-end">
-                  <span className="text-lg font-bold text-black">
-                    {zatoshiToZec(
-                      amountInBigInt + BigInt(sendPlan.plan.data?.fee),
-                    )}{" "}
-                    {fromToken.symbol}
-                  </span>
-                  <span className="text-xs text-neutral-500">
-                    ~ $
-                    {scaledBigIntToWhole(
-                      scaledBigIntScale(
-                        scaledBigIntAdd(
-                          amountInUsd,
-                          scaledBigIntMul(
-                            [
-                              BigInt(sendPlan.plan.data?.fee),
-                              fromToken.decimals,
-                            ],
-                            wholeToScaledBigInt(fromToken.price),
-                          ),
-                        ),
-                        USD_DECIMALS,
-                      ),
-                      true,
-                    )}{" "}
-                    USD
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Inbound transfers are simpler since this wallet only has to handle the
-          conversion fee. The originating chain is the one that has to deal with the
-          transaction fee. Therefore no breakdown is required. */}
-          {!isOutbound && (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-neutral-500">Total fee</span>
-                <span className="font-medium">
-                  {atomicToWhole(BigInt(conversionFee), fromToken.decimals)}{" "}
-                  {fromToken.symbol}
-                </span>
-              </div>
-
-              <div className="h-px w-full bg-line" />
-
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-neutral-700">
-                  Total amount taken
-                </span>
-                <div className="flex flex-col items-end">
-                  <span className="text-lg font-bold text-black">
-                    {quote?.amountInFormatted ?? "0"} {fromToken.symbol}
-                  </span>
-                  <span className="text-xs text-neutral-500">
-                    ~ $
-                    {scaledBigIntToWhole(
-                      scaledBigIntScale(amountInUsd, USD_DECIMALS),
-                      true,
-                    )}{" "}
-                    USD
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      </FormCard>
-
-      <div className="flex gap-3">
-        {children}
-        {/* Display the status of the outbound transfer. */}
-        <div className="flex-1">
-          <SubmitBlock
-            label="Confirm"
-            pending={send.isPending}
-            pendingLabel={"Confirming..."}
-            color={"gold-button"}
-            stages={send.stages}
-            error={send.error?.message}
-          ></SubmitBlock>
-        </div>
-      </div>
-    </FormPage>
+        <GoldButton type="submit" disabled={send.isPending} className="mt-8">
+          {send.isPending ? "Swapping..." : "Swap"}
+        </GoldButton>
+        {send.isPending && <SubmitProgress stages={send.stages} />}
+        {send.error && (
+          <p
+            role="alert"
+            className="mt-3 text-center text-xs font-medium text-red-700"
+          >
+            {send.error.message}
+          </p>
+        )}
+      </form>
+    </Modal>
   );
 }

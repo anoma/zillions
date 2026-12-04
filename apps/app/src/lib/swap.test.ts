@@ -2,8 +2,10 @@ import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import { describe, expect, it } from "vitest";
 import {
   applySlippage,
+  formatChange,
   isSlippage,
   matchesToken,
+  priceImpact,
   quoteErrorMessage,
   slippageLabel,
   tokenBlockchains,
@@ -74,5 +76,19 @@ describe("quoteErrorMessage", () => {
     expect(quoteErrorMessage("Amount is too low", btc, zec)).toBe(
       "Amount is too low",
     );
+  });
+});
+
+describe("priceImpact", () => {
+  it("is the change in dollar value, in percent", () => {
+    expect(priceImpact({ amountInUsd: "100", amountOutUsd: "99" })).toBeCloseTo(
+      -1,
+    );
+    expect(priceImpact({ amountInUsd: "0", amountOutUsd: "5" })).toBe(0);
+  });
+
+  it("formats with a sign", () => {
+    expect(formatChange(0.0234)).toBe("+0.02%");
+    expect(formatChange(-1.3)).toBe("-1.30%");
   });
 });

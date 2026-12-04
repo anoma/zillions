@@ -5,7 +5,7 @@ import { focusRingClassName } from "../ui/utils";
 import { Modal } from "./Modal";
 
 const optionClassName = twMerge(
-  "flex h-18 w-full items-center rounded-[5px] bg-card px-5 text-left text-base font-semibold dark:bg-surface",
+  "flex h-14 w-full items-center rounded-[5px] bg-card px-5 text-left text-sm font-semibold dark:bg-surface",
   "transition-colors duration-200",
 );
 
