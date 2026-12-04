@@ -272,7 +272,13 @@ function SwapReceipt({
   );
   // What they moved, signed as history signs it, and the fees they paid.
   const moved = legs.reduce((total, tx) => total + tx.value, 0n);
-  const fees = legs.reduce((total, tx) => total + tx.fee, 0n);
+
+  // The wallet's transactions behind the swap, on either side: the ones
+  // history hides behind its swap row.
+  const inLegs = activitiesOf(details?.originChainTxHashes ?? [], activities);
+  // What they moved, signed as history signs it, and the fees they paid.
+  const inMoved = inLegs.reduce((total, tx) => total + tx.value, 0n);
+  const inFees = inLegs.reduce((total, tx) => total + tx.fee, 0n);
 
   // Until a transaction of the wallet's own shows what the swap took or
   // gave, the quote says what it's expected to.
@@ -382,9 +388,9 @@ function SwapReceipt({
 
         {/* As a send's receipt: what went to the swap, its fee, and the sum. */}
         {swap.outbound && legs.length > 0 && (
-          <Breakdown label="Total spent" total={-moved + fees}>
-            <FeeRow label="Sent to swap" fee={-moved} pending={false} />
-            <FeeRow fee={fees} pending={false} />
+          <Breakdown label="Total spent" total={-inMoved + inFees}>
+            <FeeRow label="Sent to swap" fee={-inMoved} pending={false} />
+            <FeeRow fee={inFees} pending={false} />
           </Breakdown>
         )}
 
