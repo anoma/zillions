@@ -18,7 +18,7 @@ export function ConnectKeychain({
 
   return (
     <div className="absolute inset-0 overflow-auto flex px-6 py-12">
-      <div className="m-auto flex flex-col items-center text-center animate-fade-in">
+      <div className="m-auto flex flex-col items-center text-center font-montserrat animate-fade-in">
         <StepDots step={2} total={2} />
         <h1 className="mt-10 font-montaga text-4xl lg:text-5xl">
           Connect Zillions Keychain
