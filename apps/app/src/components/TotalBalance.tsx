@@ -1,11 +1,16 @@
 import { twMerge } from "tailwind-merge";
 import { useGetBalance } from "../hooks/useGetBalance";
+import { ArrowDownIcon } from "../icons/ArrowDownIcon";
+import { ArrowUpIcon } from "../icons/ArrowUpIcon";
 import { fitFontSize, zatoshiToZec } from "../lib/utils";
 import { PageError } from "./PageError";
 import { PageLoader } from "./PageLoader";
 import { ActionButton } from "./ui/ActionButton";
 import { sectionLabelClassName } from "./ui/utils";
 import { ZecValue } from "./ZecValue";
+
+const quickActionClassName =
+  "w-56 h-9.5 py-0 text-[15px] tracking-[0.015em] max-sm:flex-1";
 
 export function TotalBalance() {
   const balance = useGetBalance();
@@ -43,20 +48,23 @@ export function TotalBalance() {
               <ZecValue zat={totalBalance} />
             </div>
           </div>
-          <div className="flex gap-2 max-sm:w-full">
+          <div className="flex gap-3 max-sm:w-full">
             <ActionButton
               href="/send"
               size="sm"
-              className="w-36 max-sm:flex-1"
-              backgroundColor="gold-button"
+              className={quickActionClassName}
+              backgroundColor="black"
+              textColor="surface"
+              icon={<ArrowUpIcon aria-hidden="true" className="size-5" />}
             >
               Send
             </ActionButton>
             <ActionButton
               href="/receive"
               size="sm"
-              className="w-36 max-sm:flex-1"
+              className={quickActionClassName}
               outlineColor="black"
+              icon={<ArrowDownIcon aria-hidden="true" className="size-5" />}
             >
               Receive
             </ActionButton>

@@ -22,6 +22,7 @@ export function AddressCard() {
       </h3>
       <ShieldedTransparentToggle
         label="Address type"
+        size="sm"
         isTransparent={isTransparent}
         setIsTransparent={setIsTransparent}
       />
