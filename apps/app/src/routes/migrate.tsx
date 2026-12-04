@@ -4,8 +4,10 @@ import { type ReactNode, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { PageLoader } from "../components/PageLoader";
 import { TransactionReceipt } from "../components/TransactionReceipt";
-import { FormError, SubmitProgress } from "../components/TransferForm";
+import { FormError } from "../components/transfer/FormError";
+import { SubmitProgress } from "../components/transfer/SubmitProgress";
 import { ActionButton } from "../components/ui/ActionButton";
+import { submitButtonClassName } from "../components/ui/utils";
 import { ZecValue } from "../components/ZecValue";
 import { useFreshAddress } from "../hooks/useAddresses";
 import { useGetBalance } from "../hooks/useGetBalance";
@@ -696,8 +698,8 @@ function Primary({
 }) {
   return (
     <ActionButton
-      size="lg"
-      className="mt-6 w-full"
+      size="md"
+      className={twMerge(submitButtonClassName, "mt-6")}
       backgroundColor="black"
       textColor="white"
       onClick={onClick}

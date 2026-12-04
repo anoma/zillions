@@ -6,19 +6,23 @@ const OPTIONS = [
   { isTransparent: true, label: "Transparent" },
 ];
 
-/** Shielded/Transparent segmented control: a radio group with a sliding pill. */
+/** Shielded/Transparent segmented control: a radio group, a dark tab sliding on a grey track. */
 export function ShieldedTransparentToggle({
   id,
   isTransparent,
   setIsTransparent,
   label,
+  size = "md",
 }: {
   /** Given to the selected option, so a `<label>` can focus it. */
   id?: string;
   isTransparent: boolean;
   setIsTransparent: (value: boolean) => void;
   label?: string;
+  /** `sm` for tight spots like the account drawer. */
+  size?: "md" | "sm";
 }) {
+  const sm = size === "sm";
   // Arrow keys move between the two options, as in any radio group.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
@@ -35,14 +39,19 @@ export function ShieldedTransparentToggle({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="relative h-10 w-full p-1 grid grid-cols-2 rounded-full border border-line bg-card"
+      className={twMerge(
+        "relative h-11 w-full grid grid-cols-2 rounded-[10px] bg-black/5 text-sm",
+        sm && "h-8 max-w-56 mx-auto rounded-lg text-xs",
+      )}
     >
       <span
         aria-hidden="true"
         className={twMerge(
-          "absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full",
-          "transition-[translate,background-color] duration-300 ease-out",
-          isTransparent ? "translate-x-full bg-black" : "bg-gold",
+          // Stays dark in dark mode too, where `black` is the light ink.
+          "absolute inset-y-0 left-0 w-1/2 rounded-[10px] bg-[#0b0b0b] dark:bg-line-strong",
+          "transition-[translate] duration-300 ease-out",
+          sm && "rounded-lg",
+          isTransparent && "translate-x-full",
         )}
       />
       {OPTIONS.map((option) => {
@@ -59,14 +68,15 @@ export function ShieldedTransparentToggle({
             tabIndex={selected ? 0 : -1}
             onClick={() => setIsTransparent(option.isTransparent)}
             className={twMerge(
-              "relative rounded-full text-sm font-medium transition-colors duration-300",
+              "relative rounded-[10px] font-medium transition-colors duration-300",
+              sm && "rounded-lg",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black",
               selected
                 ? twMerge(
                     "cursor-default",
-                    option.isTransparent ? "text-white" : "text-on-gold",
+                    option.isTransparent ? "text-[#ecebe7]" : "text-gold",
                   )
-                : "cursor-pointer hover:bg-black/5",
+                : "cursor-pointer text-black/45 hover:text-black/70",
             )}
           >
             {option.label}

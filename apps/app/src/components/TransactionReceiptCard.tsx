@@ -8,7 +8,8 @@ import { CopyToClipboardControl } from "./CopyToClipboardControl";
 import { FormPage } from "./FormPage";
 import { FeeRow } from "./PlannedFee";
 import { TransactionTypeAndStatus } from "./TransactionTypeAndStatus";
-import { Breakdown, FormCard } from "./TransferForm";
+import { Breakdown } from "./transfer/Breakdown";
+import { FormCard } from "./transfer/FormCard";
 import { ZecValue } from "./ZecValue";
 
 const copyFieldClassName =

@@ -1,6 +1,6 @@
 import { ShieldCheckIcon } from "../../icons/ShieldCheckIcon";
 import { ShieldSlashIcon } from "../../icons/ShieldSlashIcon";
-import { Notice } from "../TransferForm";
+import { Notice } from "../transfer/Notice";
 import { ZecValue } from "../ZecValue";
 
 /** Under the Send button: how private this transfer is (product.md 2.3). */
@@ -17,11 +17,15 @@ export function PrivacyNotice({
   return (
     <>
       <Notice
+        className="mt-3.5 gap-1.5 text-[10px] tracking-[0.015em] text-black/80"
         icon={
           transparent ? (
-            <ShieldSlashIcon aria-hidden="true" className="size-4" />
+            <ShieldSlashIcon aria-hidden="true" className="size-4.5" />
           ) : (
-            <ShieldCheckIcon aria-hidden="true" className="size-4 text-gold" />
+            <ShieldCheckIcon
+              aria-hidden="true"
+              className="size-4.5 text-gold"
+            />
           )
         }
       >

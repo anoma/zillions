@@ -69,7 +69,8 @@ test("send checks the amount and the recipient", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText("Insufficient balance");
 
   await page.getByRole("radio", { name: "Transparent" }).click();
-  await expect(page.getByText("Balance: 0.01 ZEC")).toBeVisible();
+  // The fake chain's 0.01 ZEC less the 0.00015 fee: what Max fills in.
+  await expect(page.getByText("Available: 0.00985 ZEC")).toBeVisible();
   await amount.fill("0.001");
   await submit.click();
   await expect(page.getByRole("alert")).toHaveText("Set a recipient");
@@ -77,6 +78,9 @@ test("send checks the amount and the recipient", async ({ page }) => {
   await page.getByRole("textbox", { name: "To" }).fill("not-an-address");
   await submit.click();
   await expect(page.getByRole("alert")).toHaveText("Not a valid Zcash address");
+
+  await page.getByRole("button", { name: /^Use all of it/ }).click();
+  await expect(amount).toHaveValue("0.00985");
 });
 
 test("shield hands the keychain its plan and stops at a refused approval", async ({
