@@ -1,32 +1,78 @@
+import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import { describe, expect, it } from "vitest";
-import { isEvmAddress } from "./swap";
+import {
+  applySlippage,
+  isSlippage,
+  matchesToken,
+  quoteErrorMessage,
+  slippageLabel,
+  tokenBlockchains,
+} from "./swap";
 
-describe("isEvmAddress", () => {
-  it("accepts 0x and 40 hex digits, any case", () => {
-    expect(isEvmAddress("0x52908400098527886E0F7030069857D2E4169EE7")).toBe(
-      true,
+describe("isSlippage", () => {
+  it("accepts positive percents with up to 2 decimals", () => {
+    for (const v of ["0.5", "1", "2.25", "10"])
+      expect(isSlippage(v)).toBe(true);
+  });
+
+  it("rejects zero, blanks and extra precision", () => {
+    for (const v of ["", "0", "0.00", "1.234", "-1", "1.", "abc"])
+      expect(isSlippage(v)).toBe(false);
+  });
+});
+
+describe("applySlippage", () => {
+  it("takes the percent off, at the given decimals", () => {
+    expect(applySlippage([1000000n, 6], "0.5", 6)).toEqual([995000n, 6]);
+    expect(applySlippage([2n, 0], "1", 2)).toEqual([198n, 2]);
+  });
+});
+
+describe("slippageLabel", () => {
+  it("reads auto as Auto and percents with %", () => {
+    expect(slippageLabel("auto")).toBe("Auto");
+    expect(slippageLabel("0.5")).toBe("0.5%");
+  });
+});
+
+describe("token picking", () => {
+  const token = (symbol: string, blockchain: string) =>
+    ({ symbol, blockchain }) as TokenResponse;
+  const tokens = [
+    token("USDC", "sol"),
+    token("ETH", "arb"),
+    token("USDT", "arb"),
+  ];
+
+  it("lists each blockchain once, by name", () => {
+    expect(tokenBlockchains(tokens)).toEqual(["arb", "sol"]);
+  });
+
+  it("matches symbol or blockchain name, within a blockchain", () => {
+    expect(tokens.filter((t) => matchesToken(t, "usd"))).toHaveLength(2);
+    expect(tokens.filter((t) => matchesToken(t, "arbit"))).toHaveLength(2);
+    expect(tokens.filter((t) => matchesToken(t, "usd", "arb"))).toEqual([
+      tokens[2],
+    ]);
+  });
+});
+
+describe("quoteErrorMessage", () => {
+  const btc = { blockchain: "btc" } as TokenResponse;
+  const zec = { blockchain: "zec" } as TokenResponse;
+
+  it("names the address 1Click rejected and its blockchain", () => {
+    expect(quoteErrorMessage("refundTo is not valid", btc, zec)).toBe(
+      "Invalid Bitcoin refund address",
     );
-    expect(isEvmAddress("0xde709f2102306220921060314715629080e2fb77")).toBe(
-      true,
+    expect(quoteErrorMessage("recipient is not valid", zec, btc)).toBe(
+      "Invalid Bitcoin recipient address",
     );
   });
 
-  it("rejects anything else", () => {
-    expect(isEvmAddress("")).toBe(false);
-    expect(isEvmAddress("52908400098527886E0F7030069857D2E4169EE7")).toBe(
-      false,
-    );
-    expect(isEvmAddress("0x52908400098527886E0F7030069857D2E4169EE")).toBe(
-      false,
-    );
-    expect(isEvmAddress("0x52908400098527886E0F7030069857D2E4169EE77")).toBe(
-      false,
-    );
-    expect(isEvmAddress("0x52908400098527886E0F7030069857D2E4169EEg")).toBe(
-      false,
-    );
-    expect(isEvmAddress("bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh")).toBe(
-      false,
+  it("passes other errors through", () => {
+    expect(quoteErrorMessage("Amount is too low", btc, zec)).toBe(
+      "Amount is too low",
     );
   });
 });

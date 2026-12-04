@@ -248,3 +248,27 @@ export function transactionValue(
 
   return { signal, value };
 }
+
+export function abbreviateString(str: string, maxLength: number) {
+  return str.length > maxLength ? `${str.slice(0, maxLength)}...` : str;
+}
+
+/** A whole-dollar string, as "$1,234.50". */
+export function formatUsd(whole: string) {
+  return Number(whole).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+  });
+}
+
+/** A token amount for reading, to 6 significant digits. */
+export function formatAmount(whole: string) {
+  return Number(whole).toLocaleString("en-US", {
+    maximumSignificantDigits: 6,
+  });
+}
+
+/** What `whole` units at `price` dollars each are worth, in whole dollars. */
+export function usdValue(whole: string, price: number) {
+  return String(Number(whole) * price);
+}

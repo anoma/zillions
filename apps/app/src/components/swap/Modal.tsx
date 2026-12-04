@@ -1,6 +1,7 @@
-import { useEffect, useId, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { CloseButton } from "./CloseButton";
 
 /** A titled dialog over a blurred page; closes on Esc, the ×, or a click outside. */
@@ -18,14 +19,15 @@ export function Modal({
 }) {
   const titleId = useId();
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center p-4">
+    <div
+      className="fixed inset-0 z-50 grid place-items-center p-4"
+      // React bubbles events through portals to the opener: keep a form in
+      // the modal from also submitting the form the modal was opened from.
+      onSubmit={(e) => e.stopPropagation()}
+    >
       <div
         className="absolute inset-0 bg-black/20 dark:bg-surface/60 backdrop-blur-sm transition-opacity duration-300 starting:opacity-0"
         onClick={onClose}

@@ -1,7 +1,7 @@
 import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
-import { blockchainName } from "../../lib/swap";
+import { matchesToken, tokenBlockchains } from "../../lib/swap";
 import { ChainFilter } from "./ChainFilter";
 import { Modal } from "./Modal";
 import { TokenOption } from "./TokenOption";
@@ -26,16 +26,8 @@ export function TokenPickerModal({
   const [query, setQuery] = useState("");
   const [blockchain, setBlockchain] = useState<string>();
 
-  const blockchains = [...new Set(tokens.map((t) => t.blockchain))].sort(
-    (a, b) => blockchainName(a).localeCompare(blockchainName(b)),
-  );
-  const q = query.trim().toLowerCase();
-  const shown = tokens.filter(
-    (t) =>
-      (blockchain === undefined || t.blockchain === blockchain) &&
-      (t.symbol.toLowerCase().includes(q) ||
-        blockchainName(t.blockchain).toLowerCase().includes(q)),
-  );
+  const blockchains = tokenBlockchains(tokens);
+  const shown = tokens.filter((t) => matchesToken(t, query, blockchain));
 
   return (
     <Modal

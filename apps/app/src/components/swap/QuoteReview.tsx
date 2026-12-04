@@ -8,13 +8,13 @@ import type { DefaultError, UseMutateFunction } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSendPlan } from "../../hooks/useSend";
 import type { StageEntry } from "../../hooks/useSubmitStage";
-import { SpinnerIcon } from "../../icons/SpinnerIcon";
 import {
   QUOTE_REVIEW_MS,
   SLIPPAGE_DECIMALS,
   USD_DECIMALS,
   conversionFeeOf,
   depositDeadline,
+  quoteErrorMessage,
 } from "../../lib/swap";
 import {
   atomicToWhole,
@@ -28,6 +28,7 @@ import {
 } from "../../lib/utils";
 import type { PendingTx } from "../../lib/wallet/types";
 import { FormPage } from "../FormPage";
+import { PageLoader } from "../PageLoader";
 import { FormCard, SubmitBlock } from "../TransferForm";
 import { TokenIcon } from "./TokenIcon";
 
@@ -175,8 +176,11 @@ export function QuoteReview({
       .catch((error) => {
         if (cancelled) return;
         onFailure({
-          message:
+          message: quoteErrorMessage(
             error.body?.message || error.message || "Failed to fetch quote",
+            fromToken,
+            toToken,
+          ),
         });
       });
     return () => {
@@ -193,11 +197,7 @@ export function QuoteReview({
 
   // If the quote data is still loading, then display a spinner instead
   if (!quoteResponse) {
-    return (
-      <div className="size-52 grid place-items-center">
-        <SpinnerIcon className="size-5 text-gold" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
