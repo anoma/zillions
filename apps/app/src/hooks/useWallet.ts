@@ -2,7 +2,6 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 import { WalletContext } from "../context/wallet";
 import { invariant } from "../lib/invariant";
-import { keychain } from "../lib/keychain/keychain";
 import type { Wallet } from "../lib/wallet/wallet";
 
 export function useWallet(): Wallet {
@@ -17,19 +16,18 @@ export function useWallet(): Wallet {
  * only, and the shielded flows are off for it. The keychain holds the viewing
  * key and reports the pools it has a key for, none for a transparent-only one.
  *
- * `undefined` while the keychain hasn't answered yet: callers that act on the
- * answer wait for it rather than assume either way.
+ * `undefined` while the wallet loads: callers that act on the answer wait for
+ * it rather than assume either way. A failed load throws to the route's error
+ * screen rather than leaving them waiting.
  */
 export function useTransparentOnly(): boolean | undefined {
   const wallet = useWallet();
   const { data } = useQuery(
     queryOptions({
       queryKey: ["transparentOnly", wallet.id],
-      queryFn: async () => {
-        const info = await keychain().accountInfo(wallet.id);
-        return info.pools.length === 0;
-      },
+      queryFn: async () => (await wallet.pools()).length === 0,
       staleTime: Infinity,
+      throwOnError: true,
     }),
   );
   return data;
