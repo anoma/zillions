@@ -105,10 +105,8 @@ The funding itself is an ordinary send, signed by the existing approval.
 - [x] **4.2 Find the note.** From chunk ⌊s / 2¹⁴⌋ to the tip. Fetch `/ironwood/ciphertexts/⌊s / 2¹⁴⌋` (and the
       next chunk at a boundary), trial-decrypt with the link viewing key,
       show amount and description.
-- [ ] **4.3 Already claimed.** For now `POST /spent`, which names the
-      link's nullifier to the indexer (`ponytail` in `lib/wallet/claim.ts`).
-      Planned: Decoder for whole `/ironwood/nullifiers`
-      chunks (see [zcrawler-architecture.md](zcrawler-architecture.md));
+- [x] **4.3 Already claimed.** Whole `/ironwood/nullifiers` chunks from
+      the note's own (see [zcrawler-architecture.md](zcrawler-architecture.md));
       no per-nullifier lookups, so the indexer can't tell which link is
       checked. Works signed out.
 - [x] **4.4 Claim.** Signed in: one Claim button → claim PCZT to a fresh

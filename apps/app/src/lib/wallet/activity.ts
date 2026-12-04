@@ -66,6 +66,10 @@ function exactFee(entry: Entry, ours: Set<string>) {
   return fee >= 0n ? fee : undefined;
 }
 
+/** The transaction that spent `note`, once the sync has placed it. */
+const spendAt = (note: Note) =>
+  note.spend.status === "spent" ? note.spend.at : undefined;
+
 const max0 = (n: bigint) => (n > 0n ? n : 0n);
 
 const sum = (of: { value: number }[]) =>
@@ -360,9 +364,8 @@ export function buildActivity(
   };
   for (const note of notes) {
     at(note).received.push(note);
-    if (note.spend.status === "spent") {
-      at(note.spend.at).spent.push(note);
-    }
+    const spentAt = spendAt(note);
+    if (spentAt) at(spentAt).spent.push(note);
   }
   for (const out of sent) at(out).sent.push(out);
 
@@ -414,9 +417,8 @@ export function activityHeights(
   transparent: TransparentTx[],
 ) {
   return new Set([
-    ...notes.flatMap((n) =>
-      n.spend.status === "spent" ? [n.height, n.spend.at.height] : [n.height],
-    ),
+    ...notes.map((n) => n.height),
+    ...notes.flatMap((n) => spendAt(n)?.height ?? []),
     ...sent.map((s) => s.height),
     ...transparent.map((t) => t.height),
   ]);
@@ -438,7 +440,7 @@ export function txidsToRead(
   const coinsIn = ({ height, tx_index }: TxLocator) =>
     !!blocks.get(height)?.transparentInputs.includes(tx_index);
   const ids = [
-    ...notes.flatMap((n) => (n.spend.status === "spent" ? [n.spend.at] : [])),
+    ...notes.flatMap((n) => spendAt(n) ?? []),
     ...notes.filter(coinsIn),
   ].map(txid);
   for (const t of transparent) if (t.spent || !t.shielded) ids.push(t.txid);
@@ -452,10 +454,9 @@ export function authoredTxs(
   blocks: Map<number, Block>,
 ) {
   const txs = new Map<string, TxLocator>();
-  for (const { spend } of notes) {
-    if (spend.status === "spent") {
-      txs.set(`${spend.at.height}:${spend.at.tx_index}`, spend.at);
-    }
+  for (const note of notes) {
+    const at = spendAt(note);
+    if (at) txs.set(`${at.height}:${at.tx_index}`, at);
   }
   for (const { txid, height, spent } of transparent) {
     if (!spent) continue;

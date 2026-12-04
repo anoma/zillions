@@ -76,6 +76,7 @@ test("a sends read reads only authored transactions' outputs, across chunks and 
     state,
     applied: new Set<string>(),
     lookups: { run: lookup },
+    tails: new Map(),
     onFound: () => {},
     signal,
   } as never;
@@ -96,7 +97,11 @@ test("a sends read reads only authored transactions' outputs, across chunks and 
   expect(state.sent.map((s) => s.recipient)).toEqual(["zs1them", "u1them"]);
   expect(state.scan.sendsRead).toEqual(["3000:1", "3000:2"]);
   // The crawl won't check it: it's already applied when the crawl reaches its chunk.
-  expect(checkSpends).toHaveBeenCalledWith(state.notes, signal);
+  expect(checkSpends).toHaveBeenCalledWith(
+    state.notes,
+    signal,
+    expect.any(Map),
+  );
 
   // Read once: a later sync doesn't read them again.
   await recoverSends(run, sizes, txs);
@@ -152,6 +157,7 @@ test("a failed sends read holds back only the transactions in its chunk", async 
     state,
     applied: new Set<string>(),
     lookups: { run: lookup },
+    tails: new Map(),
     onFound: () => {},
     signal,
   } as never;
@@ -164,7 +170,11 @@ test("a failed sends read holds back only the transactions in its chunk", async 
 
   await recoverSends(run, sizes, txs);
   expect(state.scan.sendsRead).toEqual(["3000:1"]);
-  expect(checkSpends).toHaveBeenCalledWith(state.notes, signal);
+  expect(checkSpends).toHaveBeenCalledWith(
+    state.notes,
+    signal,
+    expect.any(Map),
+  );
 
   chunk1Fails = false;
   await recoverSends(run, sizes, txs);

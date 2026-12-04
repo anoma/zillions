@@ -33,11 +33,15 @@ lightwalletd; nothing from a local crawler.
   a hit of ours. The crawl never opens outgoing ciphertexts.
 - **Spends.** Newest-first reads the chunk spending a note before it finds
   the note, so each note found, and each one still unspent at a sync's
-  start, is looked up by nullifier: `POST /{pool}/spent`, up to 1,000 per
-  request, answers where each was revealed (height and transaction index) or
-  that it isn't yet, as of the indexer's committed tip. Exact for all three
-  pools, Sapling included. **Temporary:** it tells the indexer which
-  nullifiers are ours (see Threat model).
+  start, is checked against whole `/{pool}/nullifiers` chunks: Orchard and
+  Ironwood from the note's own position (their nullifiers line up with their
+  notes), Sapling from chunk 0, and an unspent note only past the nullifiers
+  it was checked against (`Spend.checked`). Full chunks come from the HTTP
+  cache; a run reads each tail once. A spent note is then placed at its
+  spending transaction before history reads it. **Temporary:** placing asks
+  `POST /{pool}/spent` for the spent notes only, until the indexer serves
+  `/{pool}/locators/{chunk}` (height and transaction index of each nullifier
+  in the same chunk).
 - **Sends.** Only a transaction we authored (it spent a note or coin of ours)
   has payments: anyone holding the viewing key can seal an output with our
   OVK, so opening one proves nothing. After each sync, each authored
@@ -385,18 +389,19 @@ attacker grinding collisions; a wallet only checks its own, random values.
 | -------- | ----------------------- | --------------- | ------- |
 | Sapling  | 2.14M                   | 8 full + tail   | ~20 MB  |
 | Orchard  | ~50.5M (one per action) | 192 full + tail | ~461 MB |
-| Ironwood | 0.66M (one per action)  | 2 full + tail   | ~6 MB   |
+| Ironwood | ~1.55M (one per action) | 5 full + tail   | ~14 MB  |
 
-The client no longer reads them: spends come from the `/spent` lookup (see
-Sync as built). They are the private way back once that lookup goes.
+The client reads them for every spend check (see Sync as built). Since
+heliaxdev/zcrawler#22 a tail builds fresh in ~2–4 s, and a full chunk's first
+request takes ~2–4 s, then ~0.1 s from CloudFront (2026-12-04).
 
 ### Threat model
 
 - **ziziphus: no leak.** Global artifacts only.
-- **Spent lookup: full leak, temporary.** `/spent` sees every nullifier the
-  wallet holds, can link them to each other and to the client's IP, and
-  learns when each is spent. Accepted for newest-first sync until the indexer
-  offers a private lookup.
+- **Spend check: no leak.** Whole `/nullifiers` chunks.
+- **Spend placing: spent notes leak, temporary.** `/spent` sees the spent
+  nullifiers of the wallet and can link them to each other and to the
+  client's IP, until `/locators` replaces it with "a spend in chunk N".
 - **Memos and outgoing: bounded leak.** Fetched only for chunks holding a note
   of ours or an output of a transaction we authored: "this wallet has
   something in chunk N", k = 16,384.
@@ -424,10 +429,11 @@ Sync as built). They are the private way back once that lookup goes.
    a `--confirmations` lag (see Reorgs above); depth and whether year-long
    `immutable` chunks can still hold stale notes, nullifiers or tree roots
    are undecided.
-9. **The Orchard nullifier tail times out** (504 after 90 s; the chunk after
-   it 404s with a DB error). Unused by this client, but broken.
-10. **A private spent lookup** to replace `/spent` (heliaxdev/zcrawler#16),
-    which reveals the wallet's nullifiers.
+9. ~~The nullifier tails take past 90 s to build~~ — fixed by
+   heliaxdev/zcrawler#22 (2026-12-04).
+10. **`/{pool}/locators/{chunk}`** to replace `/spent` (heliaxdev/zcrawler#16)
+    for placing spends: entry `i` is the height and transaction index of
+    nullifier `i` in the same `/nullifiers` chunk.
 
 ## Open questions
 
