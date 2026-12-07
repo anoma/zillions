@@ -41,7 +41,7 @@ export function ShieldedTransparentToggle({
       onKeyDown={onKeyDown}
       className={twMerge(
         "relative h-11 w-full grid grid-cols-2 rounded-[10px] bg-black/5 text-sm",
-        sm && "h-8 max-w-56 mx-auto rounded-lg text-xs",
+        sm && "h-8 rounded-lg text-xs",
       )}
     >
       <span
