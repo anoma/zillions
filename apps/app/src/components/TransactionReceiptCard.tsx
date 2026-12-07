@@ -1,4 +1,7 @@
+import type { ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
+import { usePartyPool } from "../hooks/usePartyPool";
+import { ArrowRightIcon } from "../icons/ArrowRightIcon";
 import { ExternalLinkIcon } from "../icons/ExternalLinkIcon";
 import { CLAIM_FEE } from "../lib/paymentLink";
 import { fitFontSize, transactionValue, zatoshiToZec } from "../lib/utils";
@@ -8,9 +11,9 @@ import { AddressBadge } from "./AddressBadge";
 import { CopyToClipboardControl } from "./CopyToClipboardControl";
 import { FormPage } from "./FormPage";
 import { FeeRow } from "./PlannedFee";
-import { TransactionTypeAndStatus } from "./TransactionTypeAndStatus";
+import { ReceiptMark } from "./receipt/ReceiptMark";
+import { PrivacyNotice } from "./send/PrivacyNotice";
 import { Breakdown } from "./transfer/Breakdown";
-import { FormCard } from "./transfer/FormCard";
 import { ZecValue } from "./ZecValue";
 
 const explorerUrl = (txid: string) =>
@@ -33,30 +36,65 @@ export type TransactionReceiptCardProps = {
     Partial<Pick<Activity, "confirmations">> & {
       memo?: string;
     };
+  /** Placed over the column's top left, see `FormPage`. */
+  back?: ReactNode;
+  /** Goes last, under the transaction hash. */
+  children?: ReactNode;
 };
+
+const TITLE = {
+  Sent: "Transaction Sent",
+  Received: "Funds Received",
+  Shielded: "Funds Shielded",
+  Unshielded: "Funds Unshielded",
+  Migrated: "Funds Migrated",
+  Prepared: "Migration Prepared",
+} as const;
+
+function titleOf(tx: TransactionReceiptCardProps["tx"]) {
+  if (tx.status === "Expired") return "Transaction Expired";
+  return tx.link ? "Payment Link Created" : TITLE[tx.tx_type];
+}
+
+/** How private the transfer was, once both sides' pools are known. */
+function ReceiptPrivacy({ from, to }: { from: Party; to: Party }) {
+  const fromPool = usePartyPool(from);
+  const toPool = usePartyPool(to);
+  if (!fromPool || !toPool) return null;
+  return (
+    <PrivacyNotice
+      past
+      transparentFrom={fromPool === "transparent"}
+      transparentTo={toPool === "transparent"}
+    />
+  );
+}
 
 /** Every address on a side that has several, each recipient with what it got. */
 function PartyList({ label, party }: { label: string; party: Party }) {
   if (!("address" in party) || !party.more) return null;
   return (
-    <div className="px-4 py-3 rounded-lg border border-line bg-card text-xs font-medium">
-      <div className="text-gray-600">{label}</div>
-      {[party, ...party.more].map(({ address, value }) => (
-        <div
-          key={address}
-          className="mt-2 grid grid-cols-[1fr_auto] items-center gap-2"
-        >
-          <CopyToClipboardControl
-            value={address}
-            className="justify-between gap-2"
+    <div className="flex flex-col gap-2 text-xs font-medium">
+      <div>{label}</div>
+      <div className="px-4 py-3 flex flex-col gap-2 rounded-[10px] border border-line-strong">
+        {[party, ...party.more].map(({ address, value }) => (
+          <div
+            key={address}
+            className="grid grid-cols-[1fr_auto] items-center gap-2"
           >
-            <span className="font-normal tracking-tight wrap-anywhere">
-              {address}
-            </span>
-          </CopyToClipboardControl>
-          {value !== undefined && <ZecValue zat={value} />}
-        </div>
-      ))}
+            <CopyToClipboardControl
+              value={address}
+              className="justify-between gap-2"
+              iconClassName="size-4"
+            >
+              <span className="font-normal tracking-tight wrap-anywhere">
+                {address}
+              </span>
+            </CopyToClipboardControl>
+            {value !== undefined && <ZecValue zat={value} />}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -76,15 +114,16 @@ function TimeAndParties({
           })}
         </time>
       )}
-      {/* An address pill doesn't fit half a phone-wide card: stack them there. */}
-      <div className="@container mt-3 w-full">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 @max-md:grid-cols-1 @max-md:gap-1">
+      {/* An address box doesn't fit half a phone-wide column: stack them there. */}
+      <div className="@container mt-6 w-full">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 @max-md:grid-cols-1">
           <span className="sr-only">From</span>
           <AddressBadge party={tx.from} copyable pill />
           <span className="sr-only">to</span>
-          <span aria-hidden="true" className="text-black/50 @max-md:rotate-90">
-            →
-          </span>
+          <ArrowRightIcon
+            aria-hidden="true"
+            className="size-4 mx-auto text-black/40 @max-md:rotate-90"
+          />
           <AddressBadge party={tx.to} copyable pill />
         </div>
       </div>
@@ -107,17 +146,18 @@ export function CopyField({
   valueClassName?: string;
 }) {
   return (
-    <CopyToClipboardControl
-      value={value}
-      className="justify-between gap-4 px-4 py-3 rounded-lg border border-line bg-card transition-colors duration-300 hover:border-line-strong"
-    >
-      <span className="text-xs font-medium">
-        <span className="block text-gray-600">{label}</span>
-        <span className={twMerge("block mt-0.5 wrap-anywhere", valueClassName)}>
+    <div className="flex flex-col gap-2">
+      <div className="text-xs font-medium">{label}</div>
+      <CopyToClipboardControl
+        value={value}
+        className="justify-between gap-4 px-4 py-3 rounded-[10px] border border-line-strong transition-colors duration-300 hover:border-black/40"
+        iconClassName="size-4"
+      >
+        <span className={twMerge("text-xs wrap-anywhere", valueClassName)}>
           {value}
         </span>
-      </span>
-    </CopyToClipboardControl>
+      </CopyToClipboardControl>
+    </div>
   );
 }
 
@@ -128,10 +168,10 @@ export function ExplorerLink({ href }: { href: string }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="mt-2 self-center inline-flex items-center gap-1 text-xs font-medium rounded-sm underline decoration-transparent underline-offset-2 transition-colors duration-300 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+      className="mt-1 self-center inline-flex items-center gap-1 text-[10px] font-medium rounded-sm underline decoration-transparent underline-offset-2 transition-colors duration-300 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
     >
       View on explorer
-      <ExternalLinkIcon aria-hidden="true" className="size-3" />
+      <ExternalLinkIcon aria-hidden="true" className="size-2.5" />
       <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
@@ -139,15 +179,19 @@ export function ExplorerLink({ href }: { href: string }) {
 
 function TxHash({ txid, onExplorer }: { txid: string; onExplorer: boolean }) {
   return (
-    <>
+    <div className="flex flex-col gap-2">
       <CopyField label="Transaction hash" value={txid} />
       {onExplorer && <ExplorerLink href={explorerUrl(txid)} />}
-    </>
+    </div>
   );
 }
 
-export function TransactionReceiptCard({ tx }: TransactionReceiptCardProps) {
-  // Unsigned: the type above already says which way it went.
+export function TransactionReceiptCard({
+  tx,
+  back,
+  children,
+}: TransactionReceiptCardProps) {
+  // Unsigned: the title already says which way it went.
   const { value } = transactionValue(tx);
   // +2 for the half-size " ZEC" suffix.
   const valueChars = zatoshiToZec(value).length + 2;
@@ -194,57 +238,78 @@ export function TransactionReceiptCard({ tx }: TransactionReceiptCardProps) {
   const onExplorer = /^[0-9a-f]{64}$/.test(tx.txid);
 
   return (
-    <FormPage title="Transaction receipt">
+    <FormPage
+      before={back}
+      title={
+        <>
+          <ReceiptMark expired={tx.status === "Expired"} />
+          {titleOf(tx)}
+        </>
+      }
+    >
+      {/* Reads as the title's subline: pulled in past the page's section gap. */}
       <section
         aria-label="Transaction"
-        className="@container flex flex-col items-center gap-2 text-center"
+        className="-mt-6 flex flex-col items-center text-center"
       >
-        <div className="text-sm font-medium">
-          <TransactionTypeAndStatus tx={tx} />
-        </div>
         <div
-          className="py-3 leading-none font-medium"
-          style={{ fontSize: fitFontSize(valueChars, "3.75rem") }}
+          className="py-1 leading-none font-medium"
+          style={{ fontSize: fitFontSize(valueChars, "5.5rem") }}
         >
           <ZecValue zat={value} />
         </div>
         <TimeAndParties tx={tx} />
       </section>
 
-      {total && (
-        <Breakdown label={total[0]} total={total[1]}>
-          {rows.slice(0, -1).map(([label, zat]) => (
-            <FeeRow key={label} label={label} fee={zat} pending={false} />
-          ))}
-        </Breakdown>
-      )}
+      <div>
+        {total && (
+          <Breakdown
+            label={total[0]}
+            total={total[1]}
+            className="px-0 pt-0 border-t-0"
+          >
+            {rows.slice(0, -1).map(([label, zat]) => (
+              <FeeRow key={label} label={label} fee={zat} pending={false} />
+            ))}
+          </Breakdown>
+        )}
+        <ReceiptPrivacy from={tx.from} to={tx.to} />
+      </div>
 
-      <FormCard heading="Details" headingId="receipt-details">
+      <div className="-mt-3.5 flex flex-col gap-6 pt-7 border-t border-line-strong">
         <PartyList label="Senders" party={tx.from} />
         <PartyList label="Recipients" party={tx.to} />
         {tx.memo && (
           <CopyField
             label="Message"
             value={tx.memo}
-            valueClassName="font-normal whitespace-pre-wrap"
+            valueClassName="whitespace-pre-wrap"
           />
         )}
         <TxHash txid={tx.txid} onExplorer={onExplorer} />
-      </FormCard>
+      </div>
+
+      {children}
     </FormPage>
   );
 }
 
-export function PublicReceiptCard({ tx }: { tx: PublicActivity }) {
+export function PublicReceiptCard({
+  tx,
+  back,
+}: {
+  tx: PublicActivity;
+  back?: ReactNode;
+}) {
   return (
-    <FormPage title="Transaction receipt">
-      <p className="px-4 py-3 rounded-lg border border-line bg-card text-xs text-center text-gray-600">
+    <FormPage title="Transaction receipt" before={back}>
+      <p className="px-4 py-3 rounded-[10px] bg-white dark:bg-card text-xs text-center text-gray-600">
         This transaction isn't in your wallet. Only its public details are
         shown.
       </p>
       <section
         aria-label="Transaction"
-        className="flex flex-col items-center gap-2 text-center"
+        className="flex flex-col items-center gap-1 text-center"
       >
         {!tx.block_height && (
           <div className="text-sm font-medium">Processing</div>
@@ -253,19 +318,16 @@ export function PublicReceiptCard({ tx }: { tx: PublicActivity }) {
       </section>
 
       {tx.fee !== undefined && (
-        <section
-          aria-label="Summary"
-          className="flex flex-col gap-1.5 px-4 pt-4 border-t border-line"
-        >
+        <section aria-label="Summary" className="flex flex-col gap-1.5">
           <FeeRow fee={tx.fee} pending={false} />
         </section>
       )}
 
-      <FormCard heading="Details" headingId="receipt-details">
+      <div className="flex flex-col gap-6">
         <PartyList label="Senders" party={tx.from} />
         <PartyList label="Recipients" party={tx.to} />
         <TxHash txid={tx.txid} onExplorer />
-      </FormCard>
+      </div>
     </FormPage>
   );
 }

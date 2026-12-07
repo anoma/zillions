@@ -18,7 +18,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={client}>{children}</QueryClientProvider>
 );
 
-test("the banner counts down until history has the transaction mined, then says it's completed", () => {
+test("the status counts down until history has the transaction mined, then says it's completed", () => {
   const tx = {
     txid: "t1",
     tx_type: "Sent" as const,
@@ -33,15 +33,16 @@ test("the banner counts down until history has the transaction mined, then says 
     wrapper,
   });
   expect(screen.getByRole("status").textContent).toMatch(
-    /^Transaction submittedProcessing · .+ left$/,
+    /^Awaiting Zcash confirmationUpdates automatically\d+:\d\dEst\. time left$/,
   );
+  expect(screen.getByRole("heading").textContent).toBe("Transaction Sent");
 
   history = [{ txid: "t1", status: "Confirmed" }];
   rerender(<TransactionReceipt tx={{ ...tx, status: "Confirmed" }} />);
   expect(screen.getByRole("status").textContent).toBe("Transaction completed");
 });
 
-test("a receipt opened once it's mined has no banner", () => {
+test("a receipt opened once it's mined has no status line", () => {
   render(
     <TransactionReceipt
       tx={{

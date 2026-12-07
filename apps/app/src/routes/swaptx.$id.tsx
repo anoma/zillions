@@ -19,7 +19,8 @@ import {
   type StatusTone,
 } from "../components/TransactionReceipt";
 import { CopyField, ExplorerLink } from "../components/TransactionReceiptCard";
-import { Breakdown, FormCard } from "../components/TransferForm";
+import { Breakdown } from "../components/transfer/Breakdown";
+import { FormCard } from "../components/transfer/FormCard";
 import { ZecValue } from "../components/ZecValue";
 import { useGetSwaps } from "../hooks/useGetSwaps";
 import { useGetTokens } from "../hooks/useGetTokens";

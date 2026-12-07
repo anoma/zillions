@@ -3,17 +3,20 @@ import { ShieldSlashIcon } from "../../icons/ShieldSlashIcon";
 import { Notice } from "../transfer/Notice";
 import { ZecValue } from "../ZecValue";
 
-/** Under the Send button: how private this transfer is (product.md 2.3). */
+/** Under the Send button, or a receipt's summary when `past`: how private this transfer is (product.md 2.3). */
 export function PrivacyNotice({
   transparentFrom,
   transparentTo,
-  shieldedChange,
+  shieldedChange = 0n,
+  past,
 }: {
   transparentFrom: boolean;
   transparentTo: boolean;
-  shieldedChange: bigint;
+  shieldedChange?: bigint;
+  past?: boolean;
 }) {
   const transparent = transparentFrom || transparentTo;
+  const verb = past ? "was" : "is";
   return (
     <>
       <Notice
@@ -29,11 +32,12 @@ export function PrivacyNotice({
           )
         }
       >
+        This transfer {verb}{" "}
         {transparentFrom && transparentTo
-          ? "This transfer is transparent"
+          ? "transparent"
           : transparent
-            ? "This transfer is partly shielded"
-            : "This transfer is shielded"}
+            ? "partly shielded"
+            : "shielded"}
       </Notice>
       {shieldedChange > 0n && (
         <p className="mt-1 text-xs text-center text-gray-600">

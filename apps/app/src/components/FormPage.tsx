@@ -6,10 +6,13 @@ import { type ReactNode, useId } from "react";
  */
 export function FormPage({
   title,
+  before,
   onSubmit,
   children,
 }: {
-  title: string;
+  title: ReactNode;
+  /** Placed ahead of the title, e.g. a back button positioned over the column. */
+  before?: ReactNode;
   onSubmit?: () => void;
   children: ReactNode;
 }) {
@@ -21,7 +24,7 @@ export function FormPage({
       <Card
         aria-labelledby={titleId}
         // Isolated so ActionButton's fill, painted at z-index -1, stays above the card.
-        className="isolate mx-auto max-w-120 flex flex-col gap-7"
+        className="relative isolate mx-auto max-w-120 flex flex-col gap-7"
         onSubmit={
           onSubmit &&
           ((e) => {
@@ -30,6 +33,7 @@ export function FormPage({
           })
         }
       >
+        {before}
         <h1
           id={titleId}
           className="text-center text-lg font-semibold tracking-tight"

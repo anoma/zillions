@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound, useParams } from "@tanstack/react-router";
+import { BackButton } from "../components/BackButton";
 import { PageError } from "../components/PageError";
 import { PageLoader } from "../components/PageLoader";
 import { LinkShare } from "../components/send/PaymentLinkCreated";
@@ -27,6 +28,7 @@ function TransactionRoute() {
   const { id = "" } = useParams({ strict: false });
 
   const transactionHistory = useGetTransactionHistory();
+  const back = <BackButton className="absolute left-0 top-0" />;
   const tx = transactionHistory.data?.find((t) => t.txid === id);
   // A link shared by someone else: only what the chain shows anyone.
   const lookup = useQuery({
@@ -45,14 +47,14 @@ function TransactionRoute() {
   if (tx) {
     return (
       <>
-        <TransactionReceipt tx={tx} />
+        <TransactionReceipt tx={tx} back={back} />
         <PaymentLink tx={tx} />
       </>
     );
   }
 
   if (lookup.isSuccess) {
-    return <PublicReceiptCard tx={lookup.data} />;
+    return <PublicReceiptCard tx={lookup.data} back={back} />;
   }
 
   if (lookup.isLoading) {
@@ -90,6 +92,7 @@ function PaymentLink({ tx }: { tx: Activity }) {
             <ActionButton
               type="button"
               size="sm"
+              className="rounded-[10px] before:rounded-[10px]"
               outlineColor="black"
               disabled={reveal.isPending}
               onClick={() => reveal.mutate()}
