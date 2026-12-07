@@ -26,6 +26,20 @@ jobs:
       - run: node scripts/check-pins.mjs
       # Reads the lockfile; nothing is installed. Only what ships to users
       # fails the build; dev tooling is reviewed from the full report below.
-      - run: pnpm audit --prod --audit-level=high
+      - if: github.event_name != 'pull_request'
+        run: pnpm audit --prod --audit-level=high
+      # A pull request fails only on advisories its base branch doesn't
+      # already have. Those are the base's to fix, and its own runs report them.
+      - if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          ids() { { pnpm audit --prod --json || true; } | jq -r '.advisories[] | select(.severity == "high" or .severity == "critical") | "\(.github_advisory_id) \(.module_name) \(.severity)"' | sort -u; }
+          ids > "$RUNNER_TEMP/head.txt"
+          git fetch -q --depth=1 origin "$GITHUB_BASE_REF"
+          git worktree add -q "$RUNNER_TEMP/base" FETCH_HEAD
+          (cd "$RUNNER_TEMP/base" && ids) > "$RUNNER_TEMP/base.txt"
+          echo "Already on $GITHUB_BASE_REF, ignored:"; cat "$RUNNER_TEMP/base.txt"
+          new=$(comm -13 "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/head.txt")
+          if [ -n "$new" ]; then echo "New in this pull request:"; echo "$new"; exit 1; fi
       - run: pnpm audit
         continue-on-error: true

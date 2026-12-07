@@ -50,16 +50,34 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A pull request fails only on advisories its base branch doesn't
+      # already have. Those are the base's to fix, and the daily run reports
+      # them as issues.
+      - if: github.event_name == 'pull_request'
+        run: |
+          git fetch -q --depth=1 origin "$GITHUB_BASE_REF"
+          git show FETCH_HEAD:packages/zcore/Cargo.lock > "$RUNNER_TEMP/base.lock"
       # The patched crates (see patches/README.md) have no registry source in
       # Cargo.lock, and cargo-audit skips packages without one. Give this
-      # checkout's copy one, so advisories against their versions still show.
+      # checkout's copies one, so advisories against their versions still show.
       - run: |
-          for crate in zakura-bls12-381 zakura-pasta-curves; do
-            perl -0pi -e 's|(\nname = "'"$crate"'"\nversion = "[^"]+"\n)|$1source = "registry+https://github.com/rust-lang/crates.io-index"\n|' Cargo.lock
-            grep -A2 "^name = \"$crate\"$" Cargo.lock | grep -q '^source = ' || { echo "no source added for $crate"; exit 1; }
+          for lock in Cargo.lock "$RUNNER_TEMP/base.lock"; do
+            [ -f "$lock" ] || continue
+            for crate in zakura-bls12-381 zakura-pasta-curves; do
+              perl -0pi -e 's|(\nname = "'"$crate"'"\nversion = "[^"]+"\n)|$1source = "registry+https://github.com/rust-lang/crates.io-index"\n|' "$lock"
+              grep -A2 "^name = \"$crate\"$" "$lock" | grep -q '^source = ' || { echo "no source added for $crate in $lock"; exit 1; }
+            done
           done
         working-directory: packages/zcore
+      - id: base
+        if: github.event_name == 'pull_request'
+        run: |
+          cargo install cargo-audit --locked
+          ids=$({ cargo audit --json --file "$RUNNER_TEMP/base.lock" || true; } | jq -r '[.vulnerabilities.list[].advisory.id] | unique | join(",")')
+          echo "Already on $GITHUB_BASE_REF, ignored: ${ids:-none}"
+          echo "ignore=$ids" >> "$GITHUB_OUTPUT"
       - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           working-directory: packages/zcore
+          ignore: ${{ steps.base.outputs.ignore }}
