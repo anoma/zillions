@@ -785,6 +785,7 @@ function QuoteReview({
       recipientType: QuoteRequest.recipientType.DESTINATION_CHAIN,
       refundTo: refundAddress,
       refundType: QuoteRequest.refundType.ORIGIN_CHAIN,
+      confidentiality: QuoteRequest.confidentiality.BASIC,
       deadline: deadline.toISOString(),
     };
 
