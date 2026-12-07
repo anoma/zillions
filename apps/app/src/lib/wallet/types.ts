@@ -170,6 +170,12 @@ export interface ShieldedScan {
 export interface StoredSwap {
   /** The swap's deposit address. */
   depositAddress: string;
+  /**
+   * What the 1Click proxy asks for before it tells anyone the swap's status:
+   * it came with the quote. Absent for a swap recorded before there was one,
+   * which can't be asked about.
+   */
+  accessToken?: string;
   /** Whether the swap is sending funds from the wallet or receiving. */
   outbound: boolean;
   /** Transactions we know to be associated with this swap. */

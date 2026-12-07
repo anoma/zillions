@@ -65,6 +65,11 @@ env vars:
   `netlify/functions/one-click.ts` reads it, at `/api/1click`, adding it to
   each request it passes on to 1Click; set it with the Functions scope and
   mark it secret. Without it, swaps fail.
+- `ONE_CLICK_DEPOSIT_ADDRESS_SECRET`: the key the same function makes each
+  swap's access token with, so that only the wallet that got a quote can ask
+  for its swap's status; at least 32 characters (`openssl rand -base64 32`),
+  Functions scope, secret. Without it, swaps fail. Changing it strands every
+  swap still under way: their wallets can no longer follow them.
 - `ZCORE_GITHUB_TOKEN`: a fine-grained GitHub token for `anoma/zillions-frontend`
   with only Actions: read, approved by the `anoma` org. When it expires, every
   deploy fails in `fetch-zcore.mjs` with a 401 or 404: create a new one and

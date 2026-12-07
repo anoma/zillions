@@ -144,8 +144,9 @@ vi.mock("./store", async (actual) => ({
 }));
 
 const { Wallet } = await import("./wallet");
-const { CancelablePromise, GetExecutionStatusResponse, OneClickService } =
+const { GetExecutionStatusResponse } =
   await import("@defuse-protocol/one-click-sdk-typescript");
+const { OneClickProxy } = await import("../oneClick");
 const zcore = await import("@zillions/zcore");
 const { broadcastTransaction } = await import("./chain/submit");
 
@@ -540,19 +541,21 @@ test("records a swap once per deposit address, adding hashes it lacked", async (
   const wallet = new Wallet({ id: "s" });
   const t1 = { hash: "t1", explorerUrl: "" };
   const t2 = { hash: "t2", explorerUrl: "" };
-  await wallet.pushSwap("in", false, []);
-  await wallet.pushSwap("in", false, []);
-  await wallet.pushSwap("out", true, [t1]);
-  await wallet.pushSwap("out", true, [t1, t2]);
+  await wallet.pushSwap("in", "in-token", false, []);
+  await wallet.pushSwap("in", "in-token", false, []);
+  await wallet.pushSwap("out", "out-token", true, [t1]);
+  await wallet.pushSwap("out", "out-token", true, [t1, t2]);
   expect(wallet.getSwaps()).toEqual([
     {
       depositAddress: "in",
+      accessToken: "in-token",
       outbound: false,
       queries: 0,
       originChainTxHashes: [],
     },
     {
       depositAddress: "out",
+      accessToken: "out-token",
       outbound: true,
       queries: 0,
       originChainTxHashes: [t1, t2],
@@ -566,36 +569,31 @@ test("asks 1Click about a swap only until its status is final", async () => {
     ["done", status.SUCCESS],
     ["busy", status.PROCESSING],
   ]);
-  const ask = vi
-    .spyOn(OneClickService, "getExecutionStatus")
-    .mockImplementation(
-      (depositAddress: string) =>
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        new CancelablePromise((resolve, _reject, _onCancel) => {
-          resolve({
-            status: statuses.get(depositAddress)!,
-            quoteResponse: { timestamp: "2026-11-27T10:00:00Z" },
-            swapDetails: {
-              originChainTxHashes: [],
-              destinationChainTxHashes: [],
-            },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any as GetExecutionStatusResponseType);
-        }),
-    );
+  const ask = vi.spyOn(OneClickProxy, "getExecutionStatus").mockImplementation(
+    async (depositAddress: string) =>
+      ({
+        status: statuses.get(depositAddress)!,
+        quoteResponse: { timestamp: "2026-11-27T10:00:00Z" },
+        swapDetails: {
+          originChainTxHashes: [],
+          destinationChainTxHashes: [],
+        },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      }) as any as GetExecutionStatusResponseType,
+  );
   const wallet = new Wallet({ id: "t" });
   const mine = { hash: "t1", explorerUrl: "" };
-  await wallet.pushSwap("done", true, [mine]);
-  await wallet.pushSwap("busy", false, []);
+  await wallet.pushSwap("done", "done-token", true, [mine]);
+  await wallet.pushSwap("busy", "busy-token", false, []);
 
   await wallet.getSwapStatuses();
   const swaps = await wallet.getSwapStatuses();
 
-  // "done" was asked about once, "busy" each time.
-  expect(ask.mock.calls.map(([address]) => address)).toEqual([
-    "done",
-    "busy",
-    "busy",
+  // "done" was asked about once, "busy" each time, each with its own token.
+  expect(ask.mock.calls.map(([address, token]) => [address, token])).toEqual([
+    ["done", "done-token"],
+    ["busy", "busy-token"],
+    ["busy", "busy-token"],
   ]);
   expect(wallet.getSwaps()?.[0].status?.status).toBe(status.SUCCESS);
   expect(wallet.getSwaps()?.[1].status?.status).toBe(status.PROCESSING);
@@ -607,10 +605,22 @@ test("asks 1Click about a swap only until its status is final", async () => {
   ask.mockRestore();
 });
 
+test("gives up on a swap recorded without an access token", async () => {
+  const ask = vi.spyOn(OneClickProxy, "getExecutionStatus");
+  const wallet = new Wallet({ id: "w" });
+  await wallet.pushSwap("old", "token", false, []);
+  // As a swap recorded before the proxy gave out tokens is stored.
+  delete wallet.getSwaps()![0].accessToken;
+  expect(await wallet.getSwapStatuses()).toEqual([]);
+  expect(ask).not.toHaveBeenCalled();
+  expect(wallet.hasUnfinishedSwaps()).toBe(false);
+  ask.mockRestore();
+});
+
 test("reads history without asking 1Click", async () => {
-  const ask = vi.spyOn(OneClickService, "getExecutionStatus");
+  const ask = vi.spyOn(OneClickProxy, "getExecutionStatus");
   const wallet = new Wallet({ id: "u" });
-  await wallet.pushSwap("busy", false, []);
+  await wallet.pushSwap("busy", "busy-token", false, []);
   await wallet.getTransactionHistory();
   expect(ask).not.toHaveBeenCalled();
   expect(wallet.hasUnfinishedSwaps()).toBe(true);
@@ -619,12 +629,15 @@ test("reads history without asking 1Click", async () => {
 
 test("leaves out a swap 1Click doesn't answer for in time", async () => {
   const wallet = new Wallet({ id: "v" });
-  await wallet.pushSwap("slow", false, []);
+  await wallet.pushSwap("slow", "slow-token", false, []);
   // A request that never settles unless it's cancelled.
   const ask = vi
-    .spyOn(OneClickService, "getExecutionStatus")
+    .spyOn(OneClickProxy, "getExecutionStatus")
     .mockImplementation(
-      () => new CancelablePromise<GetExecutionStatusResponseType>(() => {}),
+      (_depositAddress, _accessToken, signal) =>
+        new Promise((_resolve, reject) =>
+          signal?.addEventListener("abort", () => reject(signal.reason)),
+        ),
     );
   vi.useFakeTimers();
   const statuses = wallet.getSwapStatuses();
