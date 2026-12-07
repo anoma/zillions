@@ -5,7 +5,6 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { AmountDeposit } from "../components/swap/AmountDeposit";
 import { QuoteReview } from "../components/swap/QuoteReview";
 import { SwapForm } from "../components/swap/SwapForm";
 import { TransactionReceipt } from "../components/TransactionReceipt";
@@ -80,11 +79,16 @@ function SwapRoute() {
     })();
   }, [shielded, isOutbound]);
 
-  if (stage == Stage.Swap || stage == Stage.ReviewQuote) {
+  if (
+    stage == Stage.Swap ||
+    stage == Stage.ReviewQuote ||
+    stage == Stage.DepositAmount
+  ) {
     // Step one: solicit the user to enter the amount and cryptocurrency they
     // want to exchange. Step two, the quote review, opens over it once the
-    // quote is in: the fees and amounts, and the user's go-ahead.
-    const reviewing = stage == Stage.ReviewQuote;
+    // quote is in: the fees and amounts, and the user's go-ahead. For inbound
+    // swaps, step three, the deposit instructions, replace it in the modal.
+    const reviewing = stage != Stage.Swap;
     const onGetQuote = () => {
       // Forget any earlier quote so ReviewQuote fetches one for these inputs.
       setQuoteResponse(null);
@@ -127,7 +131,7 @@ function SwapRoute() {
         .pushSwap(quote?.depositAddress, isOutbound, [])
         .then(() => queryClient.invalidateQueries(getSwaps(wallet)));
       if (!isOutbound) {
-        // Move to the deposit amount screen
+        // The review modal turns into the deposit instructions.
         setStage(Stage.DepositAmount);
       }
     };
@@ -170,26 +174,10 @@ function SwapRoute() {
             onConfirm={onConfirm}
             onSubmit={onSubmit}
             onClose={() => setStage(Stage.Swap)}
+            depositing={stage == Stage.DepositAmount}
           />
         )}
       </>
-    );
-  } else if (stage == Stage.DepositAmount) {
-    // Step three: display amount the user needs to deposit and the address they
-    // need to deposit at. Activated only for inbound transfers.
-    if (!quote?.depositAddress) {
-      throw new Error(
-        "Deposit amount screen rendered when the quote has not yet been prepared",
-      );
-    }
-
-    return (
-      <AmountDeposit
-        amountInUsd={quote?.amountInUsd ?? "0"}
-        amountIn={quote?.amountInFormatted ?? "0"}
-        fromToken={fromToken}
-        depositAddress={quote?.depositAddress}
-      />
     );
   } else if (send.data && stage == Stage.SendAmount) {
     // Step three: the outbound transfer has already been submitted, so just

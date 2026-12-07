@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { SLIPPAGE_PRESETS, isSlippage, slippageLabel } from "../../lib/swap";
+import { Modal } from "../ui/Modal";
 import { focusRingClassName } from "../ui/utils";
-import { Modal } from "./Modal";
 
 const optionClassName = twMerge(
   "flex h-14 w-full items-center rounded-[5px] bg-card px-5 text-left text-sm font-semibold dark:bg-surface",

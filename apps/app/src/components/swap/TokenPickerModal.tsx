@@ -2,8 +2,8 @@ import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { matchesToken, tokenBlockchains } from "../../lib/swap";
+import { Modal } from "../ui/Modal";
 import { ChainFilter } from "./ChainFilter";
-import { Modal } from "./Modal";
 import { TokenOption } from "./TokenOption";
 
 /** Pick a token to swap, searching by symbol or blockchain, filtering by blockchain. */

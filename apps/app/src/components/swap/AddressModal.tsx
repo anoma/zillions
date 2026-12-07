@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
 import { twMerge } from "tailwind-merge";
+import { Modal } from "../ui/Modal";
 import { placeholderClassName } from "../ui/utils";
 import { GoldButton } from "./GoldButton";
-import { Modal } from "./Modal";
 
 /** Asks for an address; "Add" hands it back. */
 export function AddressModal({

@@ -7,6 +7,7 @@ import {
 import type { DefaultError, UseMutateFunction } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { LuArrowDown } from "react-icons/lu";
+import { twMerge } from "tailwind-merge";
 import { useSendPlan } from "../../hooks/useSend";
 import type { StageEntry } from "../../hooks/useSubmitStage";
 import {
@@ -34,8 +35,9 @@ import {
 } from "../../lib/utils";
 import type { PendingTx } from "../../lib/wallet/types";
 import { SubmitProgress } from "../transfer/SubmitProgress";
+import { Modal } from "../ui/Modal";
+import { AmountDeposit } from "./AmountDeposit";
 import { GoldButton } from "./GoldButton";
-import { Modal } from "./Modal";
 import { QuoteAmount } from "./QuoteAmount";
 import { SummaryRow } from "./SummaryRow";
 
@@ -57,6 +59,7 @@ export function QuoteReview({
   onConfirm,
   onSubmit,
   onClose,
+  depositing = false,
 }: {
   fromToken: TokenResponse;
   fromAmount: string;
@@ -74,6 +77,8 @@ export function QuoteReview({
   onSubmit: (sendData: PendingTx) => void;
   /** Back to the form, the quote unused. */
   onClose: () => void;
+  /** The swap is confirmed and waits on the user's deposit. */
+  depositing?: boolean;
   send: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     data: any;
@@ -97,6 +102,7 @@ export function QuoteReview({
   const quote = quoteResponse?.quote;
   const conversionFee = quote ? conversionFeeOf(quote, fromToken) : 0n;
   const amountInBigInt = BigInt(quote?.amountIn ?? "0");
+  const [reviewGone, setReviewGone] = useState(false);
   // When the quote under review arrived, by this device's clock: 1Click's
   // timestamp is from another clock, which may not agree.
   const quoteArrivedAt = useRef(0);
@@ -226,84 +232,113 @@ export function QuoteReview({
 
   return (
     <Modal
-      title="Review Swap"
+      title={depositing ? "Deposit Funds" : "Review Swap"}
       // An outbound transfer under way finishes on this screen.
       onClose={send.isPending ? () => {} : onClose}
       className="max-w-100"
     >
-      <form
-        className="flex flex-col px-7 pt-6 pb-7"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!send.isPending) onConfirmAux();
-        }}
-      >
-        <div className="flex flex-col gap-2">
-          <QuoteAmount
-            token={fromToken}
-            amount={quote.amountInFormatted}
-            usd={quote.amountInUsd}
-          />
-          <LuArrowDown aria-hidden="true" className="ml-2 size-6 -mt-1.5" />
-          <QuoteAmount
-            token={toToken}
-            amount={quote.amountOutFormatted}
-            usd={quote.amountOutUsd}
-          />
-        </div>
+      {/* The review fades out as the deposit fades in, in the same cell; the
+      review leaves once faded so the modal takes the deposit's height. */}
+      <div className="grid">
+        {!reviewGone && (
+          <form
+            inert={depositing}
+            onTransitionEnd={(e) => {
+              if (depositing && e.target === e.currentTarget)
+                setReviewGone(true);
+            }}
+            className={twMerge(
+              "col-start-1 row-start-1 flex flex-col px-7 pt-6 pb-7",
+              "transition-opacity duration-300 ease-out",
+              depositing && "opacity-0",
+            )}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!send.isPending) onConfirmAux();
+            }}
+          >
+            <div className="flex flex-col gap-2">
+              <QuoteAmount
+                token={fromToken}
+                amount={quote.amountInFormatted}
+                usd={quote.amountInUsd}
+              />
+              <LuArrowDown aria-hidden="true" className="ml-2 size-6 -mt-1.5" />
+              <QuoteAmount
+                token={toToken}
+                amount={quote.amountOutFormatted}
+                usd={quote.amountOutUsd}
+              />
+            </div>
 
-        <dl className="mt-15 mb-2 flex flex-col gap-2.5">
-          <SummaryRow label="Exchange rate">
-            {formatAmount(quote.amountInFormatted)} {fromToken.symbol} ≈{" "}
-            {formatAmount(quote.amountOutFormatted)} {toToken.symbol}
-          </SummaryRow>
-          <SummaryRow label="Max slippage">
-            {slippageLabel(slippage)}
-          </SummaryRow>
-          <SummaryRow label="Receive at least">
-            {formatAmount(
-              atomicToWhole(BigInt(quote.minAmountOut), toToken.decimals),
-            )}{" "}
-            {toToken.symbol}
-          </SummaryRow>
-          <SummaryRow label="Price impact">
-            <span className={impact >= 0 ? "text-green-700" : undefined}>
-              {formatChange(impact)}
-            </span>
-          </SummaryRow>
-          {/* Inbound fees are only the conversion's: the origin chain charges
+            <dl className="mt-15 mb-2 flex flex-col gap-2.5">
+              <SummaryRow label="Exchange rate">
+                {formatAmount(quote.amountInFormatted)} {fromToken.symbol} ≈{" "}
+                {formatAmount(quote.amountOutFormatted)} {toToken.symbol}
+              </SummaryRow>
+              <SummaryRow label="Max slippage">
+                {slippageLabel(slippage)}
+              </SummaryRow>
+              <SummaryRow label="Receive at least">
+                {formatAmount(
+                  atomicToWhole(BigInt(quote.minAmountOut), toToken.decimals),
+                )}{" "}
+                {toToken.symbol}
+              </SummaryRow>
+              <SummaryRow label="Price impact">
+                <span className={impact >= 0 ? "text-green-700" : undefined}>
+                  {formatChange(impact)}
+                </span>
+              </SummaryRow>
+              {/* Inbound fees are only the conversion's: the origin chain charges
           its own transaction fee. Outbound also pays the Zcash transfer fee. */}
-          <SummaryRow label="Fees">
-            {isOutbound
-              ? networkFee !== undefined &&
-                amountWithUsd(conversionFee + BigInt(networkFee))
-              : amountWithUsd(conversionFee)}
-          </SummaryRow>
-          {isOutbound && networkFee !== undefined && (
-            <SummaryRow label="Total sent">
-              {amountWithUsd(amountInBigInt + BigInt(networkFee))}
-            </SummaryRow>
-          )}
-          <SummaryRow
-            label={isOutbound ? "Recipient address" : "Refund address"}
-          >
-            <span title={address}>{shortenAddress(address, 7, 5)}</span>
-          </SummaryRow>
-        </dl>
+              <SummaryRow label="Fees">
+                {isOutbound
+                  ? networkFee !== undefined &&
+                    amountWithUsd(conversionFee + BigInt(networkFee))
+                  : amountWithUsd(conversionFee)}
+              </SummaryRow>
+              {isOutbound && networkFee !== undefined && (
+                <SummaryRow label="Total sent">
+                  {amountWithUsd(amountInBigInt + BigInt(networkFee))}
+                </SummaryRow>
+              )}
+              <SummaryRow
+                label={isOutbound ? "Recipient address" : "Refund address"}
+              >
+                <span title={address}>{shortenAddress(address, 7, 5)}</span>
+              </SummaryRow>
+            </dl>
 
-        <GoldButton type="submit" disabled={send.isPending} className="mt-8">
-          {send.isPending ? "Swapping..." : "Swap"}
-        </GoldButton>
-        {send.isPending && <SubmitProgress stages={send.stages} />}
-        {send.error && (
-          <p
-            role="alert"
-            className="mt-3 text-center text-xs font-medium text-red-700"
-          >
-            {send.error.message}
-          </p>
+            <GoldButton
+              type="submit"
+              disabled={send.isPending}
+              className="mt-8"
+            >
+              {send.isPending ? "Swapping..." : "Swap"}
+            </GoldButton>
+            {send.isPending && <SubmitProgress stages={send.stages} />}
+            {send.error && (
+              <p
+                role="alert"
+                className="mt-3 text-center text-xs font-medium text-red-700"
+              >
+                {send.error.message}
+              </p>
+            )}
+          </form>
         )}
-      </form>
+        {depositing && quote.depositAddress && (
+          <div className="col-start-1 row-start-1 transition-[opacity,translate] delay-150 duration-300 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none">
+            <AmountDeposit
+              amountIn={quote.amountInFormatted}
+              amountInUsd={quote.amountInUsd}
+              fromToken={fromToken}
+              depositAddress={quote.depositAddress}
+            />
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }
