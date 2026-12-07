@@ -34,8 +34,8 @@ export function AddressBadge({
     pill &&
       twMerge(
         // Stays dark in dark mode too, where `black` is the light ink.
-        "h-11 justify-center rounded-[10px] text-[15px] tracking-[0.015em] bg-[#0b0b0b] dark:bg-line-strong",
-        pool === "transparent" ? "text-[#ecebe7]" : "text-gold",
+        "h-11 justify-center rounded-[10px] text-[15px] tracking-[0.015em] bg-black dark:bg-line-strong",
+        pool === "transparent" ? "text-surface dark:text-black" : "text-gold",
       ),
     className,
   );

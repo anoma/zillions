@@ -118,6 +118,23 @@ test("a dismissed connection window can be opened again", async () => {
   expect(zc.connect).toHaveBeenCalledTimes(2);
 });
 
+test("revoking the site waits for a click instead of opening the window again", async () => {
+  let connected = true;
+  const zc = stubKeychain({
+    isConnected: async () => connected,
+    connect: vi.fn(async () => {
+      connected = true;
+    }),
+  });
+  renderWall();
+  expect(await screen.findByText("Wallet for u1test")).toBeTruthy();
+  connected = false;
+  window.dispatchEvent(new Event(KeychainEvent.ConnectionRevoked));
+  fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+  expect(await screen.findByText("Wallet for u1test")).toBeTruthy();
+  expect(zc.connect).toHaveBeenCalledOnce();
+});
+
 test("on the claim page connecting waits for a click", async () => {
   let connected = false;
   const zc = stubKeychain({

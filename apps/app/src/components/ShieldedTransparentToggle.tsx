@@ -48,7 +48,7 @@ export function ShieldedTransparentToggle({
         aria-hidden="true"
         className={twMerge(
           // Stays dark in dark mode too, where `black` is the light ink.
-          "absolute inset-y-0 left-0 w-1/2 rounded-[10px] bg-[#0b0b0b] dark:bg-line-strong",
+          "absolute inset-y-0 left-0 w-1/2 rounded-[10px] bg-black dark:bg-line-strong",
           "transition-[translate] duration-300 ease-out",
           sm && "rounded-lg",
           isTransparent && "translate-x-full",
@@ -74,7 +74,9 @@ export function ShieldedTransparentToggle({
               selected
                 ? twMerge(
                     "cursor-default",
-                    option.isTransparent ? "text-[#ecebe7]" : "text-gold",
+                    option.isTransparent
+                      ? "text-surface dark:text-black"
+                      : "text-gold",
                   )
                 : "cursor-pointer text-black/45 hover:text-black/70",
             )}

@@ -15,8 +15,8 @@ export function AvailableBalance({
   pool,
   onMax,
 }: {
-  /** Undefined while the fee is worked out. */
-  amount?: bigint;
+  /** Undefined while the fee is worked out, null when it can't be. */
+  amount?: bigint | null;
   waiting: bigint;
   pool: "shielded" | "transparent";
   onMax: () => void;
@@ -25,7 +25,11 @@ export function AvailableBalance({
     <div className="flex items-center gap-2 text-xs font-medium">
       <span>
         Available:{" "}
-        {amount === undefined ? (
+        {amount === null ? (
+          <span title="Couldn't work out the fee" className="text-gray-500">
+            –
+          </span>
+        ) : amount === undefined ? (
           <SpinnerIcon
             aria-label="Working out the fee"
             className="inline size-3 align-[-1px]"

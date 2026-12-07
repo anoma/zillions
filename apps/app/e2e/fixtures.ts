@@ -112,10 +112,6 @@ export const test = base.extend<{ connected: boolean; keychain: void }>({
         connected,
         keys,
       });
-      // Prices come from 1Click; tests stay offline and show no USD values.
-      await page.route("https://1click.chaindefuser.com/**", (route) =>
-        route.abort(),
-      );
       await use();
     },
     { auto: true },

@@ -9,7 +9,6 @@ import { PaymentLinkFields } from "../components/send/PaymentLinkFields";
 import { PaymentLinkToggle } from "../components/send/PaymentLinkToggle";
 import { PrivacyNotice } from "../components/send/PrivacyNotice";
 import { RecipientField } from "../components/send/RecipientField";
-import { UsdValue } from "../components/send/UsdValue";
 import { ShieldedTransparentToggle } from "../components/ShieldedTransparentToggle";
 import { TransactionReceipt } from "../components/TransactionReceipt";
 import { AmountField } from "../components/transfer/AmountField";
@@ -124,8 +123,10 @@ function SendRoute() {
     memo,
     transparentReceiver: transparentOnly,
   });
-  const sendable =
-    maxSend.data === undefined
+  // null: the fee couldn't be worked out, so there's no amount to offer.
+  const sendable = maxSend.isError
+    ? null
+    : maxSend.data === undefined
       ? undefined
       : withoutExtra(maxSend.data + waiting, extra);
   const send = useSend();
@@ -265,20 +266,17 @@ function SendRoute() {
           </div>
         }
       >
-        <div className="flex flex-col gap-3">
-          <AmountField
-            id="send-amount"
-            ref={amountRef}
-            value={amountField.shown(most === undefined ? undefined : amount)}
-            describedBy="send-available"
-            error={amountError}
-            onChange={(value) => {
-              amountField.type(value);
-              clear();
-            }}
-          />
-          <UsdValue zat={amount} />
-        </div>
+        <AmountField
+          id="send-amount"
+          ref={amountRef}
+          value={amountField.shown(most === undefined ? undefined : amount)}
+          describedBy="send-available"
+          error={amountError}
+          onChange={(value) => {
+            amountField.type(value);
+            clear();
+          }}
+        />
       </FormCard>
 
       <FormCard

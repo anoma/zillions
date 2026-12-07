@@ -101,6 +101,8 @@ const connection = async (): Promise<Connection> =>
 function Connect({ children, claiming }: WallProps) {
   const [error, setError] = useState("");
   const [status, setStatus] = useState<Connection>();
+  // Asking on arrival is for a page load; after a revoke, the user asks.
+  const [revoked, setRevoked] = useState(false);
 
   useEffect(() => {
     const check = async () => {
@@ -111,7 +113,10 @@ function Connect({ children, claiming }: WallProps) {
         setError(String(err));
       }
     };
-    const onRevoke = () => setStatus("disconnected");
+    const onRevoke = () => {
+      setRevoked(true);
+      setStatus("disconnected");
+    };
     check();
     window.addEventListener(KeychainEvent.ExtensionUnlocked, check);
     window.addEventListener(KeychainEvent.ConnectionRevoked, onRevoke);
@@ -142,7 +147,7 @@ function Connect({ children, claiming }: WallProps) {
     return claiming ? (
       <Setup installed claiming onConnect={connect} />
     ) : (
-      <ConnectKeychain onConnect={connect} />
+      <ConnectKeychain onConnect={connect} askOnArrival={!revoked} />
     );
   }
 

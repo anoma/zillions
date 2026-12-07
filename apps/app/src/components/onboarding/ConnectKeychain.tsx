@@ -1,20 +1,23 @@
 import { useEffect, useRef } from "react";
 import keychainApproval from "../../assets/onboarding/keychain-approval.webp";
+import { ActionButton } from "../ui/ActionButton";
 import { StepDots } from "./StepDots";
 
-/** Keychain installed, site not connected: asks on arrival, so the user only has to approve. */
+/** Keychain installed, site not connected: with `askOnArrival`, asks right away, so the user only has to approve. */
 export function ConnectKeychain({
   onConnect,
+  askOnArrival,
 }: {
   onConnect: () => Promise<void>;
+  askOnArrival: boolean;
 }) {
   // StrictMode reruns effects; a second request would open a second window.
   const asked = useRef(false);
   useEffect(() => {
-    if (asked.current) return;
+    if (!askOnArrival || asked.current) return;
     asked.current = true;
     onConnect().catch(console.error);
-  }, [onConnect]);
+  }, [onConnect, askOnArrival]);
 
   return (
     <div className="absolute inset-0 overflow-auto flex px-6 py-12">
@@ -34,13 +37,26 @@ export function ConnectKeychain({
         <p className="text-xs leading-5">
           Once you approve, Zillions will launch.
         </p>
-        <button
-          type="button"
-          onClick={() => onConnect().catch(console.error)}
-          className="mt-6 text-[10px] text-gray-500 underline underline-offset-2 hover:text-black cursor-pointer"
-        >
-          Didn't see the window? Open it again
-        </button>
+        {askOnArrival ? (
+          <button
+            type="button"
+            onClick={() => onConnect().catch(console.error)}
+            className="mt-6 text-[10px] text-gray-500 underline underline-offset-2 hover:text-black cursor-pointer"
+          >
+            Didn't see the window? Open it again
+          </button>
+        ) : (
+          <ActionButton
+            type="button"
+            size="sm"
+            className="mt-6 w-56"
+            backgroundColor="black"
+            textColor="surface"
+            onClick={() => onConnect().catch(console.error)}
+          >
+            Connect
+          </ActionButton>
+        )}
       </div>
     </div>
   );

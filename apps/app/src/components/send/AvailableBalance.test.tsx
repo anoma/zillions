@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { getTokens } from "../../hooks/useGetTokens";
 import { AvailableBalance } from "./AvailableBalance";
-import { UsdValue } from "./UsdValue";
 
 vi.mock("../../hooks/useConfirming", async (actual) => ({
   ...(await actual<typeof import("../../hooks/useConfirming")>()),
@@ -12,30 +9,6 @@ vi.mock("../../hooks/useConfirming", async (actual) => ({
 }));
 
 afterEach(cleanup);
-
-function renderUsd(zat: bigint, price?: number) {
-  const client = new QueryClient();
-  if (price !== undefined) {
-    client.setQueryData(getTokens.queryKey, [
-      { assetId: "nep141:zec.omft.near", price },
-    ] as never);
-  }
-  return render(
-    <QueryClientProvider client={client}>
-      <UsdValue zat={zat} />
-    </QueryClientProvider>,
-  );
-}
-
-test("the amount shows in US dollars at ZEC's price", () => {
-  const { container } = renderUsd(150_000_000n, 412.5);
-  expect(container.textContent).toBe("$618.75");
-});
-
-test("without a price the dollar line stays empty", () => {
-  const { container } = renderUsd(150_000_000n);
-  expect(container.textContent).toBe("");
-});
 
 test("the available amount is the Max control", () => {
   const onMax = vi.fn();
@@ -56,4 +29,18 @@ test("the available amount is the Max control", () => {
     screen.getByRole("button", { name: "Use all of it, 1.5 ZEC" }),
   );
   expect(onMax).toHaveBeenCalledOnce();
+});
+
+test("a fee that can't be worked out shows a dash, not a spinner forever", () => {
+  render(
+    <AvailableBalance
+      amount={null}
+      waiting={0n}
+      pool="transparent"
+      onMax={vi.fn()}
+    />,
+  );
+  expect(screen.getByTitle("Couldn't work out the fee").textContent).toBe("–");
+  expect(screen.queryByLabelText("Working out the fee")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
 });

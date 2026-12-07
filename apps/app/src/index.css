@@ -8,7 +8,6 @@
 
 @theme {
   --font-sans: "Space Grotesk Variable", sans-serif;
-  --font-grotesk: "Space Grotesk Variable", sans-serif;
   --font-montaga: "Montaga", serif;
 
   --color-surface: #f2f2f2;
@@ -19,6 +18,8 @@
   --color-line-strong: #cdcac2;
   /* Sage, as muted as the gold: for what's done. */
   --color-green: oklch(56% 0.09 148);
+  /* The receipt's check mark, shown at half strength. */
+  --color-success: #9dee2a;
 
   /* Tailwind's stone: greys warm enough to sit on the cream surfaces. */
   --color-gray-400: oklch(70.9% 0.01 56.259);

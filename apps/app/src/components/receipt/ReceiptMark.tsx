@@ -11,7 +11,7 @@ export function ReceiptMark({ expired }: { expired?: boolean }) {
         "mx-auto mt-10 mb-3 size-16.5 grid place-items-center rounded-full",
         expired
           ? "bg-black/10 text-neutral-700"
-          : "bg-[#9dee2a]/50 text-neutral-700",
+          : "bg-success/50 text-neutral-700",
       )}
     >
       <Icon className="size-12.5" />
