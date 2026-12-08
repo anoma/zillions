@@ -1,0 +1,14 @@
+# Changelog
+
+## [0.2.0](https://github.com/anoma/zillions/compare/zcore-v0.1.0...zcore-v0.2.0) (2026-12-08)
+
+
+### Features
+
+* Migrate to Zakura SDK ([#285](https://github.com/anoma/zillions/issues/285)) ([214de7c](https://github.com/anoma/zillions/commit/214de7c85a4d738f8b9437793582d905ca992697))
+* Trezor hardware wallet support ([#242](https://github.com/anoma/zillions/issues/242)) ([5967c09](https://github.com/anoma/zillions/commit/5967c09a285294c6e832b0d0e2b01515b4d3fa87))
+
+
+### Bug Fixes
+
+* **deps:** serde_json advisories ([#297](https://github.com/anoma/zillions/issues/297)) ([595d43f](https://github.com/anoma/zillions/commit/595d43fc0c3508252f9837a936cb4925c59b1155))
