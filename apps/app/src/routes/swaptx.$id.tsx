@@ -62,7 +62,8 @@ function SwapTransactionRoute() {
   const swap = swaps.data?.find((s) => s.depositAddress === id);
   // The tokens name the other side of the swap. Only asked for once the swap
   // is known to be this wallet's.
-  const tokens = useGetTokens(Boolean(swap)).data ?? [];
+  const tokensQuery = useGetTokens(Boolean(swap));
+  const tokens = tokensQuery.data ?? [];
 
   if (swaps.isPending || transactionHistory.isPending) {
     return <PageLoader />;
@@ -77,6 +78,11 @@ function SwapTransactionRoute() {
   }
 
   if (swap) {
+    // If the token data is still loading, then display a spinner instead.
+    if (tokensQuery.isPending) {
+      return <PageLoader />;
+    }
+
     return (
       <SwapReceipt
         swap={swap}
