@@ -1,3 +1,4 @@
+import { twMerge } from "tailwind-merge";
 import { ExternalLinkIcon } from "../icons/ExternalLinkIcon";
 import { CLAIM_FEE } from "../lib/paymentLink";
 import { fitFontSize, transactionValue, zatoshiToZec } from "../lib/utils";
@@ -10,9 +11,6 @@ import { FeeRow } from "./PlannedFee";
 import { TransactionTypeAndStatus } from "./TransactionTypeAndStatus";
 import { Breakdown, FormCard } from "./TransferForm";
 import { ZecValue } from "./ZecValue";
-
-const copyFieldClassName =
-  "justify-between gap-4 px-4 py-3 rounded-lg border border-line bg-card transition-colors duration-300 hover:border-line-strong";
 
 const explorerUrl = (txid: string) =>
   `https://blockchair.com/zcash/transaction/${txid}`;
@@ -93,29 +91,56 @@ function TimeAndParties({
   );
 }
 
+/**
+ * A labelled value in a receipt's details that copies itself when pressed.
+ * `valueClassName` sets how the value is set: tightly, as a hash or address
+ * is, unless told otherwise.
+ */
+export function CopyField({
+  label,
+  value,
+  valueClassName = "tracking-tight",
+}: {
+  label: string;
+  value: string;
+  valueClassName?: string;
+}) {
+  return (
+    <CopyToClipboardControl
+      value={value}
+      className="justify-between gap-4 px-4 py-3 rounded-lg border border-line bg-card transition-colors duration-300 hover:border-line-strong"
+    >
+      <span className="text-xs font-medium">
+        <span className="block text-gray-600">{label}</span>
+        <span className={twMerge("block mt-0.5 wrap-anywhere", valueClassName)}>
+          {value}
+        </span>
+      </span>
+    </CopyToClipboardControl>
+  );
+}
+
+/** "View on explorer", under a receipt's details, opening `href` in a new tab. */
+export function ExplorerLink({ href }: { href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-2 self-center inline-flex items-center gap-1 text-xs font-medium rounded-sm underline decoration-transparent underline-offset-2 transition-colors duration-300 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+    >
+      View on explorer
+      <ExternalLinkIcon aria-hidden="true" className="size-3" />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
+  );
+}
+
 function TxHash({ txid, onExplorer }: { txid: string; onExplorer: boolean }) {
   return (
     <>
-      <CopyToClipboardControl value={txid} className={copyFieldClassName}>
-        <span className="text-xs font-medium">
-          <span className="block text-gray-600">Transaction hash</span>
-          <span className="block mt-0.5 tracking-tight wrap-anywhere">
-            {txid}
-          </span>
-        </span>
-      </CopyToClipboardControl>
-      {onExplorer && (
-        <a
-          href={explorerUrl(txid)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-2 self-center inline-flex items-center gap-1 text-xs font-medium rounded-sm underline decoration-transparent underline-offset-2 transition-colors duration-300 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-        >
-          View on explorer
-          <ExternalLinkIcon aria-hidden="true" className="size-3" />
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
-      )}
+      <CopyField label="Transaction hash" value={txid} />
+      {onExplorer && <ExplorerLink href={explorerUrl(txid)} />}
     </>
   );
 }
@@ -197,17 +222,11 @@ export function TransactionReceiptCard({ tx }: TransactionReceiptCardProps) {
         <PartyList label="Senders" party={tx.from} />
         <PartyList label="Recipients" party={tx.to} />
         {tx.memo && (
-          <CopyToClipboardControl
+          <CopyField
+            label="Message"
             value={tx.memo}
-            className={copyFieldClassName}
-          >
-            <span className="text-xs font-medium">
-              <span className="block text-gray-600">Message</span>
-              <span className="block mt-0.5 font-normal whitespace-pre-wrap wrap-anywhere">
-                {tx.memo}
-              </span>
-            </span>
-          </CopyToClipboardControl>
+            valueClassName="font-normal whitespace-pre-wrap"
+          />
         )}
         <TxHash txid={tx.txid} onExplorer={onExplorer} />
       </FormCard>

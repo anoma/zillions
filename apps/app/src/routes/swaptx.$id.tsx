@@ -9,14 +9,16 @@ import {
   useParams,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { GoAlert, GoCheckCircle, GoXCircle } from "react-icons/go";
-import { twMerge } from "tailwind-merge";
-import { CopyToClipboardControl } from "../components/CopyToClipboardControl";
 import { FormPage } from "../components/FormPage";
 import { PageError } from "../components/PageError";
 import { PageLoader } from "../components/PageLoader";
 import { FeeRow } from "../components/PlannedFee";
 import { LabelledTokenIcon } from "../components/TokenIcon";
+import {
+  StatusBanner,
+  type StatusTone,
+} from "../components/TransactionReceipt";
+import { CopyField, ExplorerLink } from "../components/TransactionReceiptCard";
 import { Breakdown, FormCard } from "../components/TransferForm";
 import { ZecValue } from "../components/ZecValue";
 import { useGetSwaps } from "../hooks/useGetSwaps";
@@ -24,8 +26,6 @@ import { useGetTokens } from "../hooks/useGetTokens";
 import { useGetTransactionHistory } from "../hooks/useGetTransactionHistory";
 import { useWallet } from "../hooks/useWallet";
 import { ArrowsLeftRight } from "../icons/ArrowsLeftRight";
-import { ExternalLinkIcon } from "../icons/ExternalLinkIcon";
-import { SpinnerIcon } from "../icons/SpinnerIcon";
 import {
   activitiesOf,
   SWAP_STATUS_DESCRIPTIONS,
@@ -40,13 +40,6 @@ import { isStatusTracked, type SwapStatus } from "../lib/wallet/wallet";
 export const Route = createFileRoute("/swaptx/$id")({
   component: SwapTransactionRoute,
 });
-
-/** The same field as the transaction receipt's hash and message. */
-const copyFieldClassName =
-  "justify-between gap-4 px-4 py-3 rounded-lg border border-line bg-card transition-colors duration-300 hover:border-line-strong";
-
-const linkClassName =
-  "inline-flex items-center gap-1 text-xs font-medium rounded-sm underline decoration-transparent underline-offset-2 transition-colors duration-300 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
 
 const SwapState = GetExecutionStatusResponse.status;
 
@@ -101,7 +94,7 @@ function SwapTransactionRoute() {
   throw notFound();
 }
 
-/** How the swap stands, in the place and style of the receipt's banner. */
+/** How the swap stands, as the receipt's banner shows a transaction's. */
 function SwapStatusBanner({ swap }: { swap: SwapStatus }) {
   const tracked = isStatusTracked(swap);
   // A status newer than this build is shown as 1Click names it.
@@ -109,7 +102,7 @@ function SwapStatusBanner({ swap }: { swap: SwapStatus }) {
     ? (SWAP_STATUS_DESCRIPTIONS[swap.status] ?? swap.status)
     : UNTRACKED_SWAP_DESCRIPTION;
 
-  let tone: "done" | "busy" | "failed" | "attention";
+  let tone: StatusTone;
   let title: string;
   if (!tracked) {
     tone = "attention";
@@ -131,36 +124,7 @@ function SwapStatusBanner({ swap }: { swap: SwapStatus }) {
     title = "Swap in progress";
   }
 
-  const icon = {
-    done: <GoCheckCircle className="size-4 shrink-0 text-green" />,
-    busy: <SpinnerIcon className="size-4 shrink-0 text-gold" />,
-    failed: <GoXCircle className="size-4 shrink-0 text-red-700" />,
-    attention: <GoAlert className="size-4 shrink-0 text-gold" />,
-  }[tone];
-
-  return (
-    <div className="px-10 max-sm:px-6 mt-10">
-      <div
-        role="status"
-        className={twMerge(
-          "max-w-120 mx-auto px-5 py-4 flex items-center gap-3 rounded-lg transition-colors",
-          tone === "done"
-            ? "bg-green/15"
-            : tone === "failed"
-              ? "bg-red-700/10"
-              : "bg-gold/15",
-        )}
-      >
-        <span aria-hidden="true" className="flex">
-          {icon}
-        </span>
-        <div>
-          <div className="text-sm font-semibold">{title}</div>
-          <div className="text-xs text-gray-600">{description}</div>
-        </div>
-      </div>
-    </div>
-  );
+  return <StatusBanner tone={tone} title={title} detail={description} />;
 }
 
 /** One side of the swap: its token's logos and name, and how much of it. */
@@ -184,35 +148,6 @@ function SwapSide({
         {note && <span className="text-xs text-neutral-500">{note}</span>}
       </div>
     </div>
-  );
-}
-
-/** A labelled value that copies itself, as the receipt's hash does. */
-function CopyField({ label, value }: { label: string; value: string }) {
-  return (
-    <CopyToClipboardControl value={value} className={copyFieldClassName}>
-      <span className="text-xs font-medium">
-        <span className="block text-gray-600">{label}</span>
-        <span className="block mt-0.5 tracking-tight wrap-anywhere">
-          {value}
-        </span>
-      </span>
-    </CopyToClipboardControl>
-  );
-}
-
-function ExplorerLink({ depositAddress }: { depositAddress: string }) {
-  return (
-    <a
-      href={swapExplorerUrl(depositAddress)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={twMerge("mt-2 self-center", linkClassName)}
-    >
-      View on explorer
-      <ExternalLinkIcon aria-hidden="true" className="size-3" />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
   );
 }
 
@@ -428,7 +363,7 @@ function SwapReceipt({
           )}
           <SwapLegs legs={legs} />
           <CopyField label="Deposit address" value={swap.depositAddress} />
-          <ExplorerLink depositAddress={swap.depositAddress} />
+          <ExplorerLink href={swapExplorerUrl(swap.depositAddress)} />
         </FormCard>
       </FormPage>
     </>
@@ -445,7 +380,7 @@ function UnreportedSwap({ depositAddress }: { depositAddress: string }) {
       </p>
       <FormCard heading="Details" headingId="swap-details">
         <CopyField label="Deposit address" value={depositAddress} />
-        <ExplorerLink depositAddress={depositAddress} />
+        <ExplorerLink href={swapExplorerUrl(depositAddress)} />
       </FormCard>
     </FormPage>
   );
