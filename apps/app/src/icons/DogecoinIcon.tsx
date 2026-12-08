@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 // raw-svgs/tokens/background/DOGE.svg, with its square background made circular.
 export function DogecoinIcon(props: ComponentProps<"svg">) {
   return (
-    <svg viewBox="0 0 24 24" width="64" height="64" fill="none" {...props}>
+    <svg viewBox="0 0 24 24" fill="none" {...props}>
       <defs>
         <clipPath id="dogecoin-clip">
           <circle cx="12" cy="12" r="12" />
