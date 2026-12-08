@@ -1,13 +1,11 @@
 import type { TransactionDetails } from "@defuse-protocol/one-click-sdk-typescript";
-import {
-  GetExecutionStatusResponse,
-  OneClickService,
-} from "@defuse-protocol/one-click-sdk-typescript";
+import { GetExecutionStatusResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import type { AccountInfo, ProvedTx } from "@zillions/keychain-types";
 import initZcore, { parse_transaction } from "@zillions/zcore";
 
 import { invariant } from "../invariant";
 import { keychain } from "../keychain/keychain";
+import { OneClickProxy } from "../oneClick";
 import { dedupe, singleton } from "../utils";
 import {
   activityHeights,
@@ -120,12 +118,19 @@ const SWAP_STATUS_TIMEOUT_MS = 10_000;
 /** Maximum number of status queries that can be done for a quote. */
 const MAX_STATUS_QUERIES = 360;
 
-/** 1Click's status for the swap at `depositAddress`, cancelled if it's slow. */
-async function askSwapStatus(depositAddress: string) {
-  const request = OneClickService.getExecutionStatus(depositAddress);
-  const timer = setTimeout(() => request.cancel(), SWAP_STATUS_TIMEOUT_MS);
+/**
+ * 1Click's status for the swap at `depositAddress`, asked for with its
+ * `accessToken`, and cancelled if it's slow.
+ */
+async function askSwapStatus(depositAddress: string, accessToken: string) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), SWAP_STATUS_TIMEOUT_MS);
   try {
-    return await request;
+    return await OneClickProxy.getExecutionStatus(
+      depositAddress,
+      accessToken,
+      abort.signal,
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -484,9 +489,13 @@ export class Wallet {
     this.#history = undefined;
   };
 
-  /** Records a swap for history to follow; once per deposit address. */
+  /**
+   * Records a swap for history to follow, with the access token its quote
+   * came with; once per deposit address.
+   */
   pushSwap = async (
     depositAddress: string,
+    accessToken: string,
     outbound: boolean,
     originChainTxHashes: TransactionDetails[],
   ) => {
@@ -500,6 +509,7 @@ export class Wallet {
     if (!known) {
       swaps.push({
         depositAddress,
+        accessToken,
         outbound,
         queries: 0,
         originChainTxHashes: [...originChainTxHashes],
@@ -708,11 +718,19 @@ export class Wallet {
     let settled = false;
     const statuses = await Promise.all(
       (this.#state.swaps ?? []).map(async (swap) => {
-        if (isUnfinishedSwap(swap)) {
+        if (isUnfinishedSwap(swap) && swap.accessToken === undefined) {
+          // Recorded before the proxy gave out access tokens, so it can't be
+          // asked about: given up on, as one asked about too often is.
+          swap.queries = MAX_STATUS_QUERIES;
+          settled = true;
+        } else if (isUnfinishedSwap(swap) && swap.accessToken !== undefined) {
           const before = swap.status?.status;
           try {
             // Query the swap status
-            swap.status = await askSwapStatus(swap.depositAddress);
+            swap.status = await askSwapStatus(
+              swap.depositAddress,
+              swap.accessToken,
+            );
           } catch (error) {
             console.warn(`[swap] no status for ${swap.depositAddress}`, error);
           }

@@ -1,9 +1,5 @@
-import type {
-  Quote,
-  QuoteResponse,
-} from "@defuse-protocol/one-click-sdk-typescript";
+import type { Quote } from "@defuse-protocol/one-click-sdk-typescript";
 import {
-  OneClickService,
   QuoteRequest,
   TokenResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
@@ -37,6 +33,7 @@ import type { StageEntry } from "../hooks/useSubmitStage";
 import { useWallet } from "../hooks/useWallet";
 import { SpinnerIcon } from "../icons/SpinnerIcon";
 import { SwapIcon } from "../icons/SwapIcon";
+import { OneClickProxy, type AccessibleQuoteResponse } from "../lib/oneClick";
 import { ZEC_TOKEN_ASSET_ID } from "../lib/swap";
 import {
   atomicToWhole,
@@ -678,8 +675,8 @@ function QuoteReview({
   refundAddress: string;
   slippage: string;
   /** The quote under review; null until one is fetched, which then lands here. */
-  quoteResponse: QuoteResponse | null;
-  setQuoteResponse: (quoteResponse: QuoteResponse) => void;
+  quoteResponse: AccessibleQuoteResponse | null;
+  setQuoteResponse: (quoteResponse: AccessibleQuoteResponse) => void;
   toToken: TokenResponse;
   isOutbound: boolean;
   recipientAddress: string;
@@ -785,13 +782,14 @@ function QuoteReview({
       recipientType: QuoteRequest.recipientType.DESTINATION_CHAIN,
       refundTo: refundAddress,
       refundType: QuoteRequest.refundType.ORIGIN_CHAIN,
+      confidentiality: QuoteRequest.confidentiality.ADVANCED,
       deadline: deadline.toISOString(),
     };
 
     // Request a quote from One Click given the exchange amounts and currencies
     // from the previous screen.
-    OneClickService.getQuote(quoteRequest)
-      .then((data: QuoteResponse) => {
+    OneClickProxy.getQuote(quoteRequest)
+      .then((data) => {
         if (!cancelled) setQuoteResponse(data);
       })
       .catch((error) => {
@@ -1182,9 +1180,8 @@ function SwapRoute() {
   const [stage, setStage] = useState(Stage.Swap);
   // The quote being reviewed, kept here so it survives screen changes: going
   // back from the deposit screen must show the same deposit address.
-  const [quoteResponse, setQuoteResponse] = useState<QuoteResponse | null>(
-    null,
-  );
+  const [quoteResponse, setQuoteResponse] =
+    useState<AccessibleQuoteResponse | null>(null);
   const quote = quoteResponse?.quote;
 
   const send = useSend();
@@ -1237,7 +1234,7 @@ function SwapRoute() {
     };
 
     const onSubmit = (sendData: PendingTx) => {
-      if (!quote?.depositAddress) {
+      if (!quoteResponse || !quote?.depositAddress) {
         throw new Error(
           "onSubmit has been triggered when the quote has not yet been prepared",
         );
@@ -1246,7 +1243,7 @@ function SwapRoute() {
       // transaction history.
       // Asked about once stored, so the new swap's row appears straight away.
       void wallet
-        .pushSwap(quote?.depositAddress, isOutbound, [
+        .pushSwap(quote.depositAddress, quoteResponse.accessToken, isOutbound, [
           { hash: sendData.txid, explorerUrl: "" },
         ])
         .then(() => queryClient.invalidateQueries(getSwaps(wallet)));
@@ -1255,7 +1252,7 @@ function SwapRoute() {
     };
 
     const onConfirm = (isOutbound: boolean) => {
-      if (!quote?.depositAddress) {
+      if (!quoteResponse || !quote?.depositAddress) {
         throw new Error(
           "onConfirm has been triggered when the quote has not yet been prepared",
         );
@@ -1263,7 +1260,12 @@ function SwapRoute() {
       // Record the swap address so that this wallet can monitor it in the background
       // and provide status updates
       void wallet
-        .pushSwap(quote?.depositAddress, isOutbound, [])
+        .pushSwap(
+          quote.depositAddress,
+          quoteResponse.accessToken,
+          isOutbound,
+          [],
+        )
         .then(() => queryClient.invalidateQueries(getSwaps(wallet)));
       if (!isOutbound) {
         // Move to the deposit amount screen
