@@ -26,10 +26,16 @@ export function countdown(ms: number) {
     : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 }
 
+/** `ms` as a clock: "0:42", "3:05". */
+export function clock(ms: number) {
+  const s = Math.max(1, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** How far along `tx` is, for the bar, and the time left, or that it's late. */
 export function usePendingProgress(tx: PendingTx) {
   const now = useNow(1000);
   const { percent, left } = progressOf(tx, now);
   const detail = left === undefined ? LATE : `${countdown(left)} left`;
-  return { percent, detail };
+  return { percent, detail, left };
 }

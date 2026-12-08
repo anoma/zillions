@@ -8,12 +8,10 @@ import { HeldFunds } from "../components/HeldFunds";
 import { PageLoader } from "../components/PageLoader";
 import { FeeRow } from "../components/PlannedFee";
 import { TransactionReceipt } from "../components/TransactionReceipt";
-import {
-  Breakdown,
-  FormCard,
-  PoolRoute,
-  SubmitBlock,
-} from "../components/TransferForm";
+import { Breakdown } from "../components/transfer/Breakdown";
+import { FormCard } from "../components/transfer/FormCard";
+import { PoolRoute } from "../components/transfer/PoolRoute";
+import { SubmitBlock } from "../components/transfer/SubmitBlock";
 import { useAccount } from "../hooks/useAccount";
 import { useConfirming } from "../hooks/useConfirming";
 import { useGetBalance } from "../hooks/useGetBalance";
