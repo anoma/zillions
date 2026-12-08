@@ -257,6 +257,7 @@ function SwapReceipt({
   tokens: TokenResponse[];
   activities: Activity[];
 }) {
+  const tracked = isStatusTracked(swap);
   const { quote, quoteRequest, timestamp } = swap.quoteResponse;
   const details = swap.swapDetails;
 
@@ -359,9 +360,9 @@ function SwapReceipt({
           >
             {zec !== undefined ? <ZecValue zat={zec} /> : "–"}
           </div>
-          {zecExpected && (
+          {zecExpected && tracked && (
             <div className="-mt-1 text-xs text-gray-600">
-              Not in your wallet yet
+              Not in your wallet
             </div>
           )}
           {!isNaN(created.getTime()) && (
