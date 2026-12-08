@@ -19,6 +19,7 @@ import { Route as ShieldRouteImport } from './routes/shield'
 import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as UnshieldRouteImport } from './routes/unshield'
+import { Route as SwaptxIdRouteImport } from './routes/swaptx.$id'
 import { Route as TxIdRouteImport } from './routes/tx.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +72,11 @@ const UnshieldRoute = UnshieldRouteImport.update({
   path: '/unshield',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SwaptxIdRoute = SwaptxIdRouteImport.update({
+  id: '/swaptx/$id',
+  path: '/swaptx/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TxIdRoute = TxIdRouteImport.update({
   id: '/tx/$id',
   path: '/tx/$id',
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/swap': typeof SwapRoute
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
+  '/swaptx/$id': typeof SwaptxIdRoute
   '/tx/$id': typeof TxIdRoute
 }
 export interface FileRoutesByTo {
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/swap': typeof SwapRoute
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
+  '/swaptx/$id': typeof SwaptxIdRoute
   '/tx/$id': typeof TxIdRoute
 }
 export interface FileRoutesById {
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/swap': typeof SwapRoute
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
+  '/swaptx/$id': typeof SwaptxIdRoute
   '/tx/$id': typeof TxIdRoute
 }
 export interface FileRouteTypes {
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
     | '/swap'
     | '/transactions'
     | '/unshield'
+    | '/swaptx/$id'
     | '/tx/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/swap'
     | '/transactions'
     | '/unshield'
+    | '/swaptx/$id'
     | '/tx/$id'
   id:
     | '__root__'
@@ -156,6 +167,7 @@ export interface FileRouteTypes {
     | '/swap'
     | '/transactions'
     | '/unshield'
+    | '/swaptx/$id'
     | '/tx/$id'
   fileRoutesById: FileRoutesById
 }
@@ -170,6 +182,7 @@ export interface RootRouteChildren {
   SwapRoute: typeof SwapRoute
   TransactionsRoute: typeof TransactionsRoute
   UnshieldRoute: typeof UnshieldRoute
+  SwaptxIdRoute: typeof SwaptxIdRoute
   TxIdRoute: typeof TxIdRoute
 }
 
@@ -245,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UnshieldRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/swaptx/$id': {
+      id: '/swaptx/$id'
+      path: '/swaptx/$id'
+      fullPath: '/swaptx/$id'
+      preLoaderRoute: typeof SwaptxIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tx/$id': {
       id: '/tx/$id'
       path: '/tx/$id'
@@ -266,6 +286,7 @@ const rootRouteChildren: RootRouteChildren = {
   SwapRoute: SwapRoute,
   TransactionsRoute: TransactionsRoute,
   UnshieldRoute: UnshieldRoute,
+  SwaptxIdRoute: SwaptxIdRoute,
   TxIdRoute: TxIdRoute,
 }
 export const routeTree = rootRouteImport

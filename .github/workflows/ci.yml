@@ -6,6 +6,8 @@ on:
   push:
     branches:
       - main
+  # Reruns main when GitHub drops a push event, so deploys get its zcore build.
+  workflow_dispatch:
 
 # The default token only reads; no job here needs more.
 permissions:

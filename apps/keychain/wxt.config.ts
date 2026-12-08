@@ -137,7 +137,7 @@ export default defineConfig({
     },
   },
 
-  manifest: ({ browser, mode }) => ({
+  manifest: ({ browser, mode, command }) => ({
     name: "Zillions Keychain",
     description:
       "The Zillions Keychain manages a user's wallet for the Zcash ecosystem.",
@@ -186,9 +186,15 @@ export default defineConfig({
     // service worker and extension pages, which the default MV3 CSP
     // (`script-src 'self'`) forbids. `'wasm-unsafe-eval'` is the only addition
     // Chrome MV3 allows for this and is what enables WASM instantiation.
+    // `connect-src 'self'` keeps the Keychain offline (product.md 3.5):
+    // Trezor connect's firmware-list and firmware-check requests to
+    // data.trezor.io fail, and it falls back to its bundled copy. `wxt dev`
+    // registers the content scripts over a websocket to its dev server, so
+    // dev builds also allow that.
     content_security_policy: {
-      extension_pages:
-        "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
+      extension_pages: `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self'${
+        command === "serve" ? " ws://localhost:3000" : ""
+      };`,
     },
     // No web_accessible_resources: any entry is fetchable by every site,
     // which detects the wallet by it (and, on Firefox, its URL holds the

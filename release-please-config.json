@@ -5,6 +5,10 @@
   "bootstrap-sha": "8f06b7db724744241336f61e417c24dec720090f",
   "packages": {
     "apps/app": {},
-    "apps/keychain": {}
-  }
+    "apps/keychain": {},
+    "packages/zcore": {}
+  },
+  "plugins": [
+    "node-workspace"
+  ]
 }

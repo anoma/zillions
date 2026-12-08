@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.22.0](https://github.com/anoma/zillions/compare/zillions-app-v1.21.0...zillions-app-v1.22.0) (2026-12-08)
+
+
+### Features
+
+* Add a screen to summarize a swap displayed in the history. ([#290](https://github.com/anoma/zillions/issues/290)) ([2b76081](https://github.com/anoma/zillions/commit/2b7608120193adfaa9d69a1727f276b8d886b35d))
+* swap page via 1Click ([#225](https://github.com/anoma/zillions/issues/225)) ([e7f4505](https://github.com/anoma/zillions/commit/e7f4505bb1bf119ede30356f693d8f6801ab647d))
+* Trezor hardware wallet support ([#242](https://github.com/anoma/zillions/issues/242)) ([5967c09](https://github.com/anoma/zillions/commit/5967c09a285294c6e832b0d0e2b01515b4d3fa87))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zillions/zcore bumped to 0.2.0
+
 ## [1.21.0](https://github.com/anoma/zillions/compare/zillions-app-v1.20.0...zillions-app-v1.21.0) (2026-11-27)
 
 

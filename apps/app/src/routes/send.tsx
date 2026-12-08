@@ -18,7 +18,12 @@ import {
   type Problem,
   SubmitBlock,
 } from "../components/TransferForm";
-import { useAddressKind, useFreshAddress } from "../hooks/useAddresses";
+import { useAccount } from "../hooks/useAccount";
+import {
+  useAddressKind,
+  useFreshAddress,
+  useTransparentReceiver,
+} from "../hooks/useAddresses";
 import { useAmountField } from "../hooks/useAmountField";
 import { useConfirming } from "../hooks/useConfirming";
 import { useGetBalance } from "../hooks/useGetBalance";
@@ -29,6 +34,7 @@ import {
   useSend,
   useSendPlan,
 } from "../hooks/useSend";
+import { useTransparentOnly } from "../hooks/useWallet";
 import { isOverBalance, planRecipient } from "../lib/amount";
 import { memoProblem } from "../lib/memo";
 import { CLAIM_FEE, DESCRIPTION_BYTES } from "../lib/paymentLink";
@@ -43,7 +49,10 @@ type Planned = ReturnType<typeof useSendPlan>;
 
 function SendRoute() {
   const balance = useGetBalance();
-  const [transparentFrom, setTransparentFrom] = useState(false);
+  const transparentOnly = useTransparentOnly();
+  const [preferTransparentFrom, setTransparentFrom] = useState(false);
+  // A transparent-only account (a Trezor's) pays from transparent only.
+  const transparentFrom = transparentOnly === true || preferTransparentFrom;
   const amountField = useAmountField();
   const [isPaymentLink, setIsPaymentLink] = useState(false);
   const [to, setTo] = useState("");
@@ -56,10 +65,23 @@ function SendRoute() {
 
   const from = transparentFrom ? "transparent" : "shielded";
   const toKind = useAddressKind(to);
-  const transparentTo = !isPaymentLink && toKind === "transparent";
+  // A unified address may carry a transparent receiver to pay instead of its
+  // shielded ones — what a transparent-only account's keys need.
+  const transparentReceiver = useTransparentReceiver(
+    isPaymentLink ? undefined : to,
+  );
+  const hasTransparentReceiver = transparentReceiver ?? false;
+  const transparentTo =
+    !isPaymentLink &&
+    (toKind === "transparent" ||
+      (transparentOnly === true && hasTransparentReceiver));
   // The fee depends on the recipient. A payment link has none, and until an
-  // address is entered our own stands in, so Max and the fee still work.
-  const standInTo = useFreshAddress() ?? "";
+  // address is entered our own stands in, so Max and the fee still work —
+  // a transparent-only account's stand-in is its own transparent address,
+  // the only fresh one it has.
+  const ownTransparent = useAccount().transparent.address;
+  const fresh = useFreshAddress();
+  const standInTo = (transparentOnly ? ownTransparent : fresh) ?? "";
   const link = useNewLink();
 
   const memoBytes = isPaymentLink ? DESCRIPTION_BYTES : undefined;
@@ -82,6 +104,7 @@ function SendRoute() {
       }),
       amount: typed > 0n ? typed + extra : typed,
       memo,
+      transparentReceiver: transparentOnly,
     },
     isMax,
     extra,
@@ -105,7 +128,22 @@ function SendRoute() {
 
   const hold = useConfirming(confirming, overBalance);
 
+  // A transparent-only account (a Trezor's) pays transparent addresses only:
+  // the device's firmware signs transparent bundles alone, so a payment
+  // link — which pays a shielded one-time address — and a recipient with no
+  // transparent receiver can't go. Blocked at the button, so no ceremony
+  // runs into the signing refusal.
+  const blocked =
+    transparentOnly === true &&
+    (isPaymentLink || (toKind === "shielded" && transparentReceiver === false));
+  const blockedMessage = "Trezor devices can only pay transparent addresses.";
+
   const onSubmit = () => {
+    if (blocked) {
+      setProblem({ field: "to", message: blockedMessage });
+      toRef.current?.focus();
+      return;
+    }
     const found = submitProblem({
       amount,
       missing: amountField.missing,
@@ -163,7 +201,12 @@ function SendRoute() {
     hold.reset();
   };
   const amountError = amountErrorOf(problem, overBalance, confirming, planned);
-  const toError = problem?.field === "to" ? problem.message : undefined;
+  const toError =
+    problem?.field === "to"
+      ? problem.message
+      : blocked
+        ? blockedMessage
+        : undefined;
   const formError = formErrorOf(
     problem,
     overBalance || confirming,
@@ -179,17 +222,19 @@ function SendRoute() {
 
   return (
     <FormPage title="Send" onSubmit={onSubmit}>
-      <FormCard heading="Pay from" htmlFor="send-from">
-        <ShieldedTransparentToggle
-          id="send-from"
-          label="Pay from"
-          isTransparent={transparentFrom}
-          setIsTransparent={(value) => {
-            setTransparentFrom(value);
-            clear();
-          }}
-        />
-      </FormCard>
+      {transparentOnly === false && (
+        <FormCard heading="Pay from" htmlFor="send-from">
+          <ShieldedTransparentToggle
+            id="send-from"
+            label="Pay from"
+            isTransparent={transparentFrom}
+            setIsTransparent={(value) => {
+              setTransparentFrom(value);
+              clear();
+            }}
+          />
+        </FormCard>
+      )}
 
       <FormCard
         heading="Amount"
@@ -227,13 +272,15 @@ function SendRoute() {
         heading="To"
         htmlFor={isPaymentLink ? undefined : "send-to-address"}
         aside={
-          <PaymentLinkToggle
-            active={isPaymentLink}
-            onChange={(value) => {
-              setIsPaymentLink(value);
-              clear();
-            }}
-          />
+          transparentOnly === false && (
+            <PaymentLinkToggle
+              active={isPaymentLink}
+              onChange={(value) => {
+                setIsPaymentLink(value);
+                clear();
+              }}
+            />
+          )
         }
       >
         {isPaymentLink ? (
@@ -285,19 +332,22 @@ function SendRoute() {
         color={transparent ? "black" : "gold-button"}
         stages={send.stages}
         error={formError}
+        blocked={blocked ? blockedMessage : undefined}
         confirming={{
           ...hold,
           waiting,
           verb: isPaymentLink ? "create the link" : "send",
         }}
       >
-        <PrivacyNotice
-          transparentFrom={transparentFrom}
-          transparentTo={transparentTo}
-          shieldedChange={
-            transparentFrom ? shieldedChangeOf(planned.plan.data) : 0n
-          }
-        />
+        {(isPaymentLink || toKind) && (
+          <PrivacyNotice
+            transparentFrom={transparentFrom}
+            transparentTo={transparentTo}
+            shieldedChange={
+              transparentFrom ? shieldedChangeOf(planned.plan.data) : 0n
+            }
+          />
+        )}
       </SubmitBlock>
     </FormPage>
   );

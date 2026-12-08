@@ -26,6 +26,7 @@ import {
 import {
   computeSeedFingerprint,
   deriveAccount,
+  deriveAccountFromUfvk,
   initZillionsSdk,
   openLinkKey,
   randomFingerprint,
@@ -203,13 +204,15 @@ export class Keyring {
 
   /**
    * The `signer` address's device identity if its keys live on one: the kind,
-   * the ZIP-32 index the device signed under, and for a passkey the
+   * the ZIP-32 index the device signed under, the viewing key the account
+   * keeps (the device's must match before it signs), and for a passkey the
    * credential id the ceremony must assert with.
    */
   public async signingDevice(signer?: string): Promise<
     | {
         device: DeviceKind;
         hdIndex: number;
+        ufvk: string;
         credentialId?: string;
       }
     | undefined
@@ -220,6 +223,7 @@ export class Keyring {
       device && {
         device: device.device,
         hdIndex: device.hdIndex,
+        ufvk: device.ufvk,
         credentialId: device.credential?.id,
       }
     );
@@ -491,14 +495,20 @@ export class Keyring {
   }> {
     await this.vaultService.assertIsUnlocked();
 
-    // Every device account names a shielded side; its keys may have no
-    // transparent receiver, and the unified address identifies the
-    // account then.
-    const shieldedAddress = input.shieldedAddress;
-    if (!shieldedAddress) {
+    // The account's addresses: what the device handed over, with any gap
+    // filled from its viewing key. A Keystone exports keys only; a
+    // Trezor's transparent-only key names no shielded address at all —
+    // its unified one is transparent-only (`tu1…`).
+    let { transparentAddress, shieldedAddress } = input;
+    if (!transparentAddress || !shieldedAddress) {
+      const derived = await deriveAccountFromUfvk(input.viewingKey);
+      transparentAddress ??= derived.transparent;
+      shieldedAddress ??= derived.unified;
+    }
+    const address = transparentAddress ?? shieldedAddress;
+    if (!address) {
       throw new Error("Device did not provide its addresses");
     }
-    const address = input.transparentAddress ?? shieldedAddress;
 
     const existing = await this.accounts.findByAddress(address);
     if (existing) {
