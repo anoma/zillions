@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 const notInputs = [
   "README.md",
   "UPGRADING.md",
+  "CHANGELOG.md",
   "patches/README.md",
   ".gitignore",
   "package.json",
