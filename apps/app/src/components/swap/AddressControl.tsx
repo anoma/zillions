@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { WalletCardsIcon } from "../../icons/WalletCardsIcon";
 import { shortenAddress } from "../../lib/utils";
@@ -14,6 +13,8 @@ export function AddressControl({
   value,
   validate,
   onChange,
+  open,
+  setOpen,
 }: {
   label: string;
   title: string;
@@ -22,8 +23,10 @@ export function AddressControl({
   value: string;
   validate?: (address: string) => string | undefined;
   onChange: (value: string) => void;
+  /** Whether the address modal is open; the form's button opens it too. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
     <div className="flex justify-end">
       <button

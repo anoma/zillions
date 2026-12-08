@@ -1,5 +1,5 @@
 import { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { LuArrowDownUp } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import { useAccount } from "../../hooks/useAccount";
@@ -92,6 +92,9 @@ export function SwapForm({
   // ZEC on Zcash is this wallet's own side of every swap, never the other.
   const pickable = tokens.filter((t) => t.assetId !== ZEC_TOKEN_ASSET_ID);
   const from = "shielded";
+  // The refund or recipient address modal: its control and the form's
+  // button both open it.
+  const [addressOpen, setAddressOpen] = useState(false);
 
   // Attempt to convert the input amount into a big integer
   let amountInBigInt = 0n;
@@ -235,6 +238,13 @@ export function SwapForm({
         : addressInvalid
           ? invalidAddressMessage(addressRole, addressChain)
           : undefined);
+  // An address to add or fix is the last problem left: the button opens its
+  // modal rather than standing disabled.
+  const addressIsProblem =
+    !amountInError &&
+    !error &&
+    amountInBigInt !== 0n &&
+    (addressMissing || addressInvalid);
   const fromUsd = formatUsd(
     scaledBigIntToWhole(scaledBigIntScale(totalPrice, USD_DECIMALS), true),
   );
@@ -249,6 +259,8 @@ export function SwapForm({
       description="The swapped tokens will be sent to this address"
       placeholder={`Enter ${blockchainName(addressChain)} address...`}
       validate={validateAddress}
+      open={addressOpen}
+      setOpen={setAddressOpen}
       value={recipientAddress}
       onChange={(v) => {
         setRecipientAddress(v);
@@ -262,6 +274,8 @@ export function SwapForm({
       description="If the swap fails you will be refunded to this address"
       placeholder={`Enter ${blockchainName(addressChain)} address...`}
       validate={validateAddress}
+      open={addressOpen}
+      setOpen={setAddressOpen}
       value={refundAddress}
       onChange={(v) => {
         setRefundAddress(v);
@@ -332,7 +346,7 @@ export function SwapForm({
               }
               maxFontSize="3.75rem"
               className={twMerge(
-                "h-16 min-w-0 flex-1 justify-end font-grotesk",
+                "h-16 min-w-0 flex-1 justify-end",
                 amountInError && "text-red-700",
               )}
               onChange={(e) => {
@@ -387,7 +401,7 @@ export function SwapForm({
               value={scaledBigIntToWhole(toAmount)}
               unit=""
               maxFontSize="3.75rem"
-              className="h-16 min-w-0 flex-1 justify-end font-grotesk"
+              className="h-16 min-w-0 flex-1 justify-end"
             />
           </div>
           <p className="mt-1.5 text-right text-xs font-medium text-gray-500">
@@ -400,8 +414,10 @@ export function SwapForm({
       <div className="mt-6 border-t border-line-strong pt-6">
         <GoldButton
           id="swap-submit"
-          type="submit"
-          disabled={Boolean(problem) || loading}
+          type={addressIsProblem ? "button" : "submit"}
+          onClick={addressIsProblem ? () => setAddressOpen(true) : undefined}
+          aria-haspopup={addressIsProblem ? "dialog" : undefined}
+          disabled={(Boolean(problem) && !addressIsProblem) || loading}
           aria-live="polite"
         >
           {loading ? "Loading..." : (problem ?? "Review Swap")}

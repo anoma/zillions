@@ -57,6 +57,16 @@ describe("token picking", () => {
       tokens[2],
     ]);
   });
+
+  it("matches each word against symbol or network", () => {
+    expect(tokens.filter((t) => matchesToken(t, "usd arbitrum"))).toEqual([
+      tokens[2],
+    ]);
+    expect(tokens.filter((t) => matchesToken(t, " sol usdc "))).toEqual([
+      tokens[0],
+    ]);
+    expect(tokens.filter((t) => matchesToken(t, "eth sol"))).toEqual([]);
+  });
 });
 
 describe("quoteErrorMessage", () => {

@@ -138,26 +138,30 @@ function SwapRoute() {
 
     return (
       <>
-        <SwapForm
-          onSubmit={onGetQuote}
-          setFromToken={setFromToken}
-          setToToken={setToToken}
-          fromToken={fromToken}
-          toToken={toToken}
-          isOutbound={isOutbound}
-          setIsOutbound={setIsOutbound}
-          fromAmount={fromAmount}
-          setFromAmount={setFromAmount}
-          refundAddress={refundAddress}
-          setRefundAddress={setRefundAddress}
-          slippage={slippage}
-          setSlippage={setSlippage}
-          error={error}
-          setError={setError}
-          recipientAddress={recipientAddress}
-          setRecipientAddress={setRecipientAddress}
-          loading={reviewing && !quoteResponse}
-        />
+        {/* Editing the form refetches the quote under review, which could
+            swap the deposit address after the user already paid the old one. */}
+        <div inert={reviewing}>
+          <SwapForm
+            onSubmit={onGetQuote}
+            setFromToken={setFromToken}
+            setToToken={setToToken}
+            fromToken={fromToken}
+            toToken={toToken}
+            isOutbound={isOutbound}
+            setIsOutbound={setIsOutbound}
+            fromAmount={fromAmount}
+            setFromAmount={setFromAmount}
+            refundAddress={refundAddress}
+            setRefundAddress={setRefundAddress}
+            slippage={slippage}
+            setSlippage={setSlippage}
+            error={error}
+            setError={setError}
+            recipientAddress={recipientAddress}
+            setRecipientAddress={setRecipientAddress}
+            loading={reviewing && !quoteResponse}
+          />
+        </div>
         {reviewing && (
           <QuoteReview
             fromToken={fromToken}

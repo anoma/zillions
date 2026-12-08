@@ -111,7 +111,6 @@ export function hasPrice(t: TokenResponse): boolean {
  */
 export const QUOTE_REVIEW_MS = 5 * 60 * 1000;
 
-
 /**
  * The conversion fee in the from token's atomic units: the difference between
  * the US dollar values of the input and output amounts.
@@ -206,19 +205,26 @@ export function tokenBlockchains(tokens: TokenResponse[]) {
 }
 
 /**
- * Whether a token is on `blockchain` (any, when undefined) and its symbol or
- * blockchain name contains `query`, ignoring case.
+ * Whether a token is on `blockchain` (any, when undefined) and each word of
+ * `query` is in its symbol, blockchain name or blockchain id, ignoring case:
+ * "usdc arb" finds USDC on Arbitrum.
  */
 export function matchesToken(
   token: TokenResponse,
   query: string,
   blockchain?: string,
 ) {
-  const q = query.trim().toLowerCase();
+  const haystack = [
+    token.symbol,
+    blockchainName(token.blockchain),
+    token.blockchain,
+  ].map((s) => s.toLowerCase());
   return (
     (blockchain === undefined || token.blockchain === blockchain) &&
-    (token.symbol.toLowerCase().includes(q) ||
-      blockchainName(token.blockchain).toLowerCase().includes(q))
+    query
+      .toLowerCase()
+      .split(/\s+/)
+      .every((word) => haystack.some((s) => s.includes(word)))
   );
 }
 
