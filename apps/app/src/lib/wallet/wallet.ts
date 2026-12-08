@@ -106,10 +106,11 @@ const FINAL_SWAP_STATUSES = new Set<GetExecutionStatusResponse.status>([
 ]);
 
 /**
- * A swap's status as history shows it, the way it goes, and the number of times
- * it's been queried.
+ * A swap's status as history shows it, the deposit address it was recorded
+ * under, the way it goes, and the number of times it's been queried.
  */
 export type SwapStatus = GetExecutionStatusResponse & {
+  depositAddress: string;
   outbound: boolean;
   queries: number;
 };
@@ -160,10 +161,13 @@ export function isStatusTracked(swap: SwapStatus): boolean {
  */
 function withLocalHashes(
   status: GetExecutionStatusResponse,
-  local: TransactionDetails[],
-  outbound: boolean,
-  queries: number,
-) {
+  {
+    depositAddress,
+    originChainTxHashes: local,
+    outbound,
+    queries = 0,
+  }: StoredSwap,
+): SwapStatus {
   const reported = status.swapDetails?.originChainTxHashes ?? [];
   const known = new Set(reported.map(({ hash }) => hash));
   return {
@@ -175,6 +179,7 @@ function withLocalHashes(
         ...local.filter(({ hash }) => !known.has(hash)),
       ],
     },
+    depositAddress,
     outbound,
     queries,
   };
@@ -717,14 +722,7 @@ export class Wallet {
           if (swap.status?.status !== before || swap.queries % 10 === 0)
             settled = true;
         }
-        return swap.status
-          ? withLocalHashes(
-              swap.status,
-              swap.originChainTxHashes,
-              swap.outbound,
-              swap.queries ?? 0,
-            )
-          : null;
+        return swap.status ? withLocalHashes(swap.status, swap) : null;
       }),
     );
     if (settled) this.#save();
@@ -925,6 +923,13 @@ export class Wallet {
     this.#save();
     this.#emitProgress();
     return { txid, expiryHeight, timestamp };
+  };
+
+  /** The shielded pools the account's viewing key names: none for a transparent-only one. */
+  pools = async () => {
+    await this.#seed();
+    invariant(this.#info, "The wallet has no account info");
+    return this.#info.pools;
   };
 
   /** The next internal address, shown nowhere; see `nextInternalAddress` for when it's null. */

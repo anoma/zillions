@@ -7,11 +7,14 @@ import { twMerge } from "tailwind-merge";
  */
 export function FormPage({
   title,
+  before,
   onSubmit,
   className,
   children,
 }: {
-  title: string;
+  title: ReactNode;
+  /** Placed ahead of the title, e.g. a back button positioned over the column. */
+  before?: ReactNode;
   onSubmit?: () => void;
   /** For a page whose column isn't the usual width. */
   className?: string;
@@ -26,7 +29,7 @@ export function FormPage({
         aria-labelledby={titleId}
         // Isolated so ActionButton's fill, painted at z-index -1, stays above the card.
         className={twMerge(
-          "isolate mx-auto max-w-120 flex flex-col gap-4",
+          "relative isolate mx-auto max-w-120 flex flex-col gap-7",
           className,
         )}
         onSubmit={
@@ -37,6 +40,7 @@ export function FormPage({
           })
         }
       >
+        {before}
         <h1
           id={titleId}
           className="text-center text-lg font-semibold tracking-tight"

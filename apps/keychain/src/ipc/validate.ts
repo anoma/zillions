@@ -111,7 +111,8 @@ const isDeviceSignTxOrNull = (v: unknown): v is DeviceSignTx | null =>
   (isRecord(v) &&
     typeof v.device === "string" &&
     typeof v.pczt === "string" &&
-    typeof v.hdIndex === "number");
+    typeof v.hdIndex === "number" &&
+    typeof v.viewingKey === "string");
 
 const isPcztSummary = (v: unknown): v is PcztSummary =>
   isRecord(v) &&

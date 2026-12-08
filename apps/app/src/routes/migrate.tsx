@@ -1,17 +1,19 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { PageLoader } from "../components/PageLoader";
 import { TransactionReceipt } from "../components/TransactionReceipt";
-import { FormError, SubmitProgress } from "../components/TransferForm";
+import { FormError } from "../components/transfer/FormError";
+import { SubmitProgress } from "../components/transfer/SubmitProgress";
 import { ActionButton } from "../components/ui/ActionButton";
+import { submitButtonClassName } from "../components/ui/utils";
 import { ZecValue } from "../components/ZecValue";
 import { useFreshAddress } from "../hooks/useAddresses";
 import { useGetBalance } from "../hooks/useGetBalance";
 import { migrationQuery, useMigration } from "../hooks/useMigration";
 import { planProblem, useSend, useSendPlan } from "../hooks/useSend";
-import { useWallet } from "../hooks/useWallet";
+import { useTransparentOnly, useWallet } from "../hooks/useWallet";
 import { SpinnerIcon } from "../icons/SpinnerIcon";
 import {
   clockAt,
@@ -46,6 +48,7 @@ const NYM_VPN = "https://nym.com/blog/nymvpn-free-for-zcash-ironwood";
 function MigrateRoute() {
   const balance = useGetBalance();
   const status = useMigration();
+  const transparentOnly = useTransparentOnly();
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<Mode>("private");
   const [step, setStep] = useState<Screen>("choose");
@@ -69,7 +72,9 @@ function MigrateRoute() {
         balance.data?.orchardBalance.toString(),
       ],
       queryFn: () => wallet.planMigration(),
-      enabled: step === "choose" || (mode === "private" && step === "review"),
+      enabled:
+        transparentOnly === false &&
+        (step === "choose" || (mode === "private" && step === "review")),
       // Each run draws a new order and timing: keep the one on screen.
       staleTime: Infinity,
     }),
@@ -81,6 +86,12 @@ function MigrateRoute() {
   if (balance.isPending || status.isPending) return <PageLoader />;
   if (status.data) return <MigrationSteps status={status.data} />;
   const orchard = balance.data?.orchardBalance ?? 0n;
+
+  // A transparent-only account (a Trezor's) holds no shielded funds to move;
+  // home's migration prompt never links here, and a deep link lands home.
+  // Until the keychain answers, there's nothing to show yet.
+  if (transparentOnly === undefined) return <PageLoader />;
+  if (transparentOnly) return <Navigate to="/" replace />;
 
   const steps: Screen[] =
     mode === "private"
@@ -696,8 +707,8 @@ function Primary({
 }) {
   return (
     <ActionButton
-      size="lg"
-      className="mt-6 w-full"
+      size="md"
+      className={twMerge(submitButtonClassName, "mt-6")}
       backgroundColor="black"
       textColor="white"
       onClick={onClick}

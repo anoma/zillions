@@ -22,6 +22,12 @@ wasm-opt = ["-O4"]
 opt-level = 3
 lto = true
 
+# Proving and signing dominate the tests: at dev's opt-level 0 they take
+# minutes each. Optimize dependencies once; the crate itself stays quick
+# to rebuild.
+[profile.dev.package."*"]
+opt-level = 3
+
 [dependencies]
 wasm-bindgen = "0.2"
 serde = { version = "1", features = ["derive"] }
@@ -35,6 +41,8 @@ zeroize = "1"
 blake2b_simd = "1"
 # Decodes the new server's binary chunk header; records are sliced by hand.
 postcard = { version = "1", default-features = false }
+# A device's account xpub, whose payload is its account key.
+base58 = "0.2"
 
 # The Zakura stack (github.com/zakura-core/common, /wallet-libraries): the
 # librustzcash crates forked onto Zakura's faster crypto. Every library target
@@ -111,5 +119,7 @@ postcard = { version = "1", default-features = false, features = ["alloc"] }
 # crates.io releases with one change each, unpacked by ./patch-crates.sh;
 # see patches/README.md.
 [patch.crates-io]
+zakura-address = { path = "patched/zakura-address-5.4.0" }
+zakura-keys = { path = "patched/zakura-keys-5.4.0" }
 zakura-pasta-curves = { path = "patched/zakura-pasta-curves-5.4.0" }
 zakura-bls12-381 = { path = "patched/zakura-bls12-381-5.4.0" }

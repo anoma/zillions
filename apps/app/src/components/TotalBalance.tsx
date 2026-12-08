@@ -1,16 +1,25 @@
 import { twMerge } from "tailwind-merge";
 import { useGetBalance } from "../hooks/useGetBalance";
+import { useTransparentOnly } from "../hooks/useWallet";
+import { ArrowDownIcon } from "../icons/ArrowDownIcon";
+import { ArrowUpIcon } from "../icons/ArrowUpIcon";
 import { fitFontSize, zatoshiToZec } from "../lib/utils";
 import { PageError } from "./PageError";
 import { PageLoader } from "./PageLoader";
+import { Tooltip } from "./Tooltip";
 import { ActionButton } from "./ui/ActionButton";
 import { sectionLabelClassName } from "./ui/utils";
 import { ZecValue } from "./ZecValue";
 
+const quickActionClassName =
+  "w-56 h-9.5 py-0 text-[15px] tracking-[0.015em] max-sm:flex-1";
+
 export function TotalBalance() {
   const balance = useGetBalance();
+  const transparentOnly = useTransparentOnly();
 
-  if (balance.isPending) {
+  // Which pools the account has decides the split below: wait for the answer.
+  if (balance.isPending || transparentOnly === undefined) {
     return <PageLoader />;
   }
 
@@ -43,20 +52,23 @@ export function TotalBalance() {
               <ZecValue zat={totalBalance} />
             </div>
           </div>
-          <div className="flex gap-2 max-sm:w-full">
+          <div className="flex gap-3 max-sm:w-full">
             <ActionButton
               href="/send"
               size="sm"
-              className="w-36 max-sm:flex-1"
-              backgroundColor="gold-button"
+              className={quickActionClassName}
+              backgroundColor="black"
+              textColor="surface"
+              icon={<ArrowUpIcon aria-hidden="true" className="size-5" />}
             >
               Send
             </ActionButton>
             <ActionButton
               href="/receive"
               size="sm"
-              className="w-36 max-sm:flex-1"
+              className={quickActionClassName}
               outlineColor="black"
+              icon={<ArrowDownIcon aria-hidden="true" className="size-5" />}
             >
               Receive
             </ActionButton>
@@ -80,13 +92,26 @@ export function TotalBalance() {
               label="Shielded"
               zat={shieldedBalance}
               dotClassName="bg-gold"
-              action={{ href: "/unshield", label: "Unshield" }}
+              action={
+                transparentOnly
+                  ? undefined
+                  : { href: "/unshield", label: "Unshield" }
+              }
+              unavailable={
+                transparentOnly
+                  ? "This account's keys are transparent-only: you might have shielded funds, but they can't be synced here."
+                  : undefined
+              }
             />
             <PoolBalance
               label="Transparent"
               zat={transparentBalance}
               dotClassName="bg-black/10 dark:bg-black/25"
-              action={{ href: "/shield", label: "Shield" }}
+              action={
+                transparentOnly
+                  ? undefined
+                  : { href: "/shield", label: "Shield" }
+              }
             />
           </div>
         </div>
@@ -100,11 +125,14 @@ function PoolBalance({
   zat,
   dotClassName,
   action,
+  unavailable,
 }: {
   label: string;
   zat: bigint;
   dotClassName: string;
-  action: { href: string; label: string };
+  action?: { href: string; label: string };
+  /** Why the balance can't be read: shown in place of it, as "N/A". */
+  unavailable?: string;
 }) {
   return (
     <div>
@@ -116,8 +144,17 @@ function PoolBalance({
         {label}
       </h3>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <ZecValue zat={zat} className="text-xl xl:text-2xl" />
-        {zat > 0n && (
+        {unavailable ? (
+          <Tooltip
+            content={unavailable}
+            className="z-10 w-72 px-3 py-2 font-normal"
+          >
+            <span className="text-xl xl:text-2xl text-gray-600">N/A</span>
+          </Tooltip>
+        ) : (
+          <ZecValue zat={zat} className="text-xl xl:text-2xl" />
+        )}
+        {!unavailable && action && zat > 0n && (
           <ActionButton href={action.href} size="xs" outlineColor="black">
             {action.label}
           </ActionButton>

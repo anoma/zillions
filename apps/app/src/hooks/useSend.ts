@@ -20,6 +20,47 @@ import { useInvalidateOnSync } from "./useInvalidateOnSync";
 import { useSubmitStage } from "./useSubmitStage";
 import { useWallet } from "./useWallet";
 
+/** The most `from` can send to `to` after fees; one query, shared by every caller asking the same. */
+const maxSendQuery = (
+  wallet: ReturnType<typeof useWallet>,
+  { from, to, memo, transparentReceiver }: Omit<SendRequest, "amount">,
+  enabled: boolean,
+) =>
+  queryOptions({
+    queryKey: [
+      "maxSend",
+      wallet.id,
+      from,
+      to,
+      memo,
+      transparentReceiver ?? false,
+    ],
+    queryFn: () =>
+      wallet.maxSend({ from, to, amount: 0n, memo, transparentReceiver }),
+    enabled: enabled && Boolean(to),
+    retry: false,
+  });
+
+/** What Max would fill in right now: the balance less the fee, to `to`. */
+export function useMaxSend(send: Omit<SendRequest, "amount">) {
+  const wallet = useWallet();
+  useInvalidateOnSync({ queryKey: ["maxSend", wallet.id] });
+  const to = useDebouncedValue(send.to);
+  const memo = useDebouncedValue(send.memo);
+  return useQuery(
+    maxSendQuery(
+      wallet,
+      {
+        from: send.from,
+        to,
+        memo,
+        transparentReceiver: send.transparentReceiver,
+      },
+      true,
+    ),
+  );
+}
+
 /**
  * The plan for `send` as the form changes; its fee is the one that will be
  * paid, and with `max` the plan picks the amount. `extra` is funded on top of
@@ -27,7 +68,7 @@ import { useWallet } from "./useWallet";
  * user short, is the most they can send instead and that plan's fee once known.
  */
 export function useSendPlan(
-  { from, to, amount, memo }: SendRequest,
+  { from, to, amount, memo, transparentReceiver }: SendRequest,
   max: boolean,
   extra = 0n,
 ) {
@@ -48,9 +89,16 @@ export function useSendPlan(
         debouncedTo,
         amount.toString(),
         debouncedMemo,
+        transparentReceiver ?? false,
       ],
       queryFn: () =>
-        wallet.planSend({ from, to: debouncedTo, amount, memo: debouncedMemo }),
+        wallet.planSend({
+          from,
+          to: debouncedTo,
+          amount,
+          memo: debouncedMemo,
+          transparentReceiver,
+        }),
       enabled: enabled && Boolean(debouncedTo) && amount > 0n,
       retry: false,
     });
@@ -59,18 +107,11 @@ export function useSendPlan(
   // A typed amount that fails may be more than the source can cover.
   const short = !max && typed.isError;
   const maxAmount = useQuery(
-    queryOptions({
-      queryKey: ["maxSend", wallet.id, from, debouncedTo, debouncedMemo],
-      queryFn: () =>
-        wallet.maxSend({
-          from,
-          to: debouncedTo,
-          amount: 0n,
-          memo: debouncedMemo,
-        }),
-      enabled: (max || short) && Boolean(debouncedTo),
-      retry: false,
-    }),
+    maxSendQuery(
+      wallet,
+      { from, to: debouncedTo, memo: debouncedMemo, transparentReceiver },
+      max || short,
+    ),
   );
   const atMax = useQuery(planOf(maxAmount.data ?? 0n, max || short));
   const ceilingAmount = ceilingOf({

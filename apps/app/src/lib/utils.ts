@@ -33,7 +33,7 @@ export function clockAt(tip: number, height: number) {
 
 /**
  * CSS font size that fits `chars` characters in the nearest `@container`,
- * never above `max`. 0.65em is Montserrat's widest digit.
+ * never above `max`. 0.65em covers Space Grotesk's widest digit (0.645em).
  */
 export function fitFontSize(chars: number, max: string) {
   return `min(${max}, 100cqw / ${(Math.max(chars, 1) * 0.65).toFixed(2)})`;
@@ -247,4 +247,28 @@ export function transactionValue(
         : "";
 
   return { signal, value };
+}
+
+export function abbreviateString(str: string, maxLength: number) {
+  return str.length > maxLength ? `${str.slice(0, maxLength)}...` : str;
+}
+
+/** A whole-dollar string, as "$1,234.50". */
+export function formatUsd(whole: string) {
+  return Number(whole).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+  });
+}
+
+/** A token amount for reading, to 6 significant digits. */
+export function formatAmount(whole: string) {
+  return Number(whole).toLocaleString("en-US", {
+    maximumSignificantDigits: 6,
+  });
+}
+
+/** What `whole` units at `price` dollars each are worth, in whole dollars. */
+export function usdValue(whole: string, price: number) {
+  return String(Number(whole) * price);
 }

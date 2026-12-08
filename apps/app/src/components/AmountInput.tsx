@@ -73,7 +73,7 @@ export function AmountInput({
             {...props}
           />
         </span>
-        <AmountUnit unit={unit} />
+        {unit && <AmountUnit unit={unit} />}
       </div>
     </div>
   );
@@ -83,10 +83,12 @@ export function AmountInput({
 export function AmountDisplay({
   value,
   className,
+  maxFontSize = "4.5rem",
   unit = "ZEC",
 }: {
   value: string;
   className?: string;
+  maxFontSize?: string;
   unit?: string;
 }) {
   return (
@@ -99,11 +101,11 @@ export function AmountDisplay({
       <span
         className="flex items-baseline leading-none font-medium"
         style={{
-          fontSize: fitFontSize(value.length + 2, "4.5rem"),
+          fontSize: fitFontSize(value.length + 2, maxFontSize),
         }}
       >
         {value}
-        <AmountUnit unit={unit} />
+        {unit && <AmountUnit unit={unit} />}
       </span>
     </div>
   );

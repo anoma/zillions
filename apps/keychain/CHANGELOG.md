@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.16.0](https://github.com/anoma/zillions/compare/zillions-keychain-v0.15.0...zillions-keychain-v0.16.0) (2026-12-08)
+
+
+### Features
+
+* Trezor hardware wallet support ([#242](https://github.com/anoma/zillions/issues/242)) ([5967c09](https://github.com/anoma/zillions/commit/5967c09a285294c6e832b0d0e2b01515b4d3fa87))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zillions/zcore bumped to 0.2.0
+
 ## [0.15.0](https://github.com/anoma/zillions/compare/zillions-keychain-v0.14.0...zillions-keychain-v0.15.0) (2026-11-27)
 
 

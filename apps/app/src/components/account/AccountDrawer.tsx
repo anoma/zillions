@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
-import { GoX } from "react-icons/go";
 import { twMerge } from "tailwind-merge";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { ExitIcon } from "../../icons/ExitIcon";
 import { keychain } from "../../lib/keychain/keychain";
 import { SyncIndicator } from "../SyncIndicator";
 import { ActionButton } from "../ui/ActionButton";
+import { CloseButton } from "../ui/CloseButton";
 import { AccountSwitcher } from "./AccountSwitcher";
 import { AddressCard } from "./AddressCard";
 
@@ -14,11 +15,7 @@ export function AccountDrawer({ onClose }: { onClose: () => void }) {
   const [closing, setClosing] = useState(false);
   const close = () => setClosing(true);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setClosing(true);
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  useEscapeKey(close);
 
   return createPortal(
     <div className="fixed inset-0 z-50">
@@ -53,13 +50,7 @@ export function AccountDrawer({ onClose }: { onClose: () => void }) {
               tooltipClassName="left-0 translate-x-0"
             />
           </div>
-          <button
-            className="size-7 grid place-items-center rounded-full border border-current transition-colors duration-300 hover:bg-gold/15 cursor-pointer"
-            aria-label="Close"
-            onClick={close}
-          >
-            <GoX className="size-4" />
-          </button>
+          <CloseButton onClick={close} className="size-7 border-current" />
         </div>
         <div className="flex-1 flex flex-col gap-8 px-8 pt-6 pb-8">
           <AccountSwitcher />

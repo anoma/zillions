@@ -1,5 +1,5 @@
 import { twMerge } from "tailwind-merge";
-import { useAddressKind } from "../hooks/useAddresses";
+import { usePartyPool } from "../hooks/usePartyPool";
 import { shortenAddress } from "../lib/utils";
 import type { Party } from "../lib/wallet/types";
 import { CopyToClipboardControl } from "./CopyToClipboardControl";
@@ -18,8 +18,7 @@ export function AddressBadge({
 }) {
   const address = "address" in party ? party.address : undefined;
   const more = "more" in party && party.more ? ` +${party.more.length}` : "";
-  const kind = useAddressKind(address);
-  const pool = "pool" in party ? party.pool : kind;
+  const pool = usePartyPool(party);
   // The same dots as the balance card's pool legend.
   const dot = !pill && (
     <span
@@ -34,10 +33,9 @@ export function AddressBadge({
     "flex items-center gap-2 text-sm font-medium whitespace-nowrap",
     pill &&
       twMerge(
-        "h-12 justify-center rounded-full text-base",
-        pool === "transparent"
-          ? "border border-line bg-card"
-          : "bg-gold text-on-gold",
+        // Stays dark in dark mode too, where `black` is the light ink.
+        "h-11 justify-center rounded-[10px] text-[15px] tracking-[0.015em] bg-black dark:bg-line-strong",
+        pool === "transparent" ? "text-surface dark:text-black" : "text-gold",
       ),
     className,
   );

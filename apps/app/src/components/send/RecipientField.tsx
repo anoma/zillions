@@ -58,7 +58,7 @@ export function RecipientField({
           className={twMerge(
             inputClassName,
             // 16px on phones: iOS zooms into any smaller field on focus.
-            "h-11 text-base sm:text-sm text-ellipsis",
+            "h-13 text-base sm:text-sm text-ellipsis",
             !value && canPaste && "pr-20",
             tone === "transparent" &&
               "border-black hover:border-black focus:border-black",

@@ -14,6 +14,8 @@ ignoredBuiltDependencies:
 # `catalog:` so the app, the keychain and the test dapp can't drift apart.
 catalog:
   "@fontsource-variable/montserrat": 5.3.0
+  "@fontsource-variable/space-grotesk": 5.3.0
+  "@fontsource/montaga": 5.3.0
   "@tailwindcss/vite": 4.3.5
   "@types/node": 26.6.6
   "@types/react": 19.3.0

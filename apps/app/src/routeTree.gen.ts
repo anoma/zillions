@@ -20,6 +20,7 @@ import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as UnshieldRouteImport } from './routes/unshield'
 import { Route as VoteRouteImport } from './routes/vote'
+import { Route as SwaptxIdRouteImport } from './routes/swaptx.$id'
 import { Route as TxIdRouteImport } from './routes/tx.$id'
 import { Route as VoteRoundIdProposalIdRouteImport } from './routes/vote_.$roundId.$proposalId'
 import { Route as VoteRoundIdBallotRouteImport } from './routes/vote_.$roundId.ballot'
@@ -80,6 +81,11 @@ const VoteRoute = VoteRouteImport.update({
   path: '/vote',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SwaptxIdRoute = SwaptxIdRouteImport.update({
+  id: '/swaptx/$id',
+  path: '/swaptx/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TxIdRoute = TxIdRouteImport.update({
   id: '/tx/$id',
   path: '/tx/$id',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
   '/vote': typeof VoteRoute
+  '/swaptx/$id': typeof SwaptxIdRoute
   '/tx/$id': typeof TxIdRoute
   '/vote/$roundId/$proposalId': typeof VoteRoundIdProposalIdRoute
   '/vote/$roundId/ballot': typeof VoteRoundIdBallotRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
   '/vote': typeof VoteRoute
+  '/swaptx/$id': typeof SwaptxIdRoute
   '/tx/$id': typeof TxIdRoute
   '/vote/$roundId/$proposalId': typeof VoteRoundIdProposalIdRoute
   '/vote/$roundId/ballot': typeof VoteRoundIdBallotRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/transactions': typeof TransactionsRoute
   '/unshield': typeof UnshieldRoute
   '/vote': typeof VoteRoute
+  '/swaptx/$id': typeof SwaptxIdRoute
   '/tx/$id': typeof TxIdRoute
   '/vote_/$roundId/$proposalId': typeof VoteRoundIdProposalIdRoute
   '/vote_/$roundId/ballot': typeof VoteRoundIdBallotRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/transactions'
     | '/unshield'
     | '/vote'
+    | '/swaptx/$id'
     | '/tx/$id'
     | '/vote/$roundId/$proposalId'
     | '/vote/$roundId/ballot'
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/transactions'
     | '/unshield'
     | '/vote'
+    | '/swaptx/$id'
     | '/tx/$id'
     | '/vote/$roundId/$proposalId'
     | '/vote/$roundId/ballot'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/transactions'
     | '/unshield'
     | '/vote'
+    | '/swaptx/$id'
     | '/tx/$id'
     | '/vote_/$roundId/$proposalId'
     | '/vote_/$roundId/ballot'
@@ -219,6 +231,7 @@ export interface RootRouteChildren {
   TransactionsRoute: typeof TransactionsRoute
   UnshieldRoute: typeof UnshieldRoute
   VoteRoute: typeof VoteRoute
+  SwaptxIdRoute: typeof SwaptxIdRoute
   TxIdRoute: typeof TxIdRoute
   VoteRoundIdProposalIdRoute: typeof VoteRoundIdProposalIdRoute
   VoteRoundIdBallotRoute: typeof VoteRoundIdBallotRoute
@@ -304,6 +317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VoteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/swaptx/$id': {
+      id: '/swaptx/$id'
+      path: '/swaptx/$id'
+      fullPath: '/swaptx/$id'
+      preLoaderRoute: typeof SwaptxIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tx/$id': {
       id: '/tx/$id'
       path: '/tx/$id'
@@ -347,6 +367,7 @@ const rootRouteChildren: RootRouteChildren = {
   TransactionsRoute: TransactionsRoute,
   UnshieldRoute: UnshieldRoute,
   VoteRoute: VoteRoute,
+  SwaptxIdRoute: SwaptxIdRoute,
   TxIdRoute: TxIdRoute,
   VoteRoundIdProposalIdRoute: VoteRoundIdProposalIdRoute,
   VoteRoundIdBallotRoute: VoteRoundIdBallotRoute,

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FormPage } from "../components/FormPage";
 import { FeeRow, PlannedFee } from "../components/PlannedFee";
+import { AvailableBalance } from "../components/send/AvailableBalance";
 import { MemoField } from "../components/send/MemoField";
 import { PaymentLinkCreated } from "../components/send/PaymentLinkCreated";
 import { PaymentLinkFields } from "../components/send/PaymentLinkFields";
@@ -10,15 +11,17 @@ import { PrivacyNotice } from "../components/send/PrivacyNotice";
 import { RecipientField } from "../components/send/RecipientField";
 import { ShieldedTransparentToggle } from "../components/ShieldedTransparentToggle";
 import { TransactionReceipt } from "../components/TransactionReceipt";
+import { AmountField } from "../components/transfer/AmountField";
+import { Breakdown } from "../components/transfer/Breakdown";
+import { FormCard } from "../components/transfer/FormCard";
+import { type Problem } from "../components/transfer/problem";
+import { SubmitBlock } from "../components/transfer/SubmitBlock";
+import { useAccount } from "../hooks/useAccount";
 import {
-  AmountField,
-  BalanceWithMax,
-  Breakdown,
-  FormCard,
-  type Problem,
-  SubmitBlock,
-} from "../components/TransferForm";
-import { useAddressKind, useFreshAddress } from "../hooks/useAddresses";
+  useAddressKind,
+  useFreshAddress,
+  useTransparentReceiver,
+} from "../hooks/useAddresses";
 import { useAmountField } from "../hooks/useAmountField";
 import { useConfirming } from "../hooks/useConfirming";
 import { useGetBalance } from "../hooks/useGetBalance";
@@ -26,9 +29,11 @@ import { useCreateLink, useNewLink } from "../hooks/usePaymentLink";
 import {
   planProblem,
   shieldedChangeOf,
+  useMaxSend,
   useSend,
   useSendPlan,
 } from "../hooks/useSend";
+import { useTransparentOnly } from "../hooks/useWallet";
 import { isOverBalance, planRecipient } from "../lib/amount";
 import { memoProblem } from "../lib/memo";
 import { CLAIM_FEE, DESCRIPTION_BYTES } from "../lib/paymentLink";
@@ -43,7 +48,10 @@ type Planned = ReturnType<typeof useSendPlan>;
 
 function SendRoute() {
   const balance = useGetBalance();
-  const [transparentFrom, setTransparentFrom] = useState(false);
+  const transparentOnly = useTransparentOnly();
+  const [preferTransparentFrom, setTransparentFrom] = useState(false);
+  // A transparent-only account (a Trezor's) pays from transparent only.
+  const transparentFrom = transparentOnly === true || preferTransparentFrom;
   const amountField = useAmountField();
   const [isPaymentLink, setIsPaymentLink] = useState(false);
   const [to, setTo] = useState("");
@@ -56,10 +64,23 @@ function SendRoute() {
 
   const from = transparentFrom ? "transparent" : "shielded";
   const toKind = useAddressKind(to);
-  const transparentTo = !isPaymentLink && toKind === "transparent";
+  // A unified address may carry a transparent receiver to pay instead of its
+  // shielded ones — what a transparent-only account's keys need.
+  const transparentReceiver = useTransparentReceiver(
+    isPaymentLink ? undefined : to,
+  );
+  const hasTransparentReceiver = transparentReceiver ?? false;
+  const transparentTo =
+    !isPaymentLink &&
+    (toKind === "transparent" ||
+      (transparentOnly === true && hasTransparentReceiver));
   // The fee depends on the recipient. A payment link has none, and until an
-  // address is entered our own stands in, so Max and the fee still work.
-  const standInTo = useFreshAddress() ?? "";
+  // address is entered our own stands in, so Max and the fee still work —
+  // a transparent-only account's stand-in is its own transparent address,
+  // the only fresh one it has.
+  const ownTransparent = useAccount().transparent.address;
+  const fresh = useFreshAddress();
+  const standInTo = (transparentOnly ? ownTransparent : fresh) ?? "";
   const link = useNewLink();
 
   const memoBytes = isPaymentLink ? DESCRIPTION_BYTES : undefined;
@@ -70,18 +91,21 @@ function SendRoute() {
   const { typed, isMax } = amountField;
   // A link is funded with its amount plus the claim fee.
   const extra = isPaymentLink ? CLAIM_FEE : 0n;
+  const recipient = (max: boolean) =>
+    planRecipient({
+      to,
+      valid: Boolean(toKind),
+      isMax: max,
+      isPaymentLink,
+      standIn: (isPaymentLink && link?.address) || standInTo,
+    });
   const planned = useSendPlan(
     {
       from,
-      to: planRecipient({
-        to,
-        valid: Boolean(toKind),
-        isMax,
-        isPaymentLink,
-        standIn: (isPaymentLink && link?.address) || standInTo,
-      }),
+      to: recipient(isMax),
       amount: typed > 0n ? typed + extra : typed,
       memo,
+      transparentReceiver: transparentOnly,
     },
     isMax,
     extra,
@@ -92,6 +116,19 @@ function SendRoute() {
   const most =
     maxAmount.data ?? (maxAmount.isError && waiting ? 0n : undefined);
   const amount = isMax ? withoutExtra((most ?? 0n) + waiting, extra) : typed;
+  // What Max fills in, worked out before it's clicked so the label shows the same.
+  const maxSend = useMaxSend({
+    from,
+    to: recipient(true),
+    memo,
+    transparentReceiver: transparentOnly,
+  });
+  // null: the fee couldn't be worked out, so there's no amount to offer.
+  const sendable = maxSend.isError
+    ? null
+    : maxSend.data === undefined
+      ? undefined
+      : withoutExtra(maxSend.data + waiting, extra);
   const send = useSend();
   const createLink = useCreateLink(send);
 
@@ -105,7 +142,22 @@ function SendRoute() {
 
   const hold = useConfirming(confirming, overBalance);
 
+  // A transparent-only account (a Trezor's) pays transparent addresses only:
+  // the device's firmware signs transparent bundles alone, so a payment
+  // link — which pays a shielded one-time address — and a recipient with no
+  // transparent receiver can't go. Blocked at the button, so no ceremony
+  // runs into the signing refusal.
+  const blocked =
+    transparentOnly === true &&
+    (isPaymentLink || (toKind === "shielded" && transparentReceiver === false));
+  const blockedMessage = "Trezor devices can only pay transparent addresses.";
+
   const onSubmit = () => {
+    if (blocked) {
+      setProblem({ field: "to", message: blockedMessage });
+      toRef.current?.focus();
+      return;
+    }
     const found = submitProblem({
       amount,
       missing: amountField.missing,
@@ -163,7 +215,12 @@ function SendRoute() {
     hold.reset();
   };
   const amountError = amountErrorOf(problem, overBalance, confirming, planned);
-  const toError = problem?.field === "to" ? problem.message : undefined;
+  const toError =
+    problem?.field === "to"
+      ? problem.message
+      : blocked
+        ? blockedMessage
+        : undefined;
   const formError = formErrorOf(
     problem,
     overBalance || confirming,
@@ -179,7 +236,7 @@ function SendRoute() {
 
   return (
     <FormPage title="Send" onSubmit={onSubmit}>
-      <FormCard heading="Pay from" htmlFor="send-from">
+      {transparentOnly === false && (
         <ShieldedTransparentToggle
           id="send-from"
           label="Pay from"
@@ -189,20 +246,20 @@ function SendRoute() {
             clear();
           }}
         />
-      </FormCard>
+      )}
 
       <FormCard
         heading="Amount"
         htmlFor="send-amount"
+        className="gap-6"
         aside={
           <div id="send-available">
-            <BalanceWithMax
-              balance={balance.data?.[from].balance ?? 0n}
+            <AvailableBalance
+              amount={sendable}
               waiting={waiting}
               pool={from}
-              isMax={isMax}
-              onToggleMax={() => {
-                amountField.toggleMax();
+              onMax={() => {
+                if (!isMax) amountField.toggleMax();
                 clear();
               }}
             />
@@ -227,13 +284,15 @@ function SendRoute() {
         heading="To"
         htmlFor={isPaymentLink ? undefined : "send-to-address"}
         aside={
-          <PaymentLinkToggle
-            active={isPaymentLink}
-            onChange={(value) => {
-              setIsPaymentLink(value);
-              clear();
-            }}
-          />
+          transparentOnly === false && (
+            <PaymentLinkToggle
+              active={isPaymentLink}
+              onChange={(value) => {
+                setIsPaymentLink(value);
+                clear();
+              }}
+            />
+          )
         }
       >
         {isPaymentLink ? (
@@ -266,7 +325,11 @@ function SendRoute() {
         />
       </FormCard>
 
-      <Breakdown total={total}>
+      <Breakdown
+        total={total}
+        // Closer to the memo than the page's section gap, as in the design.
+        className="-mt-2 gap-2 px-2.5 pt-0 border-t-0"
+      >
         <FeeRow
           label={isPaymentLink ? "Link amount" : "Amount"}
           fee={amount > 0n ? amount : undefined}
@@ -285,19 +348,22 @@ function SendRoute() {
         color={transparent ? "black" : "gold-button"}
         stages={send.stages}
         error={formError}
+        blocked={blocked ? blockedMessage : undefined}
         confirming={{
           ...hold,
           waiting,
           verb: isPaymentLink ? "create the link" : "send",
         }}
       >
-        <PrivacyNotice
-          transparentFrom={transparentFrom}
-          transparentTo={transparentTo}
-          shieldedChange={
-            transparentFrom ? shieldedChangeOf(planned.plan.data) : 0n
-          }
-        />
+        {(isPaymentLink || toKind) && (
+          <PrivacyNotice
+            transparentFrom={transparentFrom}
+            transparentTo={transparentTo}
+            shieldedChange={
+              transparentFrom ? shieldedChangeOf(planned.plan.data) : 0n
+            }
+          />
+        )}
       </SubmitBlock>
     </FormPage>
   );

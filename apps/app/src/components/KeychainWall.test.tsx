@@ -51,9 +51,21 @@ const renderWall = (claiming?: boolean) =>
     </QueryClientProvider>,
   );
 
-test("without a keychain it links to the extension and holds back Connect", () => {
+test("without a keychain it welcomes and links to the extension", () => {
   renderWall();
-  expect(screen.getByText("Connect Keychain")).toBeTruthy();
+  expect(screen.getByText("Your Zillions start here")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", {
+        name: "Download the keychain extension to get started",
+      })
+      .getAttribute("href"),
+  ).toBe("https://zillions.money/zillions-keychain");
+  expect(screen.queryByText("Connect Zillions Keychain")).toBeNull();
+});
+
+test("on the claim page, without a keychain, it shows the setup steps", () => {
+  renderWall(true);
   expect(
     screen
       .getByRole("link", { name: "Get the extension" })
@@ -71,13 +83,13 @@ test("only a payment link adds the claim as a third step", () => {
 });
 
 test("on the claim page the setup sits in the page's flow, with no scroll box of its own", () => {
-  const scrolls = () =>
-    screen.getByText("Connect Keychain").closest(".overflow-auto");
+  const scrolls = (title: string) =>
+    screen.getByText(title).closest(".overflow-auto");
   renderWall();
-  expect(scrolls()).toBeTruthy();
+  expect(scrolls("Your Zillions start here")).toBeTruthy();
   cleanup();
   renderWall(true);
-  expect(scrolls()).toBeNull();
+  expect(scrolls("Connect Keychain")).toBeNull();
 });
 
 test("an outdated keychain asks for a newer one", () => {
@@ -86,7 +98,7 @@ test("an outdated keychain asks for a newer one", () => {
   expect(screen.getByText("Keychain outdated")).toBeTruthy();
 });
 
-test("a keychain not yet connected connects on click", async () => {
+test("a keychain not yet connected is asked to connect on arrival", async () => {
   let connected = false;
   const zc = stubKeychain({
     isConnected: async () => connected,
@@ -95,6 +107,43 @@ test("a keychain not yet connected connects on click", async () => {
     }),
   });
   renderWall();
+  expect(await screen.findByText("Wallet for u1test")).toBeTruthy();
+  expect(zc.connect).toHaveBeenCalledOnce();
+});
+
+test("a dismissed connection window can be opened again", async () => {
+  const zc = stubKeychain({ isConnected: async () => false });
+  renderWall();
+  fireEvent.click(await screen.findByRole("button", { name: /Open it again/ }));
+  expect(zc.connect).toHaveBeenCalledTimes(2);
+});
+
+test("revoking the site waits for a click instead of opening the window again", async () => {
+  let connected = true;
+  const zc = stubKeychain({
+    isConnected: async () => connected,
+    connect: vi.fn(async () => {
+      connected = true;
+    }),
+  });
+  renderWall();
+  expect(await screen.findByText("Wallet for u1test")).toBeTruthy();
+  connected = false;
+  window.dispatchEvent(new Event(KeychainEvent.ConnectionRevoked));
+  fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+  expect(await screen.findByText("Wallet for u1test")).toBeTruthy();
+  expect(zc.connect).toHaveBeenCalledOnce();
+});
+
+test("on the claim page connecting waits for a click", async () => {
+  let connected = false;
+  const zc = stubKeychain({
+    isConnected: async () => connected,
+    connect: vi.fn(async () => {
+      connected = true;
+    }),
+  });
+  renderWall(true);
   fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
   expect(await screen.findByText("Wallet for u1test")).toBeTruthy();
   expect(zc.connect).toHaveBeenCalledOnce();
@@ -113,7 +162,7 @@ test("a locked keychain asks to unlock, not to connect", async () => {
   fireEvent.click(
     await screen.findByRole("button", { name: "Unlock your Keychain" }),
   );
-  expect(screen.queryByText("Connect Keychain")).toBeNull();
+  expect(screen.queryByText("Connect Zillions Keychain")).toBeNull();
   expect(await screen.findByText("Wallet for u1test")).toBeTruthy();
   expect(zc.connect).toHaveBeenCalledOnce();
 });
@@ -140,7 +189,7 @@ test("unlocking from the toolbar moves on from setup", async () => {
   let connected = false;
   stubKeychain({ isConnected: async () => connected });
   renderWall();
-  expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
+  expect(await screen.findByText("Connect Zillions Keychain")).toBeTruthy();
   connected = true;
   window.dispatchEvent(new Event(KeychainEvent.ExtensionUnlocked));
   expect(await screen.findByText("Wallet for u1test")).toBeTruthy();

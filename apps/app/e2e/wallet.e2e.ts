@@ -6,9 +6,8 @@ import { account, test } from "./fixtures";
 test.describe("not connected", () => {
   test.use({ connected: false });
 
-  test("connecting shows the balances", async ({ page }) => {
+  test("connecting on arrival shows the balances", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Connect" }).click();
     const balance = page.getByRole("region", { name: "Total balance" });
     await expect(balance).toContainText("0.01 ZEC");
     await expect(
@@ -70,7 +69,8 @@ test("send checks the amount and the recipient", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText("Insufficient balance");
 
   await page.getByRole("radio", { name: "Transparent" }).click();
-  await expect(page.getByText("Balance: 0.01 ZEC")).toBeVisible();
+  // The fake chain's 0.01 ZEC less the 0.00015 fee: what Max fills in.
+  await expect(page.getByText("Available: 0.00985 ZEC")).toBeVisible();
   await amount.fill("0.001");
   await submit.click();
   await expect(page.getByRole("alert")).toHaveText("Set a recipient");
@@ -78,6 +78,9 @@ test("send checks the amount and the recipient", async ({ page }) => {
   await page.getByRole("textbox", { name: "To" }).fill("not-an-address");
   await submit.click();
   await expect(page.getByRole("alert")).toHaveText("Not a valid Zcash address");
+
+  await page.getByRole("button", { name: /^Use all of it/ }).click();
+  await expect(amount).toHaveValue("0.00985");
 });
 
 test("shield hands the keychain its plan and stops at a refused approval", async ({

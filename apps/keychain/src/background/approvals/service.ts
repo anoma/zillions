@@ -592,7 +592,13 @@ export class ApprovalsService {
         weight: weight.toString(),
         choices: props.choices.filter((c) => !voted.has(c.proposal)),
         earlier: voted.size,
-        device: device && { ...device, pczt: challenge },
+        device: device && {
+          device: device.device,
+          pczt: challenge,
+          hdIndex: device.hdIndex,
+          viewingKey: device.ufvk,
+          credentialId: device.credentialId,
+        },
       });
       let deviceData: string | undefined;
       try {
@@ -808,6 +814,7 @@ export class ApprovalsService {
           device: device.device,
           pczt: pending.pczt,
           hdIndex: device.hdIndex,
+          viewingKey: device.ufvk,
           credentialId: device.credentialId,
         }
       : null;

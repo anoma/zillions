@@ -1,19 +1,17 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { FeeRow } from "./PlannedFee";
-import {
-  AmountField,
-  BalanceWithMax,
-  SubmitBlock,
-  SubmitProgress,
-} from "./TransferForm";
+import { FeeRow } from "../PlannedFee";
+import { AmountField } from "./AmountField";
+import { BalanceWithMax } from "./BalanceWithMax";
+import { SubmitBlock } from "./SubmitBlock";
+import { SubmitProgress } from "./SubmitProgress";
 
-vi.mock("../hooks/useConfirming", async (actual) => ({
-  ...(await actual<typeof import("../hooks/useConfirming")>()),
+vi.mock("../../hooks/useConfirming", async (actual) => ({
+  ...(await actual<typeof import("../../hooks/useConfirming")>()),
   useReadyIn: () => 84_000,
 }));
-const { countdown } = await import("../hooks/usePendingProgress");
+const { countdown } = await import("../../hooks/usePendingProgress");
 
 afterEach(cleanup);
 

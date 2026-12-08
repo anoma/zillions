@@ -48,7 +48,7 @@ export function Tooltip({
       </div>
       <span
         className={twMerge(
-          "flex bg-surface text-xs absolute opacity-0 pointer-events-none",
+          "z-10 flex bg-surface text-xs absolute opacity-0 pointer-events-none",
           "text-black",
           "border border-line-strong rounded-2xl",
           "transition-all",
