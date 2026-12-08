@@ -1,7 +1,12 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
+import {
+  ONE_CLICK_PATH,
+  ONE_CLICK_URL,
+  oneClickEndpoint,
+} from "./netlify/one-click-endpoints";
 import { version } from "./package.json";
 import {
   firstChunkFrom,
@@ -37,13 +42,42 @@ async function setupChunks(indexer: string) {
   return Object.fromEntries(pools.map((pool, i) => [pool, chunks[i]]));
 }
 
-/** The 1Click API the swap SDK calls by default (its `OpenAPI.BASE`). */
-const ONE_CLICK_URL = "https://1click.chaindefuser.com";
+/**
+ * The dev and preview servers' `/api/1click`, as the Netlify function
+ * (`netlify/functions/one-click.ts`) does once deployed: 1Click's tokens,
+ * quote and status endpoints with the API key added, and nothing else.
+ */
+function oneClickProxy(
+  token: string | undefined,
+): Record<string, ProxyOptions> {
+  return {
+    [ONE_CLICK_PATH]: {
+      target: ONE_CLICK_URL,
+      changeOrigin: true,
+      // Vite answers 404 when this returns false.
+      bypass: (req) =>
+        oneClickEndpoint(
+          new URL(req.url ?? "", "http://dev").pathname,
+          req.method ?? "GET",
+        ).ok
+          ? undefined
+          : false,
+      rewrite: (path) => path.slice(ONE_CLICK_PATH.length),
+      configure: (proxy) => {
+        proxy.on("proxyReq", (req) => {
+          req.removeHeader("cookie");
+          if (token) req.setHeader("authorization", `Bearer ${token}`);
+          else req.removeHeader("authorization");
+        });
+      },
+    },
+  };
+}
 
 /**
  * Netlify reads `_headers` from the publish directory. Written at build time
  * so the CSP's `connect-src` follows the deployment's indexer and lightwalletd.
- * Swaps also reach the 1Click API, for tokens, quotes and swap status.
+ * 1Click needs no entry: the app reaches it through this site.
  */
 function netlifyHeaders(env: Record<string, string>): Plugin {
   return {
@@ -51,7 +85,7 @@ function netlifyHeaders(env: Record<string, string>): Plugin {
     apply: "build",
     generateBundle() {
       const servers = new Set(
-        [env.VITE_INDEXER_URL, env.VITE_GRPC_URL, ONE_CLICK_URL].map(
+        [env.VITE_INDEXER_URL, env.VITE_GRPC_URL].map(
           (url) => new URL(url).origin,
         ),
       );
@@ -91,8 +125,13 @@ function netlifyHeaders(env: Record<string, string>): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(async ({ command, mode }) => {
   const env = loadEnv(mode, process.cwd());
+  // Not `VITE_`: the key stays in this config and never reaches the bundle.
+  const { ONE_CLICK_JWT } = loadEnv(mode, process.cwd(), "ONE_CLICK_");
+  if (command === "serve" && mode !== "test" && !ONE_CLICK_JWT) {
+    console.warn("[1click] ONE_CLICK_JWT is not set: swaps will fail");
+  }
   return {
     define: {
       __APP_VERSION__: JSON.stringify(version),
@@ -112,5 +151,7 @@ export default defineConfig(async ({ mode }) => {
       react(),
       netlifyHeaders(env),
     ],
+    server: { proxy: oneClickProxy(ONE_CLICK_JWT) },
+    preview: { proxy: oneClickProxy(ONE_CLICK_JWT) },
   };
 });
