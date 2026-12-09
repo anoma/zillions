@@ -22,7 +22,7 @@ closed. Fees are the same either way: the same transactions are sent.
   standard amounts, each the largest `{1, 2, 5} × 10^k` that fits (ZIP 318's
   quantization), from 0.01 ZEC up to the 10,000 ZEC cap. What's left under
   0.01 ZEC stays in Orchard.
-- **Fees.** Each transfer pays upstream's `canonical_crossing_fee`; each
+- **Fees.** Each transfer pays Zakura's `canonical_crossing_fee`; each
   preparation pays ZIP 317 for 16 actions. Both come out of the balance
   before it's split.
 - **Order.** The amounts are shuffled, so their order says nothing about the
@@ -60,16 +60,16 @@ exactly one note.
   can anchor, at most 14, so there is room for an amount and the change. It
   makes as many amounts as fit, in plan order;
   the next preparation spends its change, so it waits until that change can
-  anchor (3–6 hours). Upstream builds it from a `Proposal` whose amounts are
-  Orchard change, which `build.rs` carries out like any send.
+  anchor (3–6 hours). It is a Zakura `Proposal` whose amounts are Orchard
+  change, which `build.rs` carries out like any send.
 
 ## Transfers
 
 A ZIP 318 canonical crossing: one Orchard note in, an Orchard change (or a
 dummy when the note is exact), one Ironwood output of a standard amount to
 our own address, the canonical fee, the rolling expiry, and an anchor at a
-bucket boundary. `send.rs` already tries this shape for any send of a
-standard amount into Ironwood; it waited only on anchors.
+bucket boundary. `send.rs` tries this shape only for the migration page's
+sends (`from: "orchard"`); Zakura dropped it from ordinary sends.
 
 ## Anchors
 
@@ -81,8 +81,9 @@ geometric with parameter 1/2, at least 1, at most 4 (`draw_crossing` in
 set; every older one is too, so the draw is truncated below it. The plan
 reports the boundary it drew and the build uses it, since the app fetches
 the trees for it in between. A preparation takes the youngest boundary
-(age 1), upstream's `bucketed`. Every wallet migrating in that window shares
-the anchor.
+(age 1), as librustzcash's `bucketed` did; Zakura has no `bucketed`, so
+`migration.rs` picks it and anchors there. Every wallet migrating in that
+window shares the anchor.
 
 The indexer serves only the current tip, so the wallet rebuilds the past tree
 itself:
@@ -110,17 +111,18 @@ paid. Since NU6.3 nothing else makes Orchard notes.
 ## Testing
 
 A full run needs about 0.011 ZEC in Orchard: ZIP 318's 0.01 ZEC minimum,
-plus the fees. Upstream's input selector judges a canonical crossing by
+plus the fees. Zakura's input selector judges a canonical crossing by
 ZIP 318's own bounds and takes no other constants, so a smaller account
 can't be tested by changing ours. The `backup/migration-test-threshold`
-branch, never merged, patches `zcash_protocol`'s `MAX_RESIDUAL_VALUE` to
-0.001 ZEC instead; the test account's live run used it.
+branch, never merged and from before Zakura, patches `zcash_protocol`'s
+`MAX_RESIDUAL_VALUE` (now in `zakura-protocol`) to 0.001 ZEC instead; the
+test account's live run used it.
 
 ## Departures from ZIP 318
 
 - Steps are sent by the user, not pre-signed and sent on a timer (see Why).
 - Preparations anchor at a boundary too (age 1). ZIP 318 lets a later layer
-  use an ordinary near-tip anchor; upstream's `zip318::classify` expects one
+  use an ordinary near-tip anchor; Zakura's `zip318::classify` expects one
   on the grid, so we keep it there, at the cost of 3–6 hours between layers.
 - No Tor or Nym routing: a web page can't; the migration page recommends a
   VPN instead (product.md 2.9).
