@@ -398,6 +398,20 @@ Ironwood; how it's built is in [payment-links.md](design/payment-links.md).
     above, as soon as the Keychain approves: proving, broadcasting and
     mining go on in the background. Until the payment is broadcast,
     closing the page asks first, since closing it then drops the payment.
+- **Several links at once**, e.g. one per attendee of an event: the same
+  form takes a number of links, 1 to 40, all with the same amount and
+  description. — _Planned_
+  - one transaction funds them all, approved in one Keychain window (3.4);
+  - the review shows the amount per link, how many, the fee, the claim fees
+    and the total;
+  - the result lists every link, with Copy all and a CSV download, and
+    Create more, which keeps the amount, description and number. More than
+    40 takes another round; when the last round's change is the only money
+    left, the next waits until it's mined;
+  - history shows a round as one row ("40 payment links"); its detail page
+    lists each link with its status, Show again and Cancel, and has Cancel
+    all unclaimed, one approval for the lot, to take back what's left after
+    the event.
 - **Where the money comes from** follows Send: the user doesn't pick a
   pool. Money already in Ironwood stays private; money from Sapling or
   Orchard shows its amount on-chain on the way in, as any payment from there
@@ -584,8 +598,10 @@ proves the site's transactions, so the account's viewing key stays in it too.
 - Each step of a migration (2.9) is approved on its own, when the user
   sends it, like any other transaction.
 - A payment link (2.10) is approved in one window titled as a payment link,
-  showing its amount, the fee and the claim fee. Showing a link again or
-  cancelling it is a separate approval of its own. The Keychain shares a
+  showing its amount, the fee and the claim fee. Several links at once are
+  one window too, showing how many, the amount per link, the fee and the
+  claim fees. Showing a link again or cancelling it is a separate approval
+  of its own; cancelling all of a round's unclaimed links is one. The Keychain shares a
   link's viewing information without asking, so the wallet can show its
   status; it never shares the account's. — _Planned_
 

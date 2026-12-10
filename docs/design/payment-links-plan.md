@@ -126,6 +126,39 @@ The funding itself is an ordinary send, signed by the existing approval.
       `openLinkKey`; check the key's address matches the funding output byte
       for byte before using it.
 
+## Phase 6 — several links at once
+
+Design in [payment-links.md](payment-links.md#several-links-at-once). 6.1
+and 6.2 merge on their own; 6.3 needs both; 6.4 needs 5.1 and 5.2; 6.5
+needs single-link cancel.
+
+- [ ] **6.1 zcore: many payments, and a proof-size guard.** `src/send.rs`:
+      the send request takes a list of payments, each with its own address,
+      amount and memo. Refuse a plan with over 45 actions in one Halo2 bundle (Orchard spends
+      + outputs, Ironwood max(spends, outputs)) beside `check_block_limits`,
+      so a proof that would exhaust the threaded build's 1 GiB fails as an
+      error instead of hanging. This also stops today's hang for an
+      ordinary send that needs more than 45 notes, which then can't be sent
+      in one go. Tests: 40 link payments plan, 46 actions refused.
+- [ ] **6.2 Keychain: approve a batch.** `service.ts` titles a PCZT as
+      payment links when every paid output is a sealed link (today: exactly
+      one), with the count, amount per link and N claim fees in
+      `TransferSummary`. Add `openLinkKeys` (many sealed keys, one
+      approval) for Cancel all unclaimed. Needs a Keychain release; the app
+      checks for the new calls as it does for `sealLinkKey`.
+- [ ] **6.3 App: create a batch.** `routes/send.tsx`, `usePaymentLink.ts`:
+      a number-of-links field (1–40) in link mode; N keys at mount, N seals,
+      N payments; Summary card with per-link amount, count, claim fees,
+      total. Result screen: the list, Copy all, CSV (link, amount,
+      description), Create more keeping the form.
+- [ ] **6.4 App: history for a batch.** `activity.ts` adds N claim fees,
+      not one, to the row's amount; the row reads "N payment links";
+      `wallet.linkOf` returns every link output of the transaction; the
+      detail page lists them, each with status, Show again and Cancel.
+- [ ] **6.5 Cancel all unclaimed.** `build::claim` generalised to K link
+      notes into one transaction to our own address, keys from
+      `openLinkKeys`.
+
 ## Testing
 
 zcore Rust tests per PR; Vitest for the wallet layer (memo classification,
