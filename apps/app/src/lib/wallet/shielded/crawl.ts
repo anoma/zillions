@@ -20,15 +20,13 @@ import DecryptWorker from "./worker.ts?worker";
 /** `work`, or `signal`'s reason as soon as it aborts: the keychain can't be interrupted. */
 function unlessAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return work;
-  let onAbort = () => {};
-  return Promise.race([
-    work,
-    new Promise<never>((_, reject) => {
-      onAbort = () => reject(signal.reason);
-      if (signal.aborted) onAbort();
-      else signal.addEventListener("abort", onAbort, { once: true });
-    }),
-  ]).finally(() => signal.removeEventListener("abort", onAbort));
+  const { promise: aborted, reject } = Promise.withResolvers<never>();
+  const onAbort = () => reject(signal.reason);
+  if (signal.aborted) onAbort();
+  else signal.addEventListener("abort", onAbort, { once: true });
+  return Promise.race([work, aborted]).finally(() =>
+    signal.removeEventListener("abort", onAbort),
+  );
 }
 
 /** One chunk read by the keychain, from the bodies this page fetches for it. */
