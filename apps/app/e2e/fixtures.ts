@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { test as base } from "@playwright/test";
 import type { ZCashKeychainAccount } from "@zillions/keychain-types";
 import {
@@ -10,6 +9,7 @@ import {
   seed_fingerprint,
   ufvk_pools,
 } from "@zillions/zcore";
+import { readFileSync } from "node:fs";
 
 initSync({
   module: readFileSync(
