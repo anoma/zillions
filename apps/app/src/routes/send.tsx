@@ -113,6 +113,16 @@ function SendRoute() {
     extra,
   );
   const { maxAmount, ceiling } = planned;
+  // The plan is undefined while it reloads on each edit; holding the last
+  // settled answer keeps the Orchard notice from flickering. Not
+  // keepPreviousData: the fee row relies on the plan being undefined to spin.
+  const orchardNow = spendsOrchard(planned.plan.data);
+  const [orchardSettled, setOrchardSettled] = useState(orchardNow);
+  // With Max, the plan waits on the max amount first.
+  const reloading = planned.plan.isFetching || (isMax && maxAmount.isFetching);
+  if (!reloading && orchardNow !== orchardSettled) {
+    setOrchardSettled(orchardNow);
+  }
   const { available = 0n, waiting = 0n } = balance.data?.[from] ?? {};
   // Max is the whole balance: what's spendable now, plus what's confirming.
   const most =
@@ -236,7 +246,11 @@ function SendRoute() {
       : undefined;
   const transparent = transparentFrom || transparentTo;
   // A transparent recipient's amount is public anyway, so Orchard adds nothing to warn about.
-  const fromOrchard = !transparentTo && spendsOrchard(planned.plan.data);
+  const fromOrchard = transparentTo
+    ? undefined
+    : reloading
+      ? orchardSettled
+      : orchardNow;
   const recipientSet = isPaymentLink || Boolean(toKind);
 
   return (
@@ -349,6 +363,7 @@ function SendRoute() {
       {recipientSet && fromOrchard && (
         <OrchardNotice
           canMigrate={(balance.data?.orchardBalance ?? 0n) >= MIGRATION_MINIMUM}
+          partly={fromOrchard === "some"}
         />
       )}
 

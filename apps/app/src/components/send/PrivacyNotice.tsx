@@ -8,14 +8,14 @@ export function PrivacyNotice({
   transparentFrom,
   transparentTo,
   shieldedChange = 0n,
-  fromOrchard = false,
+  fromOrchard,
   past,
 }: {
   transparentFrom: boolean;
   transparentTo: boolean;
   shieldedChange?: bigint;
-  /** The plan spends Orchard funds, whose amount shows on-chain. */
-  fromOrchard?: boolean;
+  /** How much of the plan Orchard pays (`spendsOrchard`): what leaves Orchard shows on-chain. */
+  fromOrchard?: "all" | "some";
   past?: boolean;
 }) {
   const transparent = transparentFrom || transparentTo;
@@ -40,9 +40,11 @@ export function PrivacyNotice({
           ? "transparent"
           : transparent
             ? "partly shielded"
-            : fromOrchard
+            : fromOrchard === "all"
               ? "shielded, but its amount is public"
-              : "shielded"}
+              : fromOrchard === "some"
+                ? "shielded, but the part from Orchard is public"
+                : "shielded"}
       </Notice>
       {shieldedChange > 0n && (
         <p className="mt-1 text-xs text-center text-gray-600">

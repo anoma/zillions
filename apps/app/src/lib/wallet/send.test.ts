@@ -57,20 +57,21 @@ it("reuses a prefetched tip until it's stale or short of the notes", async () =>
   expect(fetchTreeTip).toHaveBeenCalledTimes(3);
 });
 
-it("spends Orchard only when the plan spends an Orchard note", () => {
+it("tells a plan paid from Orchard alone from one Orchard pays part of", () => {
   const spending = (...pools: string[][]) =>
     send.spendsOrchard({
       steps: pools.map((step) => ({
         notes: step.map((pool, position) => ({ pool, position })),
       })),
     } as unknown as SendPlan);
-  expect(spending(["orchard", "orchard"])).toBe(true);
-  expect(spending(["ironwood", "orchard"])).toBe(true);
-  expect(spending(["sapling"], ["orchard"])).toBe(true);
-  expect(spending(["ironwood", "sapling"])).toBe(false);
+  expect(spending(["orchard", "orchard"])).toBe("all");
+  expect(spending(["orchard"], ["orchard"])).toBe("all");
+  expect(spending(["ironwood", "orchard"])).toBe("some");
+  expect(spending(["sapling"], ["orchard"])).toBe("some");
+  expect(spending(["ironwood", "sapling"])).toBeUndefined();
   // Transparent coins are inputs, never notes.
-  expect(spending([])).toBe(false);
-  expect(send.spendsOrchard(undefined)).toBe(false);
+  expect(spending([])).toBeUndefined();
+  expect(send.spendsOrchard(undefined)).toBeUndefined();
 });
 
 it("fetches again after a failed tip", async () => {

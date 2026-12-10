@@ -156,14 +156,18 @@ holds only what the device supports (3.6).
   network, enough balance, message within 512 bytes, and from NU7 no more
   notes than one block can hold (ZIP 218).
 - **Orchard warning**: when the planned send spends Orchard funds, a note
-  above the button says its amount will show on-chain, with **Move to
-  Ironwood** (2.9) while Orchard holds enough to move. Its info icon says
-  why: Orchard is closed to new funds, so paying from it moves money out of
-  the pool, in the open. It follows the plan as the form changes. Not shown
-  for a transparent recipient, whose amount is public anyway. — _Built_
+  above the button says its amount will show on-chain, or, when other funds
+  pay the rest, that the part from Orchard will (1: what moves between pools
+  shows), with **Move to Ironwood** (2.9) while Orchard holds enough to
+  move. Its info icon says why: Orchard is closed to new funds, so paying
+  from it moves money out of the pool, in the open. It follows the plan as
+  the form changes. Not shown for a transparent recipient, whose amount is
+  public anyway. — _Built_
 - **Privacy notice** under the button: "This transfer is shielded",
   "partly shielded" or "transparent", depending on source and recipient;
-  "shielded, but its amount is public" when it spends Orchard funds.
+  "shielded, but its amount is public" when it spends Orchard funds alone,
+  "shielded, but the part from Orchard is public" when other funds pay the
+  rest.
 - Approval happens in the Keychain, which shows what is being signed.
 - **Receipt** after sending: amount, fee, from, to, time, the message when
   there is one (plain text, links not clickable), and a link to the

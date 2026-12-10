@@ -85,11 +85,20 @@ export async function planSend(wallet: WalletData, send: SendRequest) {
   return plan_send(NETWORK, wallet, request(send)) as SendPlan;
 }
 
-/** Whether `plan` spends any Orchard note, which makes its amount public (product.md 2.3). */
-export function spendsOrchard(plan?: Pick<SendPlan, "steps">) {
-  return (plan?.steps ?? []).some((step) =>
-    step.notes.some((note) => note.pool === "orchard"),
+/**
+ * Whether `plan` pays from Orchard notes alone (`"all"`), alongside other
+ * notes (`"some"`), or not at all. What leaves Orchard shows on-chain, so
+ * with `"all"` that's the payment's amount, with `"some"` only Orchard's part
+ * (product.md 2.3).
+ */
+export function spendsOrchard(
+  plan?: Pick<SendPlan, "steps">,
+): "all" | "some" | undefined {
+  const pools = (plan?.steps ?? []).flatMap((step) =>
+    step.notes.map((note) => note.pool),
   );
+  if (!pools.includes("orchard")) return undefined;
+  return pools.every((pool) => pool === "orchard") ? "all" : "some";
 }
 
 export type Source = "shielded" | "transparent";
