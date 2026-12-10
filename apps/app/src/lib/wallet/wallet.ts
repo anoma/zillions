@@ -551,6 +551,7 @@ export class Wallet {
       this.id,
       tip,
       this.#info?.transparentIndex ?? 0,
+      this.#state.pending.some((p) => p.outpoints.length > 0),
     )
       .then(({ cache, view }) => {
         // Read on landing: an unshield may have reserved an address meanwhile.

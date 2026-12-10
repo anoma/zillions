@@ -7,6 +7,7 @@
 import initZcore, { gap_limits, parse_transaction } from "@zillions/zcore";
 import { keychain } from "../keychain/keychain";
 import { publicActivity } from "./activity";
+import { blockSeconds } from "./chain/blockTime";
 import {
   fetchAddressTransactions,
   fetchBlock,
@@ -27,6 +28,17 @@ export const REORG_DEPTH = 600;
 const SCOPES = ["external", "internal"] as const;
 
 type Scope = (typeof SCOPES)[number];
+
+/**
+ * Tip moves the UTXO probe may settle before a full discovery runs anyway:
+ * the probe misses a coin received and spent between two looks (by another
+ * wallet on the phrase). About 20 minutes of 25 s blocks; a used wallet's
+ * ~30 calls spread over 50 moves add under one call per move.
+ */
+const FULL_EVERY = 50;
+
+/** A saved tip further behind than this many seconds of blocks is discovered in full. */
+const DAY_SECONDS = 24 * 60 * 60;
 
 /** Most addresses the keychain gives out per call. */
 const ADDRESS_BATCH = 1000;
@@ -77,6 +89,8 @@ export interface TransparentCache {
   chains: Record<Scope, { lastUsed: number; checked: number }>;
   txs: (ParsedTx & { height: number })[];
   utxos: Utxo[];
+  /** Tip moves the UTXO probe settled since the last full discovery. */
+  probes?: number;
   /** Internal addresses paid by transactions not yet seen mined, until they expire. */
   reserved?: { index: number; expiryHeight: number }[];
 }
@@ -111,7 +125,8 @@ export interface TransparentTx {
 /**
  * One chain's activity up to `tip`, at least through address `reach`, until
  * its gap limit of addresses in a row show none; addresses already checked
- * are asked only about blocks above `final`.
+ * are asked only about blocks above `final`. Every window the chain already
+ * needs is asked at once; later ones only while use turns up near the end.
  */
 async function discover(
   account: string,
@@ -125,10 +140,11 @@ async function discover(
   let { lastUsed } = known;
   const gap = gapLimits()[scope];
   let from = 0;
-  for (; from <= Math.max(lastUsed + gap, reach); from += gap) {
-    const window = await derive(account, scope, from, gap);
+  while (from <= Math.max(lastUsed + gap, reach)) {
+    const to = (Math.floor(Math.max(lastUsed + gap, reach) / gap) + 1) * gap;
+    const batch = await derive(account, scope, from, to - from);
     const activity = await Promise.all(
-      window.map((address, i) =>
+      batch.map((address, i) =>
         fetchAddressTransactions(
           address,
           from + i < known.checked ? final + 1 : 1,
@@ -141,6 +157,7 @@ async function discover(
       lastUsed = Math.max(lastUsed, from + i);
       txs.push(...found);
     });
+    from = to;
   }
   return { txs, chain: { lastUsed, checked: from } };
 }
@@ -150,7 +167,8 @@ export type TransparentView = Awaited<ReturnType<typeof transparentState>>;
 
 /**
  * Brings `stored` up to `tip`; `shown` is the external index of the address
- * the account shows. The new cache carries no reserved addresses:
+ * the account shows, and `spending` whether a transparent spend of ours is
+ * pending. The new cache carries no reserved addresses:
  * an unshield may reserve one meanwhile, so `keepReserved` merges them in
  * from whatever is stored once this lands.
  */
@@ -159,52 +177,76 @@ export async function syncTransparent(
   account: string,
   tip: number,
   shown: number,
+  spending = false,
 ) {
   await (ready ??= initZcore());
   const cache = stored ?? emptyCache();
 
   const moved = tip !== cache.tip;
-  // Above `final` a reorg may have replaced them: they're fetched again.
-  const kept = moved
-    ? cache.txs.filter((tx) => tx.height <= cache.final)
-    : cache.txs;
-  // A transaction touching two of our addresses arrives once for each.
-  const parsed = new Map(kept.map((tx) => [tx.txid, tx]));
-  let { chains, utxos } = cache;
+  let { chains, final, txs, utxos, probes = 0 } = cache;
+  let mine = await ownAddresses(account, chains);
   if (moved) {
-    // The address wallets show can sit past the first gap limit.
-    const found = await Promise.all(
-      SCOPES.map((scope) =>
-        discover(
-          account,
-          scope,
-          tip,
-          cache.final,
-          cache.chains[scope],
-          scope === "external" ? shown : 0,
+    const full =
+      !stored ||
+      spending ||
+      !!cache.reserved?.length ||
+      shown >= chains.external.checked ||
+      tip < cache.tip ||
+      tip - cache.tip > DAY_SECONDS / blockSeconds() ||
+      probes >= FULL_EVERY;
+    // Every checked address, which covers each chain's next gap window.
+    const probed = full ? undefined : await fetchUtxos([...mine.keys()]);
+    if (probed && sameUtxos(probed, cache.utxos)) {
+      // Nothing received or spent. `final` stays: transactions above it
+      // weren't asked again, so only a discovery may call them past a reorg.
+      utxos = probed;
+      probes++;
+    } else {
+      // Above `final` a reorg may have replaced them: they're fetched again.
+      const kept = cache.txs.filter((tx) => tx.height <= cache.final);
+      // A transaction touching two of our addresses arrives once for each.
+      const parsed = new Map(kept.map((tx) => [tx.txid, tx]));
+      // The address wallets show can sit past the first gap limit.
+      const found = await Promise.all(
+        SCOPES.map((scope) =>
+          discover(
+            account,
+            scope,
+            tip,
+            cache.final,
+            cache.chains[scope],
+            scope === "external" ? shown : 0,
+          ),
         ),
-      ),
-    );
-    for (const raw of found.flatMap(({ txs }) => txs)) {
-      const tx: ParsedTx = parse_transaction(NETWORK, raw.height, raw.data);
-      parsed.set(tx.txid, { ...tx, height: raw.height });
+      );
+      for (const raw of found.flatMap(({ txs }) => txs)) {
+        const tx: ParsedTx = parse_transaction(NETWORK, raw.height, raw.data);
+        parsed.set(tx.txid, { ...tx, height: raw.height });
+      }
+      chains = { external: found[0].chain, internal: found[1].chain };
+      txs = [...parsed.values()];
+      final = tip - REORG_DEPTH;
+      probes = 0;
+      const asked = new Set(probed ? mine.keys() : []);
+      mine = await ownAddresses(account, chains);
+      utxos = [
+        ...(probed ?? []),
+        ...(await fetchUtxos([...mine.keys()].filter((a) => !asked.has(a)))),
+      ];
     }
-    chains = { external: found[0].chain, internal: found[1].chain };
   }
+  const state = transparentState(mine, txs, utxos);
 
-  const mine = await ownAddresses(account, chains);
-  if (moved) utxos = await fetchUtxos([...mine.keys()]);
-  const state = transparentState(mine, [...parsed.values()], utxos);
-
-  const synced: TransparentCache = {
-    tip,
-    final: tip - REORG_DEPTH,
-    chains,
-    txs: [...parsed.values()],
-    utxos,
-  };
+  const synced: TransparentCache = { tip, final, chains, txs, utxos, probes };
   return { cache: synced, view: state };
 }
+
+/** Whether two UTXO lists hold the same coins, at the same heights. */
+const sameUtxos = (a: Utxo[], b: Utxo[]) => {
+  const key = (u: Utxo) => `${u.txid}:${u.index}:${u.value}:${u.height}`;
+  const seen = new Set(b.map(key));
+  return a.length === b.length && a.every((u) => seen.has(key(u)));
+};
 
 /** `reserved` less the addresses `cache` shows used and the transactions expired by its tip. */
 export const keepReserved = (
