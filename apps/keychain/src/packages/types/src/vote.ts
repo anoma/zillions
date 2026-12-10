@@ -49,6 +49,8 @@ export type CastVote = {
   submission: string;
   /** Sent to helper servers over time; they carry no choice in the clear. */
   shares: { proposal: number; payload: string }[];
+  /** What to `confirmResult` once the vote chain took it; absent from an older Keychain. */
+  resultId?: string;
 };
 
 /** The slow steps of casting, as each starts. */
@@ -74,6 +76,11 @@ export type VoteStatus = {
   lastCastAt?: number;
   /** Zatoshi, once cast. */
   weight?: string;
+  /**
+   * Of `voted`, the proposals whose vote the site hasn't confirmed sent yet.
+   * Absent from an older Keychain.
+   */
+  pending?: number[];
 };
 
 export type SaveVoteDraftProps = VotePollProps & { draft: VotePicks };

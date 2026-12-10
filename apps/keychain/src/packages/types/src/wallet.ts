@@ -165,7 +165,13 @@ export type ClaimLinkProps = {
 };
 
 /** A proven transaction, ready to broadcast; `raw` is base64. */
-export type ProvedTx = { txid: string; raw: string; expiryHeight: number };
+export type ProvedTx = {
+  txid: string;
+  raw: string;
+  expiryHeight: number;
+  /** What to `confirmResult` once it's broadcast; absent from an older Keychain. */
+  resultId?: string;
+};
 
 /** The slow steps of proving, as each starts. */
 export type ProveStage =

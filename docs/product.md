@@ -397,7 +397,9 @@ Ironwood; how it's built is in [payment-links.md](design/payment-links.md).
   - the result shows the link, a QR code, Copy and Share, and the warning
     above, as soon as the Keychain approves: proving, broadcasting and
     mining go on in the background. Until the payment is broadcast,
-    closing the page asks first, since closing it then drops the payment.
+    closing the page asks first: the Keychain keeps the finished payment,
+    and the next time Zillions is opened, home asks whether to send or
+    discard it. One expired, or whose funds were spent since, is dropped.
 - **Where the money comes from** follows Send: the user doesn't pick a
   pool. Money already in Ironwood stays private; money from Sapling or
   Orchard shows its amount on-chain on the way in, as any payment from there
@@ -509,8 +511,10 @@ takes effect only through a network upgrade or the grant program.
     proposals have a vote in. "Show my votes" asks for the password every
     time, then shows each proposal's vote in the poll's list until hidden or
     reloaded, without keeping it.
-  - **While a vote is prepared**, leaving asks first: closing the tab before
-    it's sent loses the vote, and its proposals can't be voted on again.
+  - **While a vote is prepared**, leaving asks first. The Keychain keeps
+    each cast vote until the vote chain has taken it, so closing the tab
+    only delays it: the next visit sends it, if voting hasn't ended. Until
+    then its proposals show as Pending and can't be voted on again.
   - **Delivery**: after a vote is cast, the site sends its shares to the
     helper servers at random times before voting ends, retrying on other
     servers, and picks up after a reload; the poll shows what's left.

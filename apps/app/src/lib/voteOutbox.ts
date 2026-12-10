@@ -7,8 +7,13 @@
  * Nothing here says how anyone voted: the Keychain's payloads are opaque and
  * encrypted to the poll. They only name the proposals voted on, which the
  * Keychain tells this site anyway.
+ *
+ * The Keychain keeps each cast until told the vote chain took it, so one
+ * lost from here (cleared storage, a tab closed before it was queued) is
+ * queued again on the next visit; see useRecoverResults.
  */
 import type { CastVote } from "@zillions/keychain-types";
+import { confirmResult } from "./keychain/keychain";
 import { helperServers, sendShare, submitVotes } from "./voting";
 
 export type QueuedShare = {
@@ -29,12 +34,20 @@ export type QueuedShare = {
   retryAt?: number;
 };
 
-/** A cast the vote chain hasn't taken yet. */
+/** A cast the vote chain hasn't taken yet, or the Keychain hasn't heard it took. */
 export type QueuedSubmission = {
   account: string;
   poll: string;
   cast: CastVote;
   endsAt: number;
+  /** The vote chain took it. */
+  sent?: boolean;
+};
+
+type Send = {
+  submit: typeof submitVotes;
+  share: typeof sendShare;
+  confirm?: typeof confirmResult;
 };
 
 type Outbox = { submissions: QueuedSubmission[]; shares: QueuedShare[] };
@@ -103,7 +116,7 @@ export function sendTime(
   return now >= latest ? now : now + random * (latest - now);
 }
 
-/** Queues a cast: its submission first, then its shares. */
+/** Queues a cast, once: its submission first, then its shares. */
 export function enqueue(
   account: string,
   poll: string,
@@ -113,7 +126,10 @@ export function enqueue(
   now = Date.now(),
 ) {
   const { endsAt } = time;
+  // Another tab may have queued it since the last storage event.
+  cached = undefined;
   const { submissions, shares } = read();
+  if (submissions.some((s) => s.cast.submission === cast.submission)) return;
   write({
     submissions: [...submissions, { account, poll, cast, endsAt }],
     shares: [
@@ -152,7 +168,7 @@ export function nextServer(share: QueuedShare): string | undefined {
  */
 export function deliver(
   now = Date.now(),
-  send = { submit: submitVotes, share: sendShare },
+  send: Send = { submit: submitVotes, share: sendShare },
 ): Promise<boolean> {
   // One tab at a time: two would send a share to the same helper and count
   // its confirmation twice. jsdom has no locks.
@@ -161,14 +177,28 @@ export function deliver(
     : deliverNow(now, send);
 }
 
-async function deliverNow(
-  now: number,
-  send: { submit: typeof submitVotes; share: typeof sendShare },
-): Promise<boolean> {
+async function deliverNow(now: number, send: Send): Promise<boolean> {
+  const confirm = send.confirm ?? confirmResult;
+  cached = undefined;
+  update(once);
   for (const sub of read().submissions) {
     if (sub.endsAt <= now) continue;
+    if (!sub.sent) {
+      try {
+        await send.submit(sub.cast.submission);
+      } catch {
+        continue;
+      }
+      update((o) => ({
+        ...o,
+        submissions: o.submissions.map((s) =>
+          s.cast.submission === sub.cast.submission ? { ...s, sent: true } : s,
+        ),
+      }));
+    }
+    // Kept until the Keychain drops its copy, or the next visit sends it again.
     try {
-      await send.submit(sub.cast.submission);
+      await confirm(sub.cast.resultId);
     } catch {
       continue;
     }
@@ -180,7 +210,11 @@ async function deliverNow(
     }));
   }
 
-  const waiting = new Set(read().submissions.map((s) => s.poll));
+  const waiting = new Set(
+    read()
+      .submissions.filter((s) => !s.sent)
+      .map((s) => s.poll),
+  );
   for (const share of read().shares) {
     if (
       waiting.has(share.poll) ||
@@ -229,12 +263,26 @@ function update(change: (o: Outbox) => Outbox) {
   write(change(read()));
 }
 
+/** Two tabs that both queued one cast: each submission and share once. */
+function once({ submissions, shares }: Outbox): Outbox {
+  const first = <T>(key: (x: T) => string) => {
+    const seen = new Set<string>();
+    return (x: T) => !seen.has(key(x)) && Boolean(seen.add(key(x)));
+  };
+  return {
+    submissions: submissions.filter(
+      first<QueuedSubmission>((s) => s.cast.submission),
+    ),
+    shares: shares.filter(first<QueuedShare>((s) => s.payload)),
+  };
+}
+
 /** What's still to send for `account`'s votes in `poll`. */
 export function pending(o: Outbox, account: string, poll: string) {
   const mine = <T extends { account: string; poll: string }>(x: T) =>
     x.account === account && x.poll === poll;
   return {
-    submissions: o.submissions.filter(mine).length,
+    submissions: o.submissions.filter((s) => mine(s) && !s.sent).length,
     shares: o.shares.filter(mine).length,
   };
 }

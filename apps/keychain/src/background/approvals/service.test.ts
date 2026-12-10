@@ -122,6 +122,7 @@ beforeEach(() => {
       },
     } as never,
     { record: async () => undefined } as never,
+    {} as never,
     {} as never
   );
 });

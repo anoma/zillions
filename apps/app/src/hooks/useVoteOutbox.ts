@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { queryClient } from "../lib/queryClient";
 import { deliver, outbox, subscribe } from "../lib/voteOutbox";
 import { VOTING } from "../lib/voting";
 
@@ -15,7 +16,14 @@ export function useDeliverVotes() {
     const tick = () => {
       if (running) return;
       running = true;
+      const queued = outbox().submissions.length;
       void deliver()
+        .then(() => {
+          // A vote the vote chain took is no longer pending in the Keychain.
+          if (outbox().submissions.length < queued) {
+            void queryClient.invalidateQueries({ queryKey: ["voteStatus"] });
+          }
+        })
         .catch(console.warn)
         .finally(() => (running = false));
     };

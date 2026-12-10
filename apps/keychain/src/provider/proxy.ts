@@ -98,6 +98,14 @@ const relayMethod = async (
       }
       return client.send(`dapp/${method}`, args as never);
     }
+    case "pendingResults":
+      return client.send("dapp/pendingResults", {});
+    case "confirmResult": {
+      if (typeof args !== "string") {
+        throw new Error("zc.confirmResult: invalid arguments");
+      }
+      return client.send("dapp/confirmResult", { id: args });
+    }
     case "accountInfo":
     case "freshAddress": {
       if (args !== undefined && typeof args !== "string") {

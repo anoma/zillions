@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { WalletContext } from "../context/wallet";
 import { useAccount } from "../hooks/useAccount";
+import { useRecoverResults } from "../hooks/useRecoverResults";
 import { KeychainEvent } from "../lib/keychain/keychain";
 import { Wallet } from "../lib/wallet/wallet";
 import { PageError } from "./PageError";
@@ -68,6 +69,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return () =>
       window.removeEventListener(KeychainEvent.ExtensionUnlocked, onUnlocked);
   }, [wallet]);
+
+  useRecoverResults(wallet !== undefined);
 
   if (error) {
     return <PageError>{error}</PageError>;

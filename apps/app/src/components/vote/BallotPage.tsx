@@ -160,8 +160,10 @@ export function BallotPage({
           />
           {locked && (
             <p className="mt-4 text-sm text-gray-600">
-              You voted on this proposal. Votes can't be changed, and how you
-              voted stays in your Keychain.
+              {ballot.pending?.includes(proposal.id)
+                ? "Your vote on this proposal is pending: it's sent while this site is open."
+                : "You voted on this proposal."}{" "}
+              Votes can't be changed, and how you voted stays in your Keychain.
             </p>
           )}
         </div>

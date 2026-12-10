@@ -1,5 +1,6 @@
 import {
   Events,
+  type PendingResult,
   type ZCashKeychainAccount,
   type Zillions,
 } from "@zillions/keychain-types";
@@ -33,6 +34,19 @@ export function isKeychainVersionSupported(): boolean {
 export async function isKeychainLocked(): Promise<boolean> {
   const zc: Partial<Keychain> = keychain();
   return (await zc.isLocked?.()) ?? false;
+}
+
+/** What the Keychain finished for this site and kept; an older Keychain keeps nothing. */
+export async function pendingResults(): Promise<PendingResult[]> {
+  const zc: Partial<Keychain> = keychain();
+  return (await zc.pendingResults?.()) ?? [];
+}
+
+/** Lets the Keychain drop a result it kept, once sent or expired. */
+export async function confirmResult(id: string | undefined): Promise<void> {
+  if (!id) return;
+  const zc: Partial<Keychain> = keychain();
+  await zc.confirmResult?.(id);
 }
 
 /** The Keychain refused a read because it is locked, whatever its version. */

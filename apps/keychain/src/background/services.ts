@@ -18,6 +18,7 @@ import { LocalStorage, VaultStorage } from "../storage";
 import { ApprovalLog, ApprovalsService } from "./approvals";
 import { Broadcaster } from "./broadcaster";
 import { Keyring } from "./keyring";
+import { PendingResults } from "./results/pending";
 import { AccountRepository, UtilityStore, VaultService } from "./vault";
 import { VoteRecords } from "./vote/records";
 
@@ -28,6 +29,7 @@ const PREFIX_SESSION = "Zillions::SessionStorage";
 const PREFIX_LOCALSTORAGE = "Zillions::LocalStorage";
 const PREFIX_APPROVAL_LOG = "Zillions::ApprovalLog";
 const PREFIX_VOTES = "Zillions::Votes";
+const PREFIX_RESULTS = "Zillions::PendingResults";
 
 export type Services = {
   vaultService: VaultService;
@@ -39,6 +41,8 @@ export type Services = {
   approvalLog: ApprovalLog;
   /** Voting keys and how each poll was voted, encrypted. */
   voteRecords: VoteRecords;
+  /** Proved transactions and votes no site confirmed sending yet, encrypted. */
+  pendingResults: PendingResults;
   localStorage: LocalStorage;
   /** Broadcasts wallet state changes to connected dapp tabs. */
   broadcaster: Broadcaster;
@@ -87,13 +91,18 @@ export const getServices = (): Promise<Services> => {
         new IndexedDBKVStore(PREFIX_VOTES),
         vaultService
       );
+      const pendingResults = new PendingResults(
+        new IndexedDBKVStore(PREFIX_RESULTS),
+        vaultService
+      );
       const approvals = new ApprovalsService(
         localStorage,
         vaultService,
         accounts,
         keyring,
         approvalLog,
-        voteRecords
+        voteRecords,
+        pendingResults
       );
       const broadcaster = new Broadcaster(localStorage);
 
@@ -104,6 +113,7 @@ export const getServices = (): Promise<Services> => {
         approvals,
         approvalLog,
         voteRecords,
+        pendingResults,
         localStorage,
         broadcaster,
       };

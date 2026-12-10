@@ -161,4 +161,52 @@ describe("the outbox", () => {
     ).toBe(false);
     expect(outbox.outbox()).toEqual({ submissions: [], shares: [] });
   });
+
+  const time = { startsAt: NOW - 10 * HOUR, endsAt: NOW + HOUR };
+
+  test("queues a cast once, however many tabs hand it over", async () => {
+    outbox.enqueue("acct", "poll", time, cast([1]), NOW);
+    outbox.enqueue("acct", "poll", time, cast([1]), NOW);
+    expect(outbox.outbox().submissions).toHaveLength(1);
+
+    // A tab that read the outbox before the other wrote it.
+    const stale = JSON.parse(localStorage.getItem("vote:outbox")!);
+    localStorage.setItem(
+      "vote:outbox",
+      JSON.stringify({
+        submissions: [...stale.submissions, ...stale.submissions],
+        shares: [...stale.shares, { ...stale.shares[0], id: "other" }],
+      }),
+    );
+    const submit = vi.fn<Submit>(async () => {});
+    const share = vi.fn<Share>(async () => {});
+    await outbox.deliver(NOW, { submit, share, confirm: async () => {} });
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(share).toHaveBeenCalledTimes(1);
+  });
+
+  test("tells the Keychain once the vote chain took the vote, and never sends it twice", async () => {
+    const submit = vi.fn<Submit>(async () => {});
+    const share = vi.fn<Share>(async () => {});
+    const confirm = vi.fn<(id?: string) => Promise<void>>(async () => {
+      throw new Error("Keychain is locked");
+    });
+    outbox.enqueue("acct", "poll", time, { ...cast([1]), resultId: "r1" }, NOW);
+
+    await outbox.deliver(NOW, { submit, share, confirm });
+    expect(confirm).toHaveBeenCalledWith("r1");
+    // Sent, so the shares go, and no longer "not sent yet".
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(outbox.pending(outbox.outbox(), "acct", "poll").submissions).toBe(0);
+    expect(outbox.outbox().submissions).toHaveLength(1);
+    // The Keychain hands it over again meanwhile: still queued once.
+    outbox.enqueue("acct", "poll", time, { ...cast([1]), resultId: "r1" }, NOW);
+    expect(outbox.outbox().submissions).toHaveLength(1);
+
+    confirm.mockResolvedValue(undefined);
+    await outbox.deliver(NOW + 1, { submit, share, confirm });
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(outbox.outbox().submissions).toEqual([]);
+  });
 });

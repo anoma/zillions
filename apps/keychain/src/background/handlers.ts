@@ -213,11 +213,14 @@ export const handlers: HandlerMap = {
   },
 
   "vault/resetPassword": async ({ oldPassword, newPassword }) => {
-    const { vaultService, approvalLog, voteRecords } = await getServices();
+    const { vaultService, approvalLog, voteRecords, pendingResults } =
+      await getServices();
     // Read under the old key; re-sealed under the new one below.
     const log = await approvalLog.entries().catch(() => []);
     const result = await voteRecords.reseal(() =>
-      vaultService.resetPassword(oldPassword, newPassword)
+      pendingResults.reseal(() =>
+        vaultService.resetPassword(oldPassword, newPassword)
+      )
     );
     if (result.ok) {
       await approvalLog.write(log);
@@ -556,6 +559,20 @@ export const handlers: HandlerMap = {
     }
     const { approvals } = await getServices();
     return approvals.revealVotes(requireOrigin(ctx), payload, ctx.tabId);
+  },
+
+  "dapp/pendingResults": async (_payload, ctx) => {
+    const { approvals } = await getServices();
+    return approvals.pendingResults(requireOrigin(ctx));
+  },
+
+  "dapp/confirmResult": async (payload, ctx) => {
+    const { id } = payload as { id?: unknown };
+    if (!isShortString(id, 128)) {
+      throw new Error("zc.confirmResult: invalid arguments");
+    }
+    const { approvals } = await getServices();
+    await approvals.confirmResult(requireOrigin(ctx), id);
   },
 
   // --- approvals (trusted UIs) ---

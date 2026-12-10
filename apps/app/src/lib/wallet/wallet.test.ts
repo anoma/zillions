@@ -417,6 +417,55 @@ test("places a Sapling spend from the indexer", async () => {
   expect((await wallet.getBalance()).shielded.balance).toBe(5_000n);
 });
 
+test("knows a kept transaction can't be mined once its notes are spent or held", async () => {
+  chain.sizes = { sapling: 0, orchard: 2 * 16_384, ironwood: 0 };
+  chain.hits.set("orchard:1", [
+    note("orchard", 16_387, nf("c1")),
+    note("orchard", 16_388, nf("c2")),
+  ]);
+  chain.spentAt.set(nf("c2"), { height: 3_100, tx_index: 2 });
+  const wallet = new Wallet({ id: "k" });
+  await wallet.sync();
+  const spends = (nullifiers: string[]) => {
+    vi.mocked(zcore.parse_transaction).mockReturnValue({
+      inputs: [],
+      outputs: [],
+      nullifiers,
+      value_balance: 0,
+    });
+    return wallet.spendsSpent(proved);
+  };
+
+  expect(await spends([nf("c1")])).toBe(false);
+  // Not this wallet's note: the chain would have to say.
+  expect(await spends([nf("ff")])).toBe(false);
+  expect(await spends([nf("c2")])).toBe(true);
+
+  vi.mocked(broadcastTransaction).mockResolvedValue({
+    txid: "redo",
+    raw: new Uint8Array(),
+    expiryHeight: 3_240,
+  });
+  vi.mocked(zcore.parse_transaction).mockReturnValue({
+    inputs: [],
+    outputs: [],
+    nullifiers: [nf("c1")],
+    value_balance: 0,
+  });
+  await wallet.submit(
+    proved,
+    { shielded: 0n, transparent: 0n },
+    {
+      tx_type: "Sent",
+      value: -1_000n,
+      fee: 1_000n,
+      from: { pool: "shielded" },
+      to: { address: "u1theirs" },
+    },
+  );
+  expect(await spends([nf("c1")])).toBe(true);
+});
+
 test("keeps a Sapling-only send with no change in history once mined", async () => {
   chain.sizes = { sapling: 16_384, orchard: 16_384, ironwood: 0 };
   chain.hits.set("sapling:0", [note("sapling", 5, nf("ce"))]);

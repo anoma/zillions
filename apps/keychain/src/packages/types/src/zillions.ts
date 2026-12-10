@@ -1,5 +1,6 @@
 import type { SiteAccount } from "./account";
 import type { PcztBase64 } from "./pczt";
+import type { PendingResult } from "./results";
 import type { GenDisposableSignerResponse, Signer } from "./signer";
 import type {
   AccountInfo,
@@ -119,6 +120,13 @@ export interface Zillions {
   saveVoteDraft(props: SaveVoteDraftProps): Promise<void>;
   /** How the account voted in a poll, after the user enters the password. */
   revealVotes(props: VotePollProps): Promise<VoteRecord>;
+  /**
+   * The transactions and votes the Keychain finished for this site that it
+   * hasn't confirmed sending, oldest first.
+   */
+  pendingResults(): Promise<PendingResult[]>;
+  /** Drops a kept result: the site sent it, or it expired. */
+  confirmResult(id: string): Promise<void>;
   genDisposableKeypair(): Promise<GenDisposableSignerResponse | undefined>;
   persistDisposableKeypair(props: PersistDisposableSignerProps): Promise<void>;
   clearDisposableKeypair(props: ClearDisposableSignerProps): Promise<void>;

@@ -3,7 +3,11 @@ import {
   GetExecutionStatusResponse,
   OneClickService,
 } from "@defuse-protocol/one-click-sdk-typescript";
-import type { AccountInfo, ProvedTx } from "@zillions/keychain-types";
+import {
+  type AccountInfo,
+  base64ToBytes,
+  type ProvedTx,
+} from "@zillions/keychain-types";
 import initZcore, { parse_transaction } from "@zillions/zcore";
 
 import { invariant } from "../invariant";
@@ -923,6 +927,39 @@ export class Wallet {
     this.#save();
     this.#emitProgress();
     return { txid, expiryHeight, timestamp };
+  };
+
+  /**
+   * Whether `proved` spends a note or coin of ours that's spent, or that a
+   * pending transaction spends: it can never be mined. Notes and coins this
+   * wallet doesn't know don't count.
+   */
+  spendsSpent = async (proved: ProvedTx) => {
+    await this.#seed();
+    const tip = this.#tip;
+    invariant(tip !== undefined, "The wallet is still syncing");
+    await initZcore();
+    const tx = parse_transaction(NETWORK, tip, base64ToBytes(proved.raw)) as {
+      inputs: { txid: string; index: number }[];
+      nullifiers: string[];
+    };
+    const { notes, pending } = this.#state;
+    const heldNotes = new Set(pending.flatMap((p) => p.nullifiers));
+    const heldCoins = new Set(pending.flatMap((p) => p.outpoints));
+    const spent = new Set(
+      notes.filter((n) => n.spend.status === "spent").map((n) => n.nf_mine),
+    );
+    // Only a synced transparent side lists every coin still unspent.
+    const unspent = this.#transparentSynced
+      ? new Set(this.#transparent?.utxos.map((u) => `${u.txid}:${u.index}`))
+      : undefined;
+    return (
+      tx.nullifiers.some((nf) => heldNotes.has(nf) || spent.has(nf)) ||
+      tx.inputs.some((i) => {
+        const coin = `${i.txid}:${i.index}`;
+        return heldCoins.has(coin) || (unspent && !unspent.has(coin));
+      })
+    );
   };
 
   /** The shielded pools the account's viewing key names: none for a transparent-only one. */
