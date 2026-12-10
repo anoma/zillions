@@ -30,15 +30,15 @@ const SCOPES = ["external", "internal"] as const;
 type Scope = (typeof SCOPES)[number];
 
 /**
- * Tip moves the UTXO probe may settle before a full discovery runs anyway:
- * the probe misses a coin received and spent between two looks (by another
- * wallet on the phrase). About 20 minutes of 25 s blocks; a used wallet's
- * ~30 calls spread over 50 moves add under one call per move.
+ * Chain time after the last full discovery that the UTXO probe may settle
+ * alone: it misses a coin received and spent between two looks (by another
+ * wallet on the phrase), so such a coin reaches history this late at most.
+ * At 25 s blocks a used wallet's ~30 calls come back every 48 blocks.
  */
-const FULL_EVERY = 50;
+const FULL_EVERY_SECONDS = 20 * 60;
 
-/** A saved tip further behind than this many seconds of blocks is discovered in full. */
-const DAY_SECONDS = 24 * 60 * 60;
+/** `GetTaddressTransactions` asked at once per chain: a CDN rate-limits a burst, and retries would come back in step. */
+const LOOKUPS_AT_ONCE = 50;
 
 /** Most addresses the keychain gives out per call. */
 const ADDRESS_BATCH = 1000;
@@ -89,8 +89,6 @@ export interface TransparentCache {
   chains: Record<Scope, { lastUsed: number; checked: number }>;
   txs: (ParsedTx & { height: number })[];
   utxos: Utxo[];
-  /** Tip moves the UTXO probe settled since the last full discovery. */
-  probes?: number;
   /** Internal addresses paid by transactions not yet seen mined, until they expire. */
   reserved?: { index: number; expiryHeight: number }[];
 }
@@ -126,7 +124,8 @@ export interface TransparentTx {
  * One chain's activity up to `tip`, at least through address `reach`, until
  * its gap limit of addresses in a row show none; addresses already checked
  * are asked only about blocks above `final`. Every window the chain already
- * needs is asked at once; later ones only while use turns up near the end.
+ * needs is asked together, `LOOKUPS_AT_ONCE` at a time; later ones only
+ * while use turns up near the end.
  */
 async function discover(
   account: string,
@@ -143,15 +142,22 @@ async function discover(
   while (from <= Math.max(lastUsed + gap, reach)) {
     const to = (Math.floor(Math.max(lastUsed + gap, reach) / gap) + 1) * gap;
     const batch = await derive(account, scope, from, to - from);
-    const activity = await Promise.all(
-      batch.map((address, i) =>
-        fetchAddressTransactions(
-          address,
-          from + i < known.checked ? final + 1 : 1,
-          tip,
-        ),
-      ),
-    );
+    const activity: RawTransaction[][] = [];
+    for (let at = 0; at < batch.length; at += LOOKUPS_AT_ONCE) {
+      activity.push(
+        ...(await Promise.all(
+          batch
+            .slice(at, at + LOOKUPS_AT_ONCE)
+            .map((address, i) =>
+              fetchAddressTransactions(
+                address,
+                from + at + i < known.checked ? final + 1 : 1,
+                tip,
+              ),
+            ),
+        )),
+      );
+    }
     activity.forEach((found, i) => {
       if (!found.length) return;
       lastUsed = Math.max(lastUsed, from + i);
@@ -183,24 +189,31 @@ export async function syncTransparent(
   const cache = stored ?? emptyCache();
 
   const moved = tip !== cache.tip;
-  let { chains, final, txs, utxos, probes = 0 } = cache;
+  let { chains, final, txs, utxos } = cache;
   let mine = await ownAddresses(account, chains);
   if (moved) {
+    // Only a full discovery moves `final`, to its tip less REORG_DEPTH.
+    const lastFull = cache.final + REORG_DEPTH;
     const full =
       !stored ||
       spending ||
       !!cache.reserved?.length ||
       shown >= chains.external.checked ||
       tip < cache.tip ||
-      tip - cache.tip > DAY_SECONDS / blockSeconds() ||
-      probes >= FULL_EVERY;
+      tip - lastFull > FULL_EVERY_SECONDS / blockSeconds();
     // Every checked address, which covers each chain's next gap window.
     const probed = full ? undefined : await fetchUtxos([...mine.keys()]);
-    if (probed && sameUtxos(probed, cache.utxos)) {
+    // The server's UTXOs can be newer than the tip discovery asked up to:
+    // a coin without its transaction in history is still to be discovered.
+    const known = new Set(cache.txs.map((tx) => tx.txid));
+    if (
+      probed &&
+      sameUtxos(probed, cache.utxos) &&
+      probed.every((utxo) => known.has(utxo.txid))
+    ) {
       // Nothing received or spent. `final` stays: transactions above it
       // weren't asked again, so only a discovery may call them past a reorg.
       utxos = probed;
-      probes++;
     } else {
       // Above `final` a reorg may have replaced them: they're fetched again.
       const kept = cache.txs.filter((tx) => tx.height <= cache.final);
@@ -226,7 +239,6 @@ export async function syncTransparent(
       chains = { external: found[0].chain, internal: found[1].chain };
       txs = [...parsed.values()];
       final = tip - REORG_DEPTH;
-      probes = 0;
       const asked = new Set(probed ? mine.keys() : []);
       mine = await ownAddresses(account, chains);
       utxos = [
@@ -237,7 +249,7 @@ export async function syncTransparent(
   }
   const state = transparentState(mine, txs, utxos);
 
-  const synced: TransparentCache = { tip, final, chains, txs, utxos, probes };
+  const synced: TransparentCache = { tip, final, chains, txs, utxos };
   return { cache: synced, view: state };
 }
 

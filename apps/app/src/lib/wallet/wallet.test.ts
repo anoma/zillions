@@ -7,6 +7,7 @@ import type {
   ChunkWorkerSuccess,
   DecryptedNote,
   Note,
+  PendingTx,
   Pool,
   Sent,
   WalletState,
@@ -151,7 +152,7 @@ const { broadcastTransaction } = await import("./chain/submit");
 
 /** What the keychain hands back to broadcast; the mock broadcasts anything. */
 const proved = { txid: "t", raw: "", expiryHeight: 0 };
-const { cachedTransparent } = await import("./transparent");
+const { cachedTransparent, syncTransparent } = await import("./transparent");
 type TransparentCache = import("./transparent").TransparentCache;
 const { fetchBlock, fetchLatestHeight, fetchTransaction } =
   await import("./chain/lightwalletd");
@@ -519,6 +520,27 @@ test("shows the transparent side as last synced before any sync answers", async 
       }),
     ]),
   );
+});
+
+test("tells the transparent sync whether a pending transaction spends coins", async () => {
+  const pending = (outpoints: string[]): PendingTx => ({
+    txid: "p",
+    expiryHeight: 0,
+    nullifiers: outpoints.length ? [] : [nf("ee")],
+    outpoints,
+    change: 0,
+  });
+  const spending = async (id: string, outpoints: string[]) => {
+    vi.mocked(store.loadState).mockResolvedValueOnce({
+      ...store.emptyState(id),
+      pending: [pending(outpoints)],
+    });
+    await new Wallet({ id }).sync();
+    return vi.mocked(syncTransparent).mock.lastCall?.[4];
+  };
+  expect(await spending("s1", ["prev:0"])).toBe(true);
+  // A shielded spend leaves the transparent coins as they are.
+  expect(await spending("s2", [])).toBe(false);
 });
 
 test("reads history only once storage is loaded", async () => {
