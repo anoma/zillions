@@ -1,5 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { GoAlert, GoCheckCircle, GoXCircle } from "react-icons/go";
+import { useGetTransactionHistory } from "../hooks/useGetTransactionHistory";
 import { SpinnerIcon } from "../icons/SpinnerIcon";
 import { ConfirmationStatus } from "./receipt/ConfirmationStatus";
 import { ExpiredStatus } from "./receipt/ExpiredStatus";
@@ -66,9 +67,12 @@ export function TransactionReceipt({
   children,
 }: ComponentProps<typeof TransactionReceiptCard>) {
   const [followed] = useState(tx.status === "Pending");
+  const status =
+    useGetTransactionHistory().data?.find((h) => h.txid === tx.txid)?.status ??
+    tx.status;
   return (
-    <TransactionReceiptCard tx={tx} back={back}>
-      {tx.status === "Expired" ? (
+    <TransactionReceiptCard tx={{ ...tx, status }} back={back}>
+      {status === "Expired" ? (
         <ExpiredStatus />
       ) : (
         followed && <ConfirmationStatus tx={tx} />

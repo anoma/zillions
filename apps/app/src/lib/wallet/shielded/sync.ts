@@ -108,6 +108,7 @@ async function prepare(run: ShieldedRun, sizes: TreeSizes) {
  */
 function spendChecks(run: ShieldedRun, advance: () => void) {
   let checking: Promise<unknown> = Promise.resolve();
+  let failed = false;
   return {
     check: (notes: Note[]) => {
       if (!notes.length) return;
@@ -117,9 +118,13 @@ function spendChecks(run: ShieldedRun, advance: () => void) {
           run.onFound();
           advance();
         })
-        .catch((err) => console.error("[sync] spend check failed", err));
+        .catch((err) => {
+          failed = true;
+          console.error("[sync] spend check failed", err);
+        });
     },
-    done: () => checking,
+    /** True once every check landed. */
+    done: () => checking.then(() => !failed && !run.signal.aborted),
   };
 }
 
@@ -152,7 +157,8 @@ function crawlSegment(
  * Catch-up, then setup until it's done: the chunks minted since the last
  * sync, then, the first time, each pool down to where setup ends. Checks
  * every note found or still unspent for a spend. A pool still at `previous`,
- * the last sync's sizes, has nothing new to read.
+ * the last sync's sizes, has nothing new to read. True once every spend
+ * check landed.
  */
 export async function crawlRecent(
   run: ShieldedRun,
@@ -227,8 +233,9 @@ export async function crawlRecent(
       console.log(`[sync] setup done: ${read} chunks in ${secs(started)}`);
     }
   }
-  await spends.done();
+  const checked = await spends.done();
   advance();
+  return checked;
 }
 
 /**

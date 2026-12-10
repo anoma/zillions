@@ -7,19 +7,13 @@ import {
   usePendingProgress,
 } from "../../hooks/usePendingProgress";
 import { ClockIcon } from "../../icons/ClockIcon";
-import { ExpiredStatus } from "./ExpiredStatus";
 
-/**
- * `tx` awaiting its block with the time left, followed in history until it's
- * mined, then "Transaction completed", or until it expires.
- */
+/** `tx` awaiting its block with the time left, followed in history until it's mined, then "Transaction completed". */
 export function ConfirmationStatus({ tx }: { tx: PendingTx }) {
   const { left } = usePendingProgress(tx);
-  const status = useGetTransactionHistory().data?.find(
-    (h) => h.txid === tx.txid,
-  )?.status;
-  const mined = status === "Confirmed";
-  if (status === "Expired") return <ExpiredStatus />;
+  const mined = useGetTransactionHistory().data?.some(
+    (h) => h.txid === tx.txid && h.status === "Confirmed",
+  );
   return (
     <div
       role="status"

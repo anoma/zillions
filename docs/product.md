@@ -236,11 +236,12 @@ Moves shielded funds to one of the account's own transparent addresses.
     The receipt right after a send, and the detail page opened while the
     transaction is pending, end with the same "Awaiting Zcash confirmation"
     card counting down the time left ("1:25"), which turns to "Transaction
-    completed" once history has it mined. A send, shield or unshield that
-    expires unmined stays in the list for good as "Expired", on its row and
-    its detail page, saying the funds stayed in the wallet: nothing left it,
-    and what it would have spent is spendable again. Should it show up mined
-    after all, the completed entry replaces it;
+    completed" once history has it mined. Any transaction the wallet sent
+    (send, shield, unshield, swap deposit, payment link funding, migration
+    step) that expires unmined stays in the list for good as "Expired", on
+    its row and its detail page, saying the funds stayed in the wallet:
+    nothing left it, and what it would have spent is spendable again. Should
+    it show up mined after all, the completed entry replaces it;
   - **Time**.
 - A **detail page** per transaction: type, status, amounts broken down (e.g.
   "Sent from Transparent" / "Received in Shielded"), fee, from, to, time,
