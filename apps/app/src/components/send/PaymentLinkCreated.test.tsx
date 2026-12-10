@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Activity } from "../../lib/wallet/types";
 import { PaymentLinkCreated } from "./PaymentLinkCreated";
@@ -33,7 +33,7 @@ const url = "https://zillions.money/claim#v=1&k=secret";
 const renderLink = (props: Partial<Parameters<typeof PaymentLinkCreated>[0]>) =>
   render(
     <PaymentLinkCreated
-      url={url}
+      urls={[url]}
       amount={1_000n}
       description="Lunch"
       {...props}
@@ -117,4 +117,17 @@ test("a broadcast landing while the dialog is open lets the navigation through",
   blocker = { status: "blocked", reset: vi.fn(), proceed };
   renderLink({ tx: { txid: "aa", tx_type: "Sent" } });
   expect(proceed).toHaveBeenCalled();
+});
+
+test("a round of links lists them all, with Copy all and a CSV", () => {
+  history = [];
+  renderLink({ urls: [url, `${url}2`, `${url}3`] });
+  expect(screen.getByText("3 payment links created")).toBeTruthy();
+  expect(screen.getByText("Copy all")).toBeTruthy();
+  expect(screen.getByText("Download CSV")).toBeTruthy();
+  expect(
+    within(screen.getByLabelText("Your payment links")).getAllByRole(
+      "listitem",
+    ),
+  ).toHaveLength(3);
 });

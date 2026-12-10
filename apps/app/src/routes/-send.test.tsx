@@ -32,7 +32,8 @@ vi.mock("../hooks/useGetBalance", () => ({
   }),
 }));
 vi.mock("../hooks/usePaymentLink", () => ({
-  useNewLink: () => undefined,
+  useNewLinks: () => undefined,
+  MAX_LINKS: 40,
   useCreateLink: () => ({ isPending: false, error: null }),
 }));
 

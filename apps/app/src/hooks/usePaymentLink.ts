@@ -24,48 +24,61 @@ import { useWallet } from "./useWallet";
 
 type NewLink = { key: Uint8Array; address: string; nk: string };
 
+/** Most links one round makes: payment-links.md, why 40. */
+export const MAX_LINKS = 40;
+
 /**
- * A new payment link's key, made once per mount so toggling or editing the
- * form keeps the same link. Held in memory only; undefined while it's made.
+ * `count` new payment links' keys, made as the count grows and kept for the
+ * mount, so toggling or editing the form keeps the same links. Held in
+ * memory only; undefined until all `count` are made.
  */
-export function useNewLink() {
-  const [link, setLink] = useState<NewLink>();
+export function useNewLinks(count: number) {
+  const [links, setLinks] = useState<NewLink[]>([]);
+  const missing = Math.max(0, count - links.length);
 
   useEffect(() => {
+    if (missing === 0) return;
     let live = true;
     initZcore().then(() => {
-      const key = new_link_key();
-      const info = link_info(NETWORK, key) as { address: string; nk: string };
-      if (live) setLink({ key, ...info });
+      const made = Array.from({ length: missing }, () => {
+        const key = new_link_key();
+        const info = link_info(NETWORK, key) as { address: string; nk: string };
+        return { key, ...info };
+      });
+      if (live) setLinks((links) => [...links, ...made]);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [missing]);
 
-  return link;
+  return links.length >= count ? links.slice(0, count) : undefined;
 }
 
-type LinkDraft = Omit<Parameters<typeof linkUrl>[0], "base" | "createdAt">;
+type LinkDraft = Omit<
+  Parameters<typeof linkUrl>[0],
+  "base" | "createdAt" | "key"
+> & { keys: Uint8Array[] };
 
 const appBase = () => `${window.location.origin}${import.meta.env.BASE_URL}`;
 
 /**
- * Funds `link` through `send`: the Keychain seals its key into the memo, so
- * the sender's seed alone can show it again. `shared` is the link to share,
- * there as soon as the Keychain approves the funding, while it's still proved
- * and broadcast; the mutation settles once the funding is broadcast.
+ * Funds `links` through `send`, in one transaction: the Keychain seals each
+ * key into its own output's memo, so the sender's seed alone can show it
+ * again. `shared` holds the links to share, there as soon as the Keychain
+ * approves the funding, while it's still proved and broadcast; the mutation
+ * settles once the funding is broadcast.
  */
 export function useCreateLink(send: ReturnType<typeof useSend>) {
   const [draft, setDraft] = useState<LinkDraft>();
   const mutation = useMutation({
     mutationFn: async ({
-      link,
+      links,
       from,
       amount,
       description,
     }: {
-      link: NewLink;
+      links: NewLink[];
       from: "shielded" | "transparent";
       amount: bigint;
       description: string;
@@ -74,31 +87,39 @@ export function useCreateLink(send: ReturnType<typeof useSend>) {
       if (typeof zc.sealLinkKey !== "function") {
         throw new Error("Update the Keychain to create payment links");
       }
-      const sealed = base64ToBytes(
-        await zc.sealLinkKey(bytesToBase64(link.key)),
-      );
-      const memoHex = linkMemo(link.nk, sealed, description);
-      // Read before funding, so the note lands at or after it.
+      const payees = [];
+      for (const link of links) {
+        const sealed = base64ToBytes(
+          await zc.sealLinkKey(bytesToBase64(link.key)),
+        );
+        payees.push({
+          to: link.address,
+          memoHex: linkMemo(link.nk, sealed, description),
+        });
+      }
+      // Read before funding, so the notes land at or after it.
       const { ironwood } = await fetchTreeSizes();
       setDraft({
-        key: link.key,
+        keys: links.map((link) => link.key),
         amount,
         treeSize: ironwood,
         network: NETWORK,
         description,
       });
+      const [first, ...also] = payees;
       return send.mutateAsync({
         from,
-        to: link.address,
+        ...first,
+        also,
         amount: amount + CLAIM_FEE,
-        memoHex,
         shown: {
           tx_type: "Sent",
-          value: -amount,
+          value: -amount * BigInt(links.length),
           from: { pool: from },
-          to: { address: link.address },
+          to: { address: first.to },
           memo: description || undefined,
           link: true,
+          ...(links.length > 1 && { links: links.length }),
         },
       });
     },
@@ -110,12 +131,16 @@ export function useCreateLink(send: ReturnType<typeof useSend>) {
   );
   const shared = useMemo(() => {
     if (!draft || !approved) return undefined;
-    const url = linkUrl({
-      ...draft,
-      base: appBase(),
-      createdAt: Math.floor(approved.time / 1000),
-    });
-    return { url, amount: draft.amount, description: draft.description };
+    const { keys, ...link } = draft;
+    const urls = keys.map((key) =>
+      linkUrl({
+        ...link,
+        key,
+        base: appBase(),
+        createdAt: Math.floor(approved.time / 1000),
+      }),
+    );
+    return { urls, amount: draft.amount, description: draft.description };
   }, [draft, approved]);
 
   return { ...mutation, shared };
