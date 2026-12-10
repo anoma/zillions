@@ -50,7 +50,11 @@ export const TransferSummary = ({
   const moving = paid.length === 0;
   const unshield = unshielded(summary) > 0n;
   const link = summary.paymentLink === true;
-  const amount = transferAmount(summary) - (link ? CLAIM_FEE : 0n);
+  // A round of links shows what each claimer receives.
+  const links = link ? BigInt(paid.length) : 0n;
+  const amount = link
+    ? (transferAmount(summary) - CLAIM_FEE * links) / links
+    : transferAmount(summary);
   const mine = total(
     outputPools(summary).flatMap(({ outputs }) => outputs.filter((o) => o.mine))
   );
@@ -66,7 +70,7 @@ export const TransferSummary = ({
     <>
       <section className="pt-5 pb-3 text-center">
         <p className="m-0 mb-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-          {link ? "Payment link" : unshield ? "Unshielding" : moving ? "Moving" : "Sending"}
+          {links > 1n ? `${links} payment links, each` : link ? "Payment link" : unshield ? "Unshielding" : moving ? "Moving" : "Sending"}
         </p>
         <p className="m-0 text-[28px] font-semibold leading-[1.1] tracking-[-0.02em]">
           {zatoshiToZec(amount)}
@@ -89,7 +93,9 @@ export const TransferSummary = ({
           {fromTransparent ? "transparent" : "shielded"}
         </KeyValue>
         {link ? (
-          <KeyValue label="To">Whoever claims the link</KeyValue>
+          <KeyValue label="To">
+            {links > 1n ? "Whoever claims each link" : "Whoever claims the link"}
+          </KeyValue>
         ) : unshield ? (
           <KeyValue label="To">
             <b className="font-semibold">{walletName ?? "Your wallet"}</b>
@@ -107,7 +113,11 @@ export const TransferSummary = ({
           ))
         )}
         <KeyValue label="Fee">{formatZec(summary.fee)}</KeyValue>
-        {link && <KeyValue label="Claim fee">{formatZec(CLAIM_FEE)}</KeyValue>}
+        {link && (
+          <KeyValue label={links > 1n ? "Claim fees" : "Claim fee"}>
+            {formatZec(CLAIM_FEE * links)}
+          </KeyValue>
+        )}
         {change > 0n && (
           <KeyValue label="Change">
             <span className="font-medium">
