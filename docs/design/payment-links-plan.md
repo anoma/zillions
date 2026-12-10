@@ -128,36 +128,53 @@ The funding itself is an ordinary send, signed by the existing approval.
 
 ## Phase 6 — several links at once
 
-Design in [payment-links.md](payment-links.md#several-links-at-once). 6.1
-and 6.2 merge on their own; 6.3 needs both; 6.4 needs 5.1 and 5.2; 6.5
-needs single-link cancel.
+Design in [payment-links.md](payment-links.md#several-links-at-once). Status
+(2026-12-10, branch `feat/payment-link-batches`): the happy path, creating
+a round, is built; history detail, status and cancel for a round are not.
 
-- [ ] **6.1 zcore: many payments, and a proof-size guard.** `src/send.rs`:
-      the send request takes a list of payments, each with its own address,
-      amount and memo. Refuse a plan with over 45 actions in one Halo2 bundle (Orchard spends
-      + outputs, Ironwood max(spends, outputs)) beside `check_block_limits`,
-      so a proof that would exhaust the threaded build's 1 GiB fails as an
-      error instead of hanging. This also stops today's hang for an
-      ordinary send that needs more than 45 notes, which then can't be sent
-      in one go. Tests: 40 link payments plan, 46 actions refused.
-- [ ] **6.2 Keychain: approve a batch.** `service.ts` titles a PCZT as
-      payment links when every paid output is a sealed link (today: exactly
-      one), with the count, amount per link and N claim fees in
-      `TransferSummary`. Add `openLinkKeys` (many sealed keys, one
-      approval) for Cancel all unclaimed. Needs a Keychain release; the app
-      checks for the new calls as it does for `sealLinkKey`.
-- [ ] **6.3 App: create a batch.** `routes/send.tsx`, `usePaymentLink.ts`:
-      a number-of-links field (1–40) in link mode; N keys at mount, N seals,
-      N payments; Summary card with per-link amount, count, claim fees,
-      total. Result screen: the list, Copy all, CSV (link, amount,
-      description), Create more keeping the form.
-- [ ] **6.4 App: history for a batch.** `activity.ts` adds N claim fees,
-      not one, to the row's amount; the row reads "N payment links";
-      `wallet.linkOf` returns every link output of the transaction; the
-      detail page lists them, each with status, Show again and Cancel.
-- [ ] **6.5 Cancel all unclaimed.** `build::claim` generalised to K link
-      notes into one transaction to our own address, keys from
-      `openLinkKeys`.
+- [x] **6.1 zcore: many payments, and a proof-size guard.** `src/send.rs`:
+      `SendRequest.also`, more payees each paid `amount` with their own
+      binary memo. A plan with over 45 actions in one Halo2 bundle is
+      refused (`check_proof_size`), so a proof that would exhaust the
+      threaded build's 1 GiB fails as an error instead of hanging. This
+      also refuses an ordinary send that needs more than 45 notes, which
+      used to hang.
+- [x] **6.2 Keychain: approve a round.** A PCZT whose every payment is a
+      sealed link is titled "Confirm payment links", showing "3 payment
+      links, each", the amount per link and the claim fees.
+- [x] **6.3 App: create a round.** Number of links (1–40) in link mode; N
+      keys, N seals, one send; the Summary shows the links, claim fees and
+      total. Result: the list, Copy all, CSV (link, amount, description),
+      and Create more once the funding is broadcast, which remounts the
+      form with the same amount, description and count.
+- [ ] **6.4 App: history for a round.** Done: one row, "3 payment links",
+      its amount what the claimers receive. Not done: `wallet.linkOf`
+      returns the first link only, so the detail page's Show again shows
+      one link of the round; it should list every link with its status,
+      Show again and Cancel. Needs 5.1 and 5.2.
+- [ ] **6.5 Cancel all unclaimed.** Not started: needs single-link cancel,
+      `openLinkKeys` in the Keychain (many sealed keys, one approval), and
+      `build::claim` generalised to K link notes.
+
+Pending, found while building the happy path:
+
+- Not run with a real Keychain: a 40-link round in Chrome and Firefox with
+  `VITE_DRY_RUN`, then a small real round (spends money: Harrison's call).
+  e2e covers the form and the one request the Keychain gets, with a stub.
+- Create more is untested in a browser: it shows only after a broadcast,
+  which the e2e stub can't do.
+- e2e ran in Chromium only; Playwright's Firefox build isn't installed.
+- A Keychain release is needed for the title and claim fees. An older
+  Keychain still signs a round, titled "Confirm transaction" with each link
+  as a plain payment.
+- With more than one link, "Available" and Max are per link, and Max splits
+  confirming funds evenly between the links (`waiting / n`), an estimate.
+  The label doesn't say "per link".
+- Leaving the result page before copying or downloading loses the links
+  from view until 6.4 lists them; they're still in the memos.
+- UI is a draft: a plain number input, no QR code per link, no printable
+  sheet.
+- Measurements behind 40 are from one M1.
 
 ## Testing
 
