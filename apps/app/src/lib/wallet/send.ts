@@ -85,6 +85,13 @@ export async function planSend(wallet: WalletData, send: SendRequest) {
   return plan_send(NETWORK, wallet, request(send)) as SendPlan;
 }
 
+/** Whether `plan` spends any Orchard note, which makes its amount public (product.md 2.3). */
+export function spendsOrchard(plan?: Pick<SendPlan, "steps">) {
+  return (plan?.steps ?? []).some((step) =>
+    step.notes.some((note) => note.pool === "orchard"),
+  );
+}
+
 export type Source = "shielded" | "transparent";
 
 /** What each source can spend now, and `later` once every note is confirmed. */

@@ -57,6 +57,22 @@ it("reuses a prefetched tip until it's stale or short of the notes", async () =>
   expect(fetchTreeTip).toHaveBeenCalledTimes(3);
 });
 
+it("spends Orchard only when the plan spends an Orchard note", () => {
+  const spending = (...pools: string[][]) =>
+    send.spendsOrchard({
+      steps: pools.map((step) => ({
+        notes: step.map((pool, position) => ({ pool, position })),
+      })),
+    } as unknown as SendPlan);
+  expect(spending(["orchard", "orchard"])).toBe(true);
+  expect(spending(["ironwood", "orchard"])).toBe(true);
+  expect(spending(["sapling"], ["orchard"])).toBe(true);
+  expect(spending(["ironwood", "sapling"])).toBe(false);
+  // Transparent coins are inputs, never notes.
+  expect(spending([])).toBe(false);
+  expect(send.spendsOrchard(undefined)).toBe(false);
+});
+
 it("fetches again after a failed tip", async () => {
   vi.mocked(fetchTreeTip).mockRejectedValueOnce(new Error("504"));
   vi.mocked(fetchTreeTip).mockResolvedValue(tipOf(50));

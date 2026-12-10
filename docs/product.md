@@ -155,8 +155,15 @@ holds only what the device supports (3.6).
 - Checks before sending: amount set, recipient a valid address on this
   network, enough balance, message within 512 bytes, and from NU7 no more
   notes than one block can hold (ZIP 218).
+- **Orchard warning**: when the planned send spends Orchard funds, a note
+  above the button says its amount will show on-chain, with **Move to
+  Ironwood** (2.9) while Orchard holds enough to move. Its info icon says
+  why: Orchard is closed to new funds, so paying from it moves money out of
+  the pool, in the open. It follows the plan as the form changes. Not shown
+  for a transparent recipient, whose amount is public anyway. — _Built_
 - **Privacy notice** under the button: "This transfer is shielded",
-  "partly shielded" or "transparent", depending on source and recipient.
+  "partly shielded" or "transparent", depending on source and recipient;
+  "shielded, but its amount is public" when it spends Orchard funds.
 - Approval happens in the Keychain, which shows what is being signed.
 - **Receipt** after sending: amount, fee, from, to, time, the message when
   there is one (plain text, links not clickable), and a link to the
@@ -190,7 +197,8 @@ Moves shielded funds to one of the account's own transparent addresses.
   get their own; at most five can wait at once, so every address stays
   findable when the recovery phrase is restored elsewhere. — _Built_
 - Checks: amount set, enough balance.
-- Fee preview, Keychain approval, receipt as in Send.
+- Fee preview, Keychain approval, receipt as in Send. No Orchard warning
+  (2.3): the amount is public on the transparent side anyway.
 
 ### 2.6 Transactions — Working
 
@@ -401,7 +409,7 @@ Ironwood; how it's built is in [payment-links.md](design/payment-links.md).
 - **Where the money comes from** follows Send: the user doesn't pick a
   pool. Money already in Ironwood stays private; money from Sapling or
   Orchard shows its amount on-chain on the way in, as any payment from there
-  does.
+  does; Orchard funds get Send's warning (2.3).
 - **No expiry.** A link stays claimable until it's claimed or cancelled. The
   history shows how long an unclaimed link has been waiting.
 - **Status**, in history (2.6) and on the link's detail page: Unclaimed,

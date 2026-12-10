@@ -4,6 +4,7 @@ import { FormPage } from "../components/FormPage";
 import { FeeRow, PlannedFee } from "../components/PlannedFee";
 import { AvailableBalance } from "../components/send/AvailableBalance";
 import { MemoField } from "../components/send/MemoField";
+import { OrchardNotice } from "../components/send/OrchardNotice";
 import { PaymentLinkCreated } from "../components/send/PaymentLinkCreated";
 import { PaymentLinkFields } from "../components/send/PaymentLinkFields";
 import { PaymentLinkToggle } from "../components/send/PaymentLinkToggle";
@@ -37,7 +38,8 @@ import { useTransparentOnly } from "../hooks/useWallet";
 import { isOverBalance, planRecipient } from "../lib/amount";
 import { memoProblem } from "../lib/memo";
 import { CLAIM_FEE, DESCRIPTION_BYTES } from "../lib/paymentLink";
-import { zatoshiToZec } from "../lib/utils";
+import { MIGRATION_MINIMUM, zatoshiToZec } from "../lib/utils";
+import { spendsOrchard } from "../lib/wallet/send";
 
 export const Route = createFileRoute("/send")({
   component: SendRoute,
@@ -233,6 +235,9 @@ function SendRoute() {
       ? amount + extra + BigInt(planFee)
       : undefined;
   const transparent = transparentFrom || transparentTo;
+  // A transparent recipient's amount is public anyway, so Orchard adds nothing to warn about.
+  const fromOrchard = !transparentTo && spendsOrchard(planned.plan.data);
+  const recipientSet = isPaymentLink || Boolean(toKind);
 
   return (
     <FormPage title="Send" onSubmit={onSubmit}>
@@ -341,6 +346,12 @@ function SendRoute() {
         )}
       </Breakdown>
 
+      {recipientSet && fromOrchard && (
+        <OrchardNotice
+          canMigrate={(balance.data?.orchardBalance ?? 0n) >= MIGRATION_MINIMUM}
+        />
+      )}
+
       <SubmitBlock
         label={submitLabel(isPaymentLink, amount)}
         pending={send.isPending || createLink.isPending}
@@ -355,10 +366,11 @@ function SendRoute() {
           verb: isPaymentLink ? "create the link" : "send",
         }}
       >
-        {(isPaymentLink || toKind) && (
+        {recipientSet && (
           <PrivacyNotice
             transparentFrom={transparentFrom}
             transparentTo={transparentTo}
+            fromOrchard={fromOrchard}
             shieldedChange={
               transparentFrom ? shieldedChangeOf(planned.plan.data) : 0n
             }
