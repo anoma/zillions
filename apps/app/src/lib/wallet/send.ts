@@ -40,6 +40,8 @@ export type SendRequest = {
   from: "shielded" | "transparent" | "orchard";
   /** Pay a unified address's transparent receiver: an account that can only pay transparent. */
   transparentReceiver?: boolean;
+  /** More payees, each paid `amount` too: a round of payment links. */
+  also?: { to: string; memoHex?: string }[];
 };
 
 type Flow = { pool: Pool | "transparent"; value: number };
@@ -73,11 +75,17 @@ export type WalletData = {
   utxos: (OwnUtxo & { height: number })[];
 };
 
-const request = ({ memoHex, transparentReceiver, ...send }: SendRequest) => ({
+const request = ({
+  memoHex,
+  transparentReceiver,
+  also,
+  ...send
+}: SendRequest) => ({
   ...send,
   amount: Number(send.amount),
   memo_hex: memoHex,
   transparent_receiver: transparentReceiver ?? false,
+  also: also?.map(({ to, memoHex }) => ({ to, memo_hex: memoHex })) ?? [],
 });
 
 export async function planSend(wallet: WalletData, send: SendRequest) {

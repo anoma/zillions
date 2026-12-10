@@ -17,13 +17,16 @@ import { ActionButton } from "../ui/ActionButton";
 import { qrClassName } from "../ui/utils";
 
 type Props = {
-  url: string;
+  /** One link, or a round of them, each holding `amount`. */
+  urls: string[];
   amount: bigint;
   description: string;
   /** The funding, once broadcast. */
   tx?: PendingTx;
   /** Why the funding failed before it was broadcast. */
   error?: Error | null;
+  /** Back to the form for another round, keeping its amount, description and count. */
+  onCreateMore?: () => void;
 };
 
 /**
@@ -33,11 +36,13 @@ type Props = {
  */
 export function PaymentLinkCreated({
   tx,
-  url,
+  urls,
   amount,
   description,
   error,
+  onCreateMore,
 }: Props) {
+  const many = urls.length > 1;
   // The history entry moves from Pending to Confirmed, or Expired, as sync runs.
   const funding = useGetTransactionHistory().data?.find(
     (t) => t.txid === tx?.txid,
@@ -46,7 +51,7 @@ export function PaymentLinkCreated({
   // within the app doesn't, but it leaves the only page showing the link.
   const sending = !tx && !error;
   const leaving = useLeaveGuard(sending);
-  const zec = `${zatoshiToZec(amount)} ZEC`;
+  const zec = `${zatoshiToZec(amount * BigInt(urls.length))} ZEC`;
 
   if (error || funding?.status === "Expired") {
     return (
@@ -77,9 +82,17 @@ export function PaymentLinkCreated({
   const confirmed = funding?.status === "Confirmed";
   const reached = confirmed ? 3 : tx ? 2 : 1;
   return (
-    <FormPage title={confirmed ? "Payment link ready" : "Payment link created"}>
+    <FormPage
+      title={
+        many
+          ? `${urls.length} payment links ${confirmed ? "ready" : "created"}`
+          : confirmed
+            ? "Payment link ready"
+            : "Payment link created"
+      }
+    >
       <p className="-mt-2 text-center text-3xl font-semibold tracking-tight">
-        {zec}
+        {many ? `${zatoshiToZec(amount)} ZEC each` : zec}
       </p>
       <Steps reached={reached} />
       <p role="status" className="-mt-1 mb-4 text-center text-xs text-gray-600">
@@ -91,7 +104,22 @@ export function PaymentLinkCreated({
           "The Keychain is making this payment's proof. Keep this page open until it's sent."
         )}
       </p>
-      <LinkShare url={url} description={description} />
+      {many ? (
+        <LinkList urls={urls} amount={amount} description={description} />
+      ) : (
+        <LinkShare url={urls[0]} description={description} />
+      )}
+      {onCreateMore && (
+        <ActionButton
+          type="button"
+          size="sm"
+          outlineColor="black"
+          className="self-center"
+          onClick={onCreateMore}
+        >
+          Create more
+        </ActionButton>
+      )}
       {leaving.status === "blocked" && (
         <LeaveDialog onStay={leaving.reset} onLeave={leaving.proceed}>
           The Keychain is still making the proof for this payment, which can
@@ -222,6 +250,80 @@ export function LinkShare({
         The link is cash: anyone who has it can claim the money. Share it
         privately; chat previews, screenshots and QR codes all count as sharing.
         Copy it before leaving this page.
+      </Note>
+    </>
+  );
+}
+
+/**
+ * A round of links: Copy all (one per line) and a CSV download, then the list.
+ * ponytail: no QR codes per link; a printable sheet when an event needs one.
+ */
+function LinkList({
+  urls,
+  amount,
+  description,
+}: {
+  urls: string[];
+  amount: bigint;
+  description: string;
+}) {
+  const csv = [
+    "link,amount,description",
+    ...urls.map(
+      (url) =>
+        `${url},${zatoshiToZec(amount)},"${description.replace(/"/g, '""')}"`,
+    ),
+  ].join("\n");
+  const download = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = "payment-links.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  return (
+    <>
+      <section aria-label="Your payment links" className="flex flex-col gap-3">
+        <div className="flex items-center justify-center gap-3">
+          <CopyToClipboardControl
+            value={urls.join("\n")}
+            className="gap-2 px-4 py-2 rounded-full text-sm font-medium transition-colors duration-300 hover:bg-gold/15"
+            iconClassName="size-4"
+          >
+            Copy all
+          </CopyToClipboardControl>
+          <ActionButton
+            type="button"
+            size="sm"
+            outlineColor="black"
+            onClick={download}
+          >
+            Download CSV
+          </ActionButton>
+        </div>
+        <ol className="max-h-80 overflow-y-auto flex flex-col gap-1 rounded-2xl bg-card p-3 text-xs">
+          {urls.map((url, i) => (
+            <li key={url} className="flex items-center gap-2">
+              <span className="w-6 shrink-0 text-right text-gray-600">
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex-1 truncate font-mono">{url}</span>
+              <CopyToClipboardControl
+                value={url}
+                className="shrink-0"
+                iconClassName="size-3.5"
+              />
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <Note>
+        Each link is cash: anyone who has it can claim its money. Share them
+        privately, one per person, and keep the CSV safe. Copy or download them
+        before leaving this page.
       </Note>
     </>
   );

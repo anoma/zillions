@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { authoredTxs, buildActivity, publicActivity } from "./activity";
+import {
+  authoredTxs,
+  buildActivity,
+  publicActivity,
+  typeName,
+} from "./activity";
 import type { Block } from "./chain/lightwalletd";
 import type { ParsedTx, TransparentTx } from "./transparent";
 import type { Note } from "./types";
@@ -405,4 +410,35 @@ test("a send whose output carries a link header is a payment link", () => {
     memo: "Lunch",
   });
   expect(history()).not.toHaveProperty("link");
+});
+
+test("a round of links is one row, its amount what the claimers receive", () => {
+  const at = { height: 3_503_939, tx_index: 2 };
+  const link = (i: number) => ({
+    id: `a_ironwood_${i}`,
+    pool: "ironwood" as const,
+    value: 20_000,
+    recipient: `u1link${i}`,
+    position: i,
+    memo: "Hackathon",
+    link: { nk: "ab", sealed: "cd" },
+    ...at,
+  });
+  const [row] = buildActivity(
+    [
+      { ...note(1, 100_000), pool: "ironwood", spend: { status: "spent", at } },
+      { ...note(2, 20_000), pool: "ironwood", ...at },
+    ],
+    [link(3), link(4), link(5)],
+    [],
+    new Map(),
+  );
+  expect(row).toMatchObject({
+    link: true,
+    links: 3,
+    // 3 × 20,000 funded: 3 × 10,000 for the claimers, 3 claim fees apart.
+    value: -30_000n,
+    fee: 20_000n,
+  });
+  expect(typeName(row)).toBe("3 payment links");
 });
