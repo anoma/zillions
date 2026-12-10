@@ -1,6 +1,6 @@
 import {
-  type QuoteResponse,
   TokenResponse,
+  type QuoteResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";

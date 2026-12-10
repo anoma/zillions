@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { type ChainRound, fetchRounds, fetchTally } from "./vote";
+import { fetchRounds, fetchTally, type ChainRound } from "./vote";
 
 // The NU7.1 Poll's production registry entry, 2026-11-27.
 const id = "290ce255ee4c4d63457a55b3e72e07c579e44b6e578438a01c3eaad5c158991e";

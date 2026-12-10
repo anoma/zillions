@@ -1,6 +1,6 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
 import { PageLoader } from "../components/PageLoader";
 import { TransactionReceipt } from "../components/TransactionReceipt";
@@ -22,10 +22,10 @@ import {
   zatoshiToZec,
 } from "../lib/utils";
 import {
-  type Step,
   sendAt,
   stepName,
   transfersDone,
+  type Step,
 } from "../lib/wallet/migration";
 import type { MigrationPlan } from "../lib/wallet/send";
 import type { Note } from "../lib/wallet/types";

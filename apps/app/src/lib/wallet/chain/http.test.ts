@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-
 import { fetchWithRetry } from "./http";
 
 const respond = (status: number) => new Response(null, { status });

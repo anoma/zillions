@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-
 import { authoredTxs, buildActivity, publicActivity } from "./activity";
 import type { Block } from "./chain/lightwalletd";
 import type { ParsedTx, TransparentTx } from "./transparent";
