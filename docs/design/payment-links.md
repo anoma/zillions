@@ -103,6 +103,50 @@ from the UFVK.
   Before using it, check that its address equals, byte for byte, the address
   the funding output paid. Cancel = the claim path, paid to our own address.
 
+## Several links at once
+
+Status: December 2026, planned. N links of the same amount and description
+(product.md 2.10), N from 1 to 40.
+
+- **Keys:** N link keys, each sealed by its own `sealLinkKey` call (no
+  approval). Each link is its own output with its own memo, so its `nk`
+  and sealed key ride in that output's memo, as for one link; recovery,
+  status, show again, cancel and claim work per output, unchanged.
+- **Funding:** one transaction with N payments (ZIP 321 allows many), each
+  `a` + the claim fee to its link's address, plus change. Fee under ZIP 317:
+  5,000 zat × max(2, spends, N + 1). For 40 links that's 205,000 zat, against
+  400,000 if each were its own transaction; the 40 claim fees are the same
+  either way, since each claim is its own transaction.
+- **All links in a round share `s`**, so a claimer reads the same chunk as
+  for one link. Observers see one Ironwood transaction with 41 outputs, not
+  their amounts or who holds them.
+- **Why 40:** one Halo2 proof covers every action, and its memory grows with
+  them. Measured on an M1 (Chromium 159, 2026-12-10), proving one note into
+  N link outputs:
+
+  | N   | Keychain, 7 threads | One thread (Firefox) | Transaction |
+  | --- | ------------------- | -------------------- | ----------- |
+  | 10  | 2.2 s, 274 MiB      | 11.3 s, 218 MiB      | 34 KB       |
+  | 50  | 10.0 s, 914 MiB     | 54 s, 859 MiB        | 161 KB      |
+  | 60  | never returns       |                      | 192 KB      |
+  | 100 | never returns       | 108 s, 1.66 GiB      | 318 KB      |
+
+  The threaded build's memory is capped at 1 GiB (`--max-memory` in
+  `packages/zcore/build.sh`); past it a pool thread dies and the proof
+  hangs instead of failing. Memory per action is the proof's, not the
+  machine's; time grows with fewer cores. 40 links (41 actions) leaves
+  room for a few spends and for machines with more threads.
+- **Relay:** neither Zebra's mempool (main, 2026-12-06) nor zcashd v6.11.0
+  limits a transaction's size beyond consensus (2 MB, a block's); from NU7,
+  ZIP 218 allows 330 actions. 40 links are about 128 KB.
+- **More than 40** is more rounds by hand, no automatic splitting: each
+  round is an ordinary send, so it spends what's spendable, and waits for
+  the previous round's change when that's all there is.
+- **Cancel all unclaimed:** one transaction spending the round's unclaimed
+  link notes into our own address, signed with their keys, opened by the
+  Keychain under one approval. Its fee, 5,000 zat × max(2, K), stays under
+  the K claim fees those notes carry.
+
 ## Departures from ZIP 324
 
 - Ironwood note and Orchard keys instead of Sapling. An Orchard-family note's
