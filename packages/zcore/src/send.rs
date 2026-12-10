@@ -45,6 +45,16 @@ pub(crate) struct SendRequest {
     /// only name transparent payments.
     #[serde(default)]
     transparent_receiver: bool,
+    /// More payees, each paid `amount` too, with its own binary memo: a
+    /// round of payment links (payment-links.md, several links at once).
+    #[serde(default)]
+    also: Vec<Payee>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Payee {
+    to: String,
+    memo_hex: Option<String>,
 }
 
 type WalletProposal = Proposal<StandardFeeRule, u32>;
@@ -98,21 +108,28 @@ fn request(
                 .map_err(|e| format!("{e:?}"))
         })
         .transpose()?;
-    let binary = send
-        .memo_hex
-        .as_deref()
-        .map(|m| {
-            let bytes = hex::decode(m).map_err(|e| format!("memo isn't hex: {e}"))?;
-            MemoBytes::from_bytes(&bytes).map_err(|e| format!("{e:?}"))
-        })
-        .transpose()?;
-    let memo = match (text, binary) {
+    let memo = match (text, binary_memo(send.memo_hex.as_deref())?) {
         (Some(_), Some(_)) => return Err("a send carries one memo".into()),
         (text, binary) => text.or(binary),
     };
-    let payment =
-        Payment::new(to, Some(amount), memo, None, None, vec![]).map_err(|e| format!("{e}"))?;
-    TransactionRequest::new(vec![payment]).map_err(|e| format!("{e}"))
+    let pay = |to, memo| {
+        Payment::new(to, Some(amount), memo, None, None, vec![]).map_err(|e| format!("{e}"))
+    };
+    let mut payments = vec![pay(to, memo)?];
+    for payee in &send.also {
+        let to = ZcashAddress::try_from_encoded(&payee.to)
+            .map_err(|e| format!("not a Zcash address: {e}"))?;
+        payments.push(pay(to, binary_memo(payee.memo_hex.as_deref())?)?);
+    }
+    TransactionRequest::new(payments).map_err(|e| format!("{e}"))
+}
+
+fn binary_memo(hex: Option<&str>) -> Result<Option<MemoBytes>, String> {
+    hex.map(|m| {
+        let bytes = hex::decode(m).map_err(|e| format!("memo isn't hex: {e}"))?;
+        MemoBytes::from_bytes(&bytes).map_err(|e| format!("{e:?}"))
+    })
+    .transpose()
 }
 
 /// The confirmations policy anchoring a transaction at `target` to
@@ -265,7 +282,27 @@ fn propose(
             .map_err(|e| e.to_string())?,
     };
     check_block_limits(&params, target_height.into(), &proposal)?;
+    check_proof_size(&proposal)?;
     Ok(proposal)
+}
+
+/// Spends and outputs per shielded pool of one step: (sapling, orchard, ironwood) actions.
+fn actions<N>(step: &zcash_client_backend::proposal::Step<N>) -> (usize, usize, usize) {
+    let spends = |pool| step.input_count_in_pool(pool);
+    let outputs = |pool| {
+        step.change_count_in_pool(pool)
+            + step
+                .payment_pools()
+                .values()
+                .filter(|p| **p == pool)
+                .count()
+    };
+    (
+        spends(PoolType::SAPLING) + outputs(PoolType::SAPLING),
+        // Since NU6.3 an Orchard action can't hold a spend and an output.
+        spends(PoolType::ORCHARD) + outputs(PoolType::ORCHARD),
+        spends(PoolType::IRONWOOD).max(outputs(PoolType::IRONWOOD)),
+    )
 }
 
 /// Refuses a plan no block could hold from NU7 (ZIP 218's action limits, which
@@ -280,21 +317,27 @@ fn check_block_limits(
         return Ok(());
     }
     for step in proposal.steps() {
-        let spends = |pool| step.input_count_in_pool(pool);
-        let outputs = |pool| {
-            step.change_count_in_pool(pool)
-                + step
-                    .payment_pools()
-                    .values()
-                    .filter(|p| **p == pool)
-                    .count()
-        };
-        // Since NU6.3 an Orchard action can't hold a spend and an output.
-        let orchard = spends(PoolType::ORCHARD) + outputs(PoolType::ORCHARD);
-        let ironwood = spends(PoolType::IRONWOOD).max(outputs(PoolType::IRONWOOD));
-        let sapling = spends(PoolType::SAPLING) + outputs(PoolType::SAPLING);
+        let (sapling, orchard, ironwood) = actions(step);
         if sapling > 300 || orchard + ironwood + sapling > 330 {
             return Err("this spends too many notes for one transaction".into());
+        }
+    }
+    Ok(())
+}
+
+/// Most actions one Halo2 bundle may have. Its proof takes about 16 MiB an
+/// action and the Keychain's threaded prover has 1 GiB, past which it hangs
+/// instead of failing (payment-links.md, why 40).
+const MAX_HALO2_ACTIONS: usize = 45;
+
+/// Refuses a plan whose Orchard or Ironwood proof the browser can't make.
+fn check_proof_size(proposal: &WalletProposal) -> Result<(), String> {
+    for step in proposal.steps() {
+        let (_, orchard, ironwood) = actions(step);
+        if orchard.max(ironwood) > MAX_HALO2_ACTIONS {
+            return Err(format!(
+                "this needs more than {MAX_HALO2_ACTIONS} notes and payments in one transaction"
+            ));
         }
     }
     Ok(())
@@ -508,7 +551,7 @@ fn inputs(network: &str, wallet: JsValue, send: JsValue) -> Result<(Wallet, Send
 }
 
 /// Plans a send: `wallet` is `{ tip, notes, utxos }` (unspent only), `send`
-/// is `{ to, amount, memo?, from }`. Returns `{ steps: [{ inputs, payments,
+/// is `{ to, amount, memo?, memo_hex?, from, also? }`. Returns `{ steps: [{ inputs, payments,
 /// change, fee }], fee, bucket? }`, values in zatoshis.
 #[wasm_bindgen]
 pub fn plan_send(network: &str, wallet: JsValue, send: JsValue) -> Result<JsValue, JsError> {
@@ -704,6 +747,7 @@ pub(crate) mod tests {
             memo_hex: None,
             from: from.into(),
             transparent_receiver: false,
+            also: vec![],
         }
     }
 
@@ -799,6 +843,7 @@ pub(crate) mod tests {
             memo_hex: None,
             from: "transparent".into(),
             transparent_receiver: false,
+            also: vec![],
         };
         // 190,000 + the 10,000 fee is the whole coin: no change, no shielded
         // part. Amounts just below it leave change too small to carry.
@@ -825,6 +870,7 @@ pub(crate) mod tests {
             memo_hex: None,
             from: "orchard".into(),
             transparent_receiver: false,
+            also: vec![],
         };
         let max = max_amount(&wallet, &request).unwrap();
         let plan =
@@ -865,6 +911,60 @@ pub(crate) mod tests {
         assert!(propose(&wallet, &request, Zatoshis::from_u64(60_000).unwrap()).is_err());
     }
 
+    /// `n` payment links of `amount` each, as one send.
+    fn links(n: usize, amount: u64) -> SendRequest {
+        let memo = Some(format!("ff{}", hex::encode(b"PAYLINK")));
+        let mut payees = (0..n).map(|_| Payee {
+            to: crate::link::tests::address(&crate::link::tests::key()),
+            memo_hex: memo.clone(),
+        });
+        let first = payees.next().unwrap();
+        let mut request = send(&first.to, amount);
+        request.memo_hex = first.memo_hex;
+        request.also = payees.collect();
+        request
+    }
+
+    #[test]
+    fn forty_payment_links_are_one_transaction() {
+        let wallet = wallet(vec![ironwood_note(10_000_000, TIP - 100, 1)]);
+        let proposal = propose(
+            &wallet,
+            &links(40, 60_000),
+            Zatoshis::from_u64(60_000).unwrap(),
+        )
+        .unwrap();
+        let plan = summarize(&proposal);
+        assert_eq!(plan.steps.len(), 1);
+        let step = &plan.steps[0];
+        assert_eq!(step.payments.len(), 40);
+        assert!(step
+            .payments
+            .iter()
+            .all(|p| p.pool == "ironwood" && p.value == 60_000));
+        // 40 links and the change: 41 Ironwood actions.
+        assert_eq!(plan.fee, 41 * 5_000);
+        let request = proposal.steps().first().transaction_request();
+        assert!(request.payments().values().all(|p| p
+            .memo()
+            .unwrap()
+            .as_slice()
+            .starts_with(b"\xffPAYLINK")));
+    }
+
+    #[test]
+    fn a_proof_the_browser_cannot_make_is_refused() {
+        let wallet = wallet(vec![ironwood_note(10_000_000, TIP - 100, 1)]);
+        let amount = Zatoshis::from_u64(60_000).unwrap();
+        assert!(propose(&wallet, &links(44, 60_000), amount).is_ok());
+        assert_eq!(
+            propose(&wallet, &links(45, 60_000), amount)
+                .err()
+                .as_deref(),
+            Some("this needs more than 45 notes and payments in one transaction")
+        );
+    }
+
     #[test]
     fn a_plan_no_block_can_hold_is_refused_from_nu7() {
         let activation = u32::from(
@@ -889,7 +989,11 @@ pub(crate) mod tests {
             let amount = Zatoshis::from_u64(33_000_000).unwrap();
             propose(&wallet, &send(&to, 33_000_000), amount)
         };
-        assert!(at(activation - 2).is_ok());
+        // Before NU7 only the browser's proof limit refuses it.
+        assert_eq!(
+            at(activation - 2).err().as_deref(),
+            Some("this needs more than 45 notes and payments in one transaction")
+        );
         assert_eq!(
             at(activation - 1).err().as_deref(),
             Some(
@@ -933,6 +1037,7 @@ pub(crate) mod tests {
             memo_hex: None,
             from: "transparent".into(),
             transparent_receiver: false,
+            also: vec![],
         };
         let plan =
             summarize(&propose(&wallet, &request, Zatoshis::from_u64(50_000).unwrap()).unwrap());
@@ -1016,6 +1121,7 @@ pub(crate) mod tests {
             memo_hex: None,
             from: "orchard".into(),
             transparent_receiver: false,
+            also: vec![],
         };
         let max = max_amount(wallet, &request).unwrap();
         propose(wallet, &request, Zatoshis::from_u64(max).unwrap()).unwrap()
@@ -1044,6 +1150,7 @@ pub(crate) mod tests {
                 memo_hex: None,
                 from: from.into(),
                 transparent_receiver: false,
+                also: vec![],
             };
             let plan = propose(&wallet, &request, Zatoshis::from_u64(amount).unwrap()).unwrap();
             let target = BlockHeight::from(plan.min_target_height());
@@ -1063,6 +1170,7 @@ pub(crate) mod tests {
             memo_hex: None,
             from: "orchard".into(),
             transparent_receiver: false,
+            also: vec![],
         };
         propose(wallet, &request, Zatoshis::from_u64(amount).unwrap()).unwrap()
     }
@@ -1076,6 +1184,7 @@ pub(crate) mod tests {
             memo_hex: None,
             from: "transparent".into(),
             transparent_receiver: false,
+            also: vec![],
         };
         propose(wallet, &request, Zatoshis::from_u64(amount).unwrap()).unwrap()
     }
