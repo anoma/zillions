@@ -153,14 +153,14 @@ export class BackgroundClient {
     return this.send("keyring/setActiveAccount", { id, type, shareWith });
   }
 
-  /** Reveal the seed phrase of a mnemonic account (vault must be unlocked). */
-  revealMnemonic(accountId: string): Promise<string> {
-    return this.send("keyring/revealMnemonic", { accountId });
+  /** Reveal the seed phrase of a mnemonic account (vault unlocked, password checked). */
+  revealMnemonic(accountId: string, password: string): Promise<string> {
+    return this.send("keyring/revealMnemonic", { accountId, password });
   }
 
   /** Reveal the spending keys (Sapling Bech32 + unified hex) of a shielded account. */
-  revealSpendingKey(accountId: string): Promise<SpendingKeys> {
-    return this.send("keyring/revealSpendingKey", { accountId });
+  revealSpendingKey(accountId: string, password: string): Promise<SpendingKeys> {
+    return this.send("keyring/revealSpendingKey", { accountId, password });
   }
 
   renameAccount(accountId: string, alias: string): Promise<StoredAccount> {

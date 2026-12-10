@@ -88,6 +88,8 @@ type RequestMeta = {
   kind: ApprovalKind;
   /** The tab that asked; the request is cancelled when it closes or leaves `origin`. */
   tabId?: number;
+  /** The parked request (`pendingTxs`, `pendingLinks`, `pendingVotes`) this window shows. */
+  msgId?: string;
   /** Read at decision time, once the popup has loaded what it shows. */
   describe?: () => Promise<Partial<ApprovalLogEntry>>;
 };
@@ -352,7 +354,7 @@ export class ApprovalsService {
 
     try {
       return await this.launchApprovalPopup<string>(
-        { origin, kind: "sign", describe, tabId },
+        { origin, kind: "sign", describe, tabId, msgId },
         approvalRoutes.approveSignTx(
           msgId,
           encodeURIComponent(origin),
@@ -496,7 +498,7 @@ export class ApprovalsService {
     this.pendingLinks.set(msgId, { sealed, nk, signer: record.address });
     try {
       return await this.launchApprovalPopup<string>(
-        { origin, kind: "open-link", tabId },
+        { origin, kind: "open-link", tabId, msgId },
         approvalRoutes.approveOpenLinkKey(),
         { msgId, origin, signer: record.address }
       );
@@ -511,8 +513,8 @@ export class ApprovalsService {
     msgId: string,
     password: string
   ): Promise<void> {
+    const resolvers = this.ownResolver(popupTabId, msgId);
     const pending = this.pendingLinks.get(msgId);
-    const resolvers = this.getResolver(popupTabId);
     if (!pending) {
       throw new Error(`Pending link request not found for ${msgId}`);
     }
@@ -607,6 +609,7 @@ export class ApprovalsService {
             origin,
             kind: "vote",
             tabId,
+            msgId,
             describe: async () => ({
               account,
               poll: props.poll.title,
@@ -701,6 +704,7 @@ export class ApprovalsService {
           origin,
           kind: "reveal-votes",
           tabId,
+          msgId,
           describe: async () => ({ account, poll: record.poll?.title }),
         },
         approvalRoutes.approveVote(),
@@ -747,7 +751,7 @@ export class ApprovalsService {
     msgId: string,
     { password, deviceData }: { password?: string; deviceData?: string }
   ): Promise<void> {
-    const resolvers = this.getResolver(popupTabId);
+    const resolvers = this.ownResolver(popupTabId, msgId);
     const pending = this.pendingVotes.get(msgId);
     if (!pending) {
       throw new Error(`Pending vote request not found for ${msgId}`);
@@ -827,9 +831,8 @@ export class ApprovalsService {
     signer: string,
     deviceData?: string
   ): Promise<void> {
+    const resolvers = this.ownResolver(popupTabId, msgId);
     const pending = this.pendingTxs.get(msgId);
-    const resolvers = this.getResolver(popupTabId);
-
     if (!pending) {
       throw new Error(`Pending signing data not found for ${msgId}`);
     }
@@ -867,7 +870,7 @@ export class ApprovalsService {
 
   /** The approval popup rejected: drop the PCZT and fail the dapp's promise. */
   async rejectSignTx(popupTabId: number, msgId: string): Promise<void> {
-    const resolvers = this.getResolver(popupTabId);
+    const resolvers = this.ownResolver(popupTabId, msgId);
     this.pendingTxs.delete(msgId);
     resolvers.reject(new Error("Sign Tx rejected"));
     void this.record(resolvers.meta, "rejected");
@@ -882,7 +885,7 @@ export class ApprovalsService {
     popupTabId: number,
     accountId: string
   ): Promise<void> {
-    const resolvers = this.getResolver(popupTabId);
+    const resolvers = this.ownResolver(popupTabId, { kind: "default-account" });
     const { origin } = resolvers.meta;
     try {
       await this.assertConnected(origin);
@@ -918,7 +921,7 @@ export class ApprovalsService {
     allow: boolean,
     accountId?: string
   ): Promise<void> {
-    const resolvers = this.getResolver(popupTabId);
+    const resolvers = this.ownResolver(popupTabId, { kind: "connect", origin });
 
     if (!allow) {
       resolvers.reject(new Error("Connection request rejected"));
@@ -954,7 +957,7 @@ export class ApprovalsService {
     origin: string,
     revoke: boolean
   ): Promise<void> {
-    const resolvers = this.getResolver(popupTabId);
+    const resolvers = this.ownResolver(popupTabId, { kind: "disconnect", origin });
 
     if (!revoke) {
       resolvers.reject(new Error("Disconnection request rejected"));
@@ -1393,6 +1396,28 @@ export class ApprovalsService {
     const resolvers = this.resolverMap[popupTabId];
     if (!resolvers) {
       throw new Error(`no resolvers found for tab ID ${popupTabId}`);
+    }
+    return resolvers;
+  };
+
+  /**
+   * `popupTabId`'s resolver, if its window shows the request named: the parked
+   * `msgId`, or the kind (and site) of a request with nothing parked. Throws
+   * otherwise, leaving both requests pending.
+   */
+  private ownResolver = (
+    popupTabId: number,
+    own: string | { kind: ApprovalKind; origin?: string }
+  ): Resolver => {
+    const resolvers = this.getResolver(popupTabId);
+    const { meta } = resolvers;
+    const mine =
+      typeof own === "string"
+        ? meta.msgId === own
+        : meta.kind === own.kind &&
+          (own.origin === undefined || meta.origin === own.origin);
+    if (!mine) {
+      throw new Error("This request belongs to another approval window");
     }
     return resolvers;
   };

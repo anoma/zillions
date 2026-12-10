@@ -223,11 +223,96 @@ describe("a request belongs to the tab that made it", () => {
   });
 });
 
+describe("a window answers only its own request", () => {
+  /** A sign request parked under `msgId`, shown in window `popupTabId`. */
+  const showSign = (popupTabId: number, msgId: string) => {
+    svc.park(msgId, wallet.address);
+    return new Promise<unknown>((resolve, reject) => {
+      (svc as unknown as { resolverMap: Record<number, unknown> }).resolverMap[popupTabId] = {
+        meta: { origin: A, kind: "sign", msgId },
+        resolve,
+        reject,
+      };
+    });
+  };
+  const pending = () => (svc as unknown as { pendingTxs: Map<string, unknown> }).pendingTxs;
+  const settled = async (p: Promise<unknown>) => {
+    let done = false;
+    void p.then(
+      () => (done = true),
+      () => (done = true)
+    );
+    await flush();
+    return done;
+  };
+
+  beforeEach(async () => {
+    await storage.setConnection(A, { accounts: [wallet.id], current: wallet.id });
+  });
+
+  it("refuses to sign another window's request, and leaves both pending", async () => {
+    const a = showSign(60, "a");
+    const b = showSign(61, "b");
+
+    expect(await svc.submitSignTx(61, "a", wallet.address).catch((e: Error) => e.message)).toMatch(
+      /another approval window/
+    );
+    expect(await svc.rejectSignTx(61, "a").catch((e: Error) => e.message)).toMatch(
+      /another approval window/
+    );
+    expect([...pending().keys()]).toEqual(["a", "b"]);
+    expect(await settled(a)).toBe(false);
+    expect(await settled(b)).toBe(false);
+
+    await svc.submitSignTx(60, "a", wallet.address);
+    expect(await a).toBe("signed");
+    await svc.rejectSignTx(61, "b");
+    expect(await b.catch((e: Error) => e.message)).toBe("Sign Tx rejected");
+  });
+
+  it("refuses another window's link and vote requests", async () => {
+    void showSign(60, "a");
+    svc.parkLink("l", wallet.address);
+    expect(await svc.submitOpenLinkKey(60, "l", "right").catch((e: Error) => e.message)).toMatch(
+      /another approval window/
+    );
+    expect(opened).toEqual([]);
+    expect(await svc.submitVote(60, "v", { password: "right" }).catch((e: Error) => e.message)).toMatch(
+      /another approval window/
+    );
+  });
+
+  it("refuses a connection, disconnection or switch answer from another kind of window", async () => {
+    const a = showSign(60, "a");
+    expect(await svc.resolveConnection(60, A, true, wallet.id).catch((e: Error) => e.message)).toMatch(
+      /another approval window/
+    );
+    expect(await svc.resolveDisconnection(60, A, true).catch((e: Error) => e.message)).toMatch(
+      /another approval window/
+    );
+    expect(await svc.submitSwitchAccount(60, wallet.id).catch((e: Error) => e.message)).toMatch(
+      /another approval window/
+    );
+    expect(await storage.getConnections()).toHaveProperty(A);
+    expect(await settled(a)).toBe(false);
+  });
+
+  it("refuses a connection answer for another site", async () => {
+    const { result, popup } = await askToConnect(B);
+    expect(await svc.resolveConnection(popup!.tabId, A, false).catch((e: Error) => e.message)).toMatch(
+      /another approval window/
+    );
+    expect(await settled(result)).toBe(false);
+    await svc.resolveConnection(popup!.tabId, B, true, wallet.id);
+    expect(await result).toBe("connected");
+  });
+});
+
 describe("payment links", () => {
   it("opens a link only with the password, and a wrong one can be retried", async () => {
     const result = new Promise<string>((resolve, reject) => {
       (svc as unknown as { resolverMap: Record<number, unknown> }).resolverMap[5] = {
-        meta: { origin: "https://app.zillions.money", kind: "open-link" },
+        meta: { origin: "https://app.zillions.money", kind: "open-link", msgId: "m" },
         resolve,
         reject,
       };
@@ -267,7 +352,7 @@ describe("transparent change", () => {
     await query(msgId, ...outputs);
     void new Promise((resolve, reject) => {
       (svc as unknown as { resolverMap: Record<number, unknown> }).resolverMap[50] = {
-        meta: { origin: A, kind: "sign-tx" },
+        meta: { origin: A, kind: "sign", msgId },
         resolve,
         reject,
       };
