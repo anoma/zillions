@@ -136,7 +136,7 @@ export const randomFingerprint = (): string =>
     b.toString(16).padStart(2, "0")
   ).join("");
 
-/** What `randomFingerprint` replaced: zeros for a Ledger, "" for a key import. */
+/** What `randomFingerprint` replaced: zeros for a Ledger, "" in older builds. */
 export const isPlaceholderFingerprint = (fingerprint: string): boolean =>
   /^(00){32}$|^$/.test(fingerprint);
 
