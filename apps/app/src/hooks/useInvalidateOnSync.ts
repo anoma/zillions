@@ -1,4 +1,4 @@
-import { useQueryClient, type QueryFilters } from "@tanstack/react-query";
+import { type QueryFilters, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useWallet } from "./useWallet";
 

@@ -1,15 +1,15 @@
 import {
   GetExecutionStatusResponse,
-  TokenResponse,
   type Quote,
+  TokenResponse,
   type TransactionDetails,
 } from "@defuse-protocol/one-click-sdk-typescript";
 import {
+  type Scaled,
   scaledBigIntDiv,
   scaledBigIntMul,
   scaledBigIntSub,
   wholeToScaledBigInt,
-  type Scaled,
 } from "./utils";
 import type { Activity } from "./wallet/types";
 

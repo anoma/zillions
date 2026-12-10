@@ -1,5 +1,6 @@
-import { GetExecutionStatusResponse as GetExecutionStatusResponseType } from "@defuse-protocol/one-click-sdk-typescript";
 import { beforeEach, expect, test, vi } from "vitest";
+
+import { GetExecutionStatusResponse as GetExecutionStatusResponseType } from "@defuse-protocol/one-click-sdk-typescript";
 import type { Block } from "./chain/lightwalletd";
 import type {
   ChunkRequest,

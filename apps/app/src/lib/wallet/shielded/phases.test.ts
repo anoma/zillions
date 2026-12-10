@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+
 import type { ShieldedScan } from "../types";
 
 vi.mock("../config", () => ({ NETWORK: "main" }));

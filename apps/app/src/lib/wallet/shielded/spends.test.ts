@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+
 import type { Note, Pool, TxLocator } from "../types";
 
 /** Where the indexer saw each nullifier, by its first byte as hex. */

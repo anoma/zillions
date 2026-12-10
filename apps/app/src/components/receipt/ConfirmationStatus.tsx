@@ -3,8 +3,8 @@ import { useGetTransactionHistory } from "../../hooks/useGetTransactionHistory";
 import {
   clock,
   LATE,
-  usePendingProgress,
   type PendingTx,
+  usePendingProgress,
 } from "../../hooks/usePendingProgress";
 import { ClockIcon } from "../../icons/ClockIcon";
 

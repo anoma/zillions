@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { outputPositions, treeSize, type Block } from "./lightwalletd";
+
+import { type Block, outputPositions, treeSize } from "./lightwalletd";
 
 const none = { sapling: 0, orchard: 0, ironwood: 0 };
 

@@ -5,9 +5,9 @@ import { ActionButton } from "../ui/ActionButton";
 import type { Color } from "../ui/types";
 import { submitButtonClassName } from "../ui/utils";
 import {
+  type Confirming,
   CONFIRMING_ID,
   ConfirmingNotice,
-  type Confirming,
 } from "./ConfirmingNotice";
 import { FormError } from "./FormError";
 import { SubmitProgress } from "./SubmitProgress";

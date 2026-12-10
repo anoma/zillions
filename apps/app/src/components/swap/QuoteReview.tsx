@@ -1,8 +1,8 @@
 import {
+  type QuoteResponse,
   OneClickService,
   QuoteRequest,
   TokenResponse,
-  type QuoteResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
 import type { DefaultError, UseMutateFunction } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -11,16 +11,16 @@ import { twMerge } from "tailwind-merge";
 import { useSendPlan } from "../../hooks/useSend";
 import type { StageEntry } from "../../hooks/useSubmitStage";
 import {
+  QUOTE_REVIEW_MS,
+  SLIPPAGE_DECIMALS,
+  USD_DECIMALS,
   conversionFeeOf,
   depositDeadline,
   formatChange,
   priceImpact,
-  QUOTE_REVIEW_MS,
   quoteErrorMessage,
-  SLIPPAGE_DECIMALS,
   slippageLabel,
   slippagePercent,
-  USD_DECIMALS,
 } from "../../lib/swap";
 import {
   atomicToWhole,

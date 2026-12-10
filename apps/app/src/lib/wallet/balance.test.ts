@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+
 import { balances, spendable, walletData } from "./balance";
 import type { OwnUtxo } from "./transparent";
 import type { Note, PendingTx, Spend } from "./types";

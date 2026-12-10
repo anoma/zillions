@@ -43,7 +43,7 @@
     "jsdom": "31.0.1",
     "oxlint": "catalog:",
     "prettier": "3.10.1",
-    "@ianvs/prettier-plugin-sort-imports": "4.7.1",
+    "prettier-plugin-organize-imports": "4.3.0",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

@@ -1,7 +1,7 @@
 import {
   readyIn,
-  useReadyIn,
   type useConfirming,
+  useReadyIn,
 } from "../../hooks/useConfirming";
 import { ZecValue } from "../ZecValue";
 
