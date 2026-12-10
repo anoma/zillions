@@ -146,3 +146,65 @@ test("an abort ends a keychain read at once, without waiting for the keychain", 
   abort.abort(new Error("stopped"));
   await expect(read).rejects.toThrow("stopped");
 });
+
+test("a keychain that never answers is asked once more, then the crawl fails", async () => {
+  vi.useFakeTimers();
+  zc.decryptCompact.mockReset().mockReturnValue(new Promise(() => {}));
+  const crawl = crawlChunks({
+    key: { account: "u1" },
+    pool: "orchard",
+    from: 0,
+    to: 0,
+    onChunk: vi.fn(),
+  });
+  const failed = expect(crawl).rejects.toThrow("No answer in 300000 ms");
+
+  await vi.advanceTimersByTimeAsync(299_000);
+  expect(zc.decryptCompact).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(zc.decryptCompact).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(300_000);
+  await failed;
+  vi.useRealTimers();
+});
+
+test("a link worker that never answers is killed, and its chunk read in a fresh one", async () => {
+  vi.useFakeTimers();
+  workers.length = 0;
+  const read = chunkChannel().run({
+    key: { ufvk: "uview-link" },
+    chunk: 5,
+    pool: "ironwood",
+  });
+
+  await vi.advanceTimersByTimeAsync(300_000);
+  expect(workers).toHaveLength(2);
+  expect(workers[0].terminate).toHaveBeenCalled();
+  const fresh = workers[1] as unknown as Worker;
+  expect(fresh.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ chunk: 5 }),
+  );
+  const answer = { chunk: 5, hits: [], sent: [] };
+  fresh.onmessage!(new MessageEvent("message", { data: answer }));
+  expect(await read).toEqual(answer);
+  vi.useRealTimers();
+});
+
+test("an abort while a read waits wins over the deadline, and isn't retried", async () => {
+  vi.useFakeTimers();
+  zc.decryptCompact.mockReset().mockReturnValue(new Promise(() => {}));
+  const abort = new AbortController();
+  const read = chunkChannel(abort.signal).run({
+    key: { account: "u1" },
+    chunk: 3,
+    pool: "orchard",
+  });
+  const stopped = expect(read).rejects.toThrow("stopped");
+
+  await vi.advanceTimersByTimeAsync(60_000);
+  abort.abort(new Error("stopped"));
+  await stopped;
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(zc.decryptCompact).toHaveBeenCalledTimes(1);
+  vi.useRealTimers();
+});
