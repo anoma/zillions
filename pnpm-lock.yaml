@@ -78,6 +78,9 @@ importers:
       lint-staged:
         specifier: 17.6.2
         version: 17.6.2
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.97.0(oxlint-tsgolint@7.0.2009)
 
   apps/app:
     dependencies:

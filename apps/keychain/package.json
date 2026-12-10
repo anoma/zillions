@@ -14,7 +14,7 @@
     "firefox:build": "wxt build -b firefox",
     "zip": "wxt zip && wxt zip -b firefox",
     "compile": "tsc --noEmit",
-    "lint": "oxlint src entrypoints",
+    "lint": "oxlint",
     "test": "vitest run"
   },
   "dependencies": {
@@ -65,5 +65,8 @@
     "vitest": "catalog:",
     "web-ext": "10.8.0",
     "wxt": "0.21.5"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": "oxlint"
   }
 }
