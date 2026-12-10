@@ -24,6 +24,7 @@ import {
   type Zillions as IZillions,
   type Signer as ISigner,
   type PcztBase64,
+  type PendingResult,
   type PersistDisposableSignerProps,
   type ProveStage,
   type ProvedTx,
@@ -196,6 +197,16 @@ export class InjectedZillions implements IZillions {
       "revealVotes",
       props,
     );
+  }
+
+  public async pendingResults(): Promise<PendingResult[]> {
+    return await InjectedProxy.requestMethod<undefined, PendingResult[]>(
+      "pendingResults",
+    );
+  }
+
+  public async confirmResult(id: string): Promise<void> {
+    return await InjectedProxy.requestMethod<string, void>("confirmResult", id);
   }
 
   public async genDisposableKeypair(): Promise<

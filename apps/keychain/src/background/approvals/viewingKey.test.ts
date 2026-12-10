@@ -47,6 +47,8 @@ vi.mock("../vault", () => ({ VaultService: class {} }));
 vi.mock("../vault/accounts", () => ({ AccountRepository: class {} }));
 
 import { LocalStorage } from "../../storage/LocalStorage";
+import { buildPcztSummary } from "../crypto/zillions";
+import { PendingResults } from "../results/pending";
 import { VoteRecords } from "../vote/records";
 import { ApprovalsService } from "./service";
 
@@ -84,6 +86,7 @@ const records = [
 
 let svc: ApprovalsService;
 let votes: VoteRecords;
+let results: PendingResults;
 let storage: LocalStorage;
 let locked = false;
 let activeId: string | undefined;
@@ -101,17 +104,19 @@ beforeEach(async () => {
     return { submission: "c3Vi", shares: [] };
   });
   // Sealing is the vault's job; here it only has to round-trip.
-  const sealed = new Map<string, unknown>();
-  votes = new VoteRecords(
-    {
+  const sealedStore = () => {
+    const sealed = new Map<string, unknown>();
+    return {
       get: async (k: string) => sealed.get(k),
       set: async (k: string, v: unknown) => void sealed.set(k, v),
-    } as never,
-    {
-      encryptSensitiveData: async (data: unknown) => JSON.stringify(data),
-      reveal: async (s?: string) => (s ? JSON.parse(s) : undefined),
-    } as never
-  );
+    } as never;
+  };
+  const vault = {
+    encryptSensitiveData: async (data: unknown) => JSON.stringify(data),
+    reveal: async (s?: string) => (s ? JSON.parse(s) : undefined),
+  } as never;
+  votes = new VoteRecords(sealedStore(), vault);
+  results = new PendingResults(sealedStore(), vault);
   const kv = new Map<string, unknown>();
   locked = false;
   activeId = undefined;
@@ -149,7 +154,8 @@ beforeEach(async () => {
       withSeed,
     } as never,
     { record: async () => undefined } as never,
-    votes
+    votes,
+    results
   );
 });
 
@@ -267,11 +273,90 @@ describe("a transaction the site asks for", () => {
     expect(compute).not.toHaveBeenCalledWith(expect.objectContaining({ op: "prove" }), expect.anything());
 
     await svc.submitSignTx(popups[0].tabId, pendingIds()[0], "t-main");
-    expect(await result).toEqual({ txid: "tx", raw: "cmF3", expiryHeight: 40 });
+    expect(await result).toEqual({
+      txid: "tx",
+      raw: "cmF3",
+      expiryHeight: 40,
+      resultId: expect.any(String),
+    });
     expect(compute).toHaveBeenCalledWith(
       { op: "prove", pczt: "signed-unsigned" },
       expect.any(Function)
     );
+  });
+
+  it("is kept for the site before it's returned, until the site confirms it", async () => {
+    compute.mockImplementation(async (job: { op: string }) =>
+      job.op === "prove" ? { txid: "tx", raw: "cmF3", expiry_height: 40 } : null
+    );
+    const result = svc.approveSend(SITE, props, () => {}, TAB);
+    await flush();
+    await svc.submitSignTx(popups[0].tabId, pendingIds()[0], "t-main");
+    const tx = await result;
+
+    expect(await svc.pendingResults(SITE)).toEqual([
+      { id: tx.resultId, account: "Main-z", at: expect.any(Number), kind: "tx", tx },
+    ]);
+    // Another site neither sees nor drops it.
+    await expect(svc.pendingResults("https://evil.example")).rejects.toThrow(
+      "has not been approved"
+    );
+    await storage.setConnection("https://other.example", { accounts: ["Main"], current: "Main" });
+    await svc.confirmResult("https://other.example", tx.resultId!);
+    expect(await svc.pendingResults("https://other.example")).toEqual([]);
+    expect(await svc.pendingResults(SITE)).toHaveLength(1);
+
+    await svc.confirmResult(SITE, tx.resultId!);
+    expect(await svc.pendingResults(SITE)).toEqual([]);
+  });
+
+  it("keeps what it pays and returns, for the site to show if the page is gone", async () => {
+    compute.mockImplementation(async (job: { op: string }) =>
+      job.op === "prove" ? { txid: "tx", raw: "cmF3", expiry_height: 40 } : null
+    );
+    const io = (value: string, mine: boolean, address?: string) => ({ value, mine, address });
+    vi.mocked(buildPcztSummary).mockResolvedValueOnce({
+      transparentInputs: [],
+      transparentOutputs: [io("300", true)],
+      saplingInputs: [],
+      saplingOutputs: [],
+      orchardInputs: [],
+      orchardOutputs: [],
+      ironwoodInputs: [],
+      ironwoodOutputs: [io("1000", false, "u-bob"), io("200", true)],
+      fee: "10",
+      raw: {},
+    } as never);
+    const result = svc.approveSend(SITE, props, () => {}, TAB);
+    await flush();
+    await svc.submitSignTx(popups[0].tabId, pendingIds()[0], "t-main");
+    await result;
+    const [kept] = await svc.pendingResults(SITE);
+    expect(kept.kind === "tx" && kept.summary).toEqual({
+      purpose: "send",
+      amount: "1000",
+      fee: "10",
+      to: "u-bob",
+      fromTransparent: false,
+      change: { shielded: "200", transparent: "300" },
+    });
+    expect(buildPcztSummary).toHaveBeenCalledWith("unsigned", "uview-main");
+  });
+
+  it("keeps a claim too", async () => {
+    compute.mockResolvedValue({ txid: "claim", raw: "cmF3", expiry_height: 50 });
+    const tx = await svc.claimLink(
+      SITE,
+      { key: "a2V5", note: "n", position: 0, trees: {} as never, tip: 1 },
+      () => {}
+    );
+    expect((await svc.pendingResults(SITE)).map((r) => r.id)).toEqual([tx.resultId]);
+  });
+
+  it("isn't handed out while the Keychain is locked", async () => {
+    locked = true;
+    await expect(svc.pendingResults(SITE)).rejects.toThrow("Keychain is locked");
+    await expect(svc.confirmResult(SITE, "x")).rejects.toThrow("Keychain is locked");
   });
 
   it("is never proven once the user rejects it", async () => {
@@ -440,6 +525,34 @@ describe("a vote the site asks for", () => {
     const status = await svc.voteStatus(SITE, { poll: "aa" });
     expect(status).toMatchObject({ voted: [1], draft: {}, weight: "150000000" });
     expect(JSON.stringify(status)).not.toContain("option");
+  });
+
+  it("is kept before it's returned, and pending until the site confirms it sent it", async () => {
+    const result = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    await approve();
+    const vote = await result;
+
+    expect(await svc.pendingResults(SITE)).toEqual([
+      { id: vote.resultId, account: "Main-z", at: expect.any(Number), kind: "vote", poll, vote },
+    ]);
+    expect(await svc.voteStatus(SITE, { poll: "aa" })).toMatchObject({ voted: [1], pending: [1] });
+
+    await svc.confirmResult(SITE, vote.resultId!);
+    expect(await svc.voteStatus(SITE, { poll: "aa" })).toMatchObject({ voted: [1], pending: [] });
+  });
+
+  it("locks a proposal whose vote is kept but not recorded yet", async () => {
+    await results.add(SITE, {
+      id: "r1",
+      account: "Main-z",
+      at: 0,
+      kind: "vote",
+      poll,
+      vote: { voted: [1], weight: "1", submission: "", shares: [], resultId: "r1" },
+    });
+    expect(await svc.voteStatus(SITE, { poll: "aa" })).toMatchObject({ voted: [1], pending: [1] });
+    const result = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    expect(await result.catch((e: Error) => e.message)).toBe("No new votes to cast");
   });
 
   it("keeps the poll's voting key and weight for the proposals left, and never re-votes", async () => {

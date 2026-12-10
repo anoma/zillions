@@ -158,6 +158,7 @@ export const validateResponse = <K extends IpcKind>(
     case "approvals/submitOpenLinkKey":
     case "approvals/submitVote":
     case "dapp/saveVoteDraft":
+    case "dapp/confirmResult":
     case "approvals/resolveConnection":
     case "approvals/resolveDisconnection":
     case "approvals/revokeConnection":
@@ -260,6 +261,11 @@ export const validateResponse = <K extends IpcKind>(
     case "dapp/revealVotes":
       if (!Array.isArray(value))
         throw new ResponseShapeError(kind, "expected VoteRecord");
+      return value as IpcResponse<K>;
+
+    case "dapp/pendingResults":
+      if (!Array.isArray(value))
+        throw new ResponseShapeError(kind, "expected PendingResult[]");
       return value as IpcResponse<K>;
 
     case "approvals/queryVote":

@@ -35,7 +35,8 @@ export function ProposalRow({
     proposal.options.find((o) => o.index === index)?.label;
   // How a cast vote went shows only once the Keychain revealed it.
   const picked = voted
-    ? (option(revealed) ?? "Voted")
+    ? (option(revealed) ??
+      (ballot.pending?.includes(proposal.id) ? "Pending" : "Voted"))
     : open
       ? option(ballot.draft[proposal.id])
       : undefined;

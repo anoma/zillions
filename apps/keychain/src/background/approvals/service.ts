@@ -30,7 +30,9 @@ import {
   type DecryptCompactProps,
   type DecryptFullProps,
   type FullChunk,
+  type KeptTxSummary,
   type PcztSummary,
+  type PendingResult,
   type PcztTransparentIo,
   type ProveStage,
   type ProvedTx,
@@ -48,7 +50,12 @@ import { paramsToUrl } from "@zillions/utils";
 
 import approvalRoutes from "../../approvals/routes";
 import { APPROVAL_WINDOW } from "../../approvals/windowSize";
-import { payments, transferAmount } from "../../approvals/utils/pczt";
+import {
+  outputPools,
+  payments,
+  total,
+  transferAmount,
+} from "../../approvals/utils/pczt";
 import type {
   ApprovalKind,
   ApprovalLogEntry,
@@ -71,6 +78,7 @@ import {
   ufvkPools,
 } from "../crypto/zillions";
 import { Keyring } from "../keyring";
+import type { PendingResults } from "../results/pending";
 import { VaultService } from "../vault";
 import { AccountRepository } from "../vault/accounts";
 import { castVotes } from "../vote/engine";
@@ -127,6 +135,31 @@ const DISMISSAL_COOLDOWNS_MS = [3_000, 10_000, 30_000, 60_000, 2 * 60_000, 5 * 6
 
 /** Dismissals further apart than this start the count again; above the cap. */
 const DISMISSAL_MEMORY_MS = 10 * 60_000;
+
+/** What a site needs to show a kept transaction, and to record it once sent. */
+const keptSummary = (
+  summary: PcztSummary,
+  purpose: KeptTxSummary["purpose"],
+  sealedLinks: Set<string>
+): KeptTxSummary => {
+  const paid = payments(summary);
+  const own = (transparent: boolean) =>
+    total(
+      outputPools(summary)
+        .filter(({ pool }) => (pool === "Transparent") === transparent)
+        .flatMap(({ outputs }) => outputs.filter((o) => o.mine))
+    ).toString();
+  const to = paid[0]?.address;
+  return {
+    purpose,
+    amount: transferAmount(summary).toString(),
+    fee: summary.fee,
+    to,
+    link: paid.length === 1 && !!to && sealedLinks.has(to) ? true : undefined,
+    fromTransparent: summary.transparentInputs.length > 0,
+    change: { shielded: own(false), transparent: own(true) },
+  };
+};
 
 /** `record` is the wallet `walletId` or one of its derived children. */
 const isInWallet = (record: KeyStoreType, walletId: string): boolean =>
@@ -201,7 +234,8 @@ export class ApprovalsService {
     protected readonly accounts: AccountRepository,
     protected readonly keyring: Keyring,
     protected readonly log: ApprovalLog,
-    protected readonly votes: VoteRecords
+    protected readonly votes: VoteRecords,
+    protected readonly results: PendingResults
   ) {}
 
   /** `tabs.onRemoved` handler, registered by the background entrypoint. */
@@ -443,7 +477,8 @@ export class ApprovalsService {
     // Seconds of key building, done while the user reads the approval.
     void compute({ op: "warm" }).catch(console.warn);
     const signed = await this.approveSignTx(pczt, origin, props.signer, tabId);
-    return this.prove(signed, onStage);
+    const summary = await this.summarize(pczt, shielded.owner, "send");
+    return this.prove(origin, shielded.id, signed, onStage, summary);
   }
 
   /**
@@ -455,19 +490,50 @@ export class ApprovalsService {
     props: ClaimLinkProps,
     onStage: (stage: ProveStage) => void
   ): Promise<ProvedTx> {
-    const { owner } = await this.siteShielded(origin, props.account);
-    return this.prove(await buildClaimPczt(props, owner), onStage);
+    const { id, owner } = await this.siteShielded(origin, props.account);
+    const pczt = await buildClaimPczt(props, owner);
+    const summary = await this.summarize(pczt, owner, "claim");
+    return this.prove(origin, id, pczt, onStage, summary);
   }
 
-  private async prove(
+  /** Only shown to the user if the page is gone: never worth failing the transaction over. */
+  private async summarize(
     pczt: string,
-    onStage: (stage: ProveStage) => void
+    ufvk: string,
+    purpose: KeptTxSummary["purpose"]
+  ): Promise<KeptTxSummary | undefined> {
+    try {
+      const summary = await buildPcztSummary(pczt, ufvk);
+      return keptSummary(summary, purpose, this.sealedLinks);
+    } catch (e) {
+      console.warn(e);
+      return undefined;
+    }
+  }
+
+  /** Kept before it's returned: the page that asked may be gone by now. */
+  private async prove(
+    origin: string,
+    account: string,
+    pczt: string,
+    onStage: (stage: ProveStage) => void,
+    summary: KeptTxSummary | undefined
   ): Promise<ProvedTx> {
     const { txid, raw, expiry_height } = await compute(
       { op: "prove", pczt },
       onStage
     );
-    return { txid, raw, expiryHeight: expiry_height };
+    const resultId = uuid();
+    const tx = { txid, raw, expiryHeight: expiry_height, resultId };
+    await this.results.add(origin, {
+      id: resultId,
+      account,
+      at: this.now(),
+      kind: "tx",
+      tx,
+      summary,
+    });
+    return tx;
   }
 
   /**
@@ -565,7 +631,10 @@ export class ApprovalsService {
     this.casting.add(casting);
     try {
       const record = await this.votes.get(shielded.id, props.poll.id);
-      const voted = new Set(record?.votes.map((v) => v.proposal));
+      const voted = new Set([
+        ...(record?.votes.map((v) => v.proposal) ?? []),
+        ...(await this.unsentVotes(origin, shielded.id, props.poll.id)),
+      ]);
       const votes = props.choices.flatMap((c) =>
         c.option && !voted.has(c.proposal)
           ? [{ proposal: c.proposal, option: c.option.index }]
@@ -631,31 +700,73 @@ export class ApprovalsService {
             onStage
           )
       );
-      await this.votes.addVotes(shielded.id, props.poll.id, votes, weight.toString());
-      return {
+      const resultId = uuid();
+      const result: CastVote = {
         voted: votes.map((v) => v.proposal),
         weight: weight.toString(),
         ...cast,
+        resultId,
       };
+      // Kept first: a vote recorded but lost would lock its proposals unsent.
+      await this.results.add(origin, {
+        id: resultId,
+        account: shielded.id,
+        at: this.now(),
+        kind: "vote",
+        poll: props.poll,
+        vote: result,
+      });
+      await this.votes.addVotes(shielded.id, props.poll.id, votes, weight.toString());
+      return result;
     } finally {
       this.casting.delete(casting);
     }
   }
 
-  /** The account's uncast picks and which proposals have a vote in; never the votes. */
+  /**
+   * The account's uncast picks, which proposals have a vote in and which of
+   * those the site hasn't confirmed sending; never the votes.
+   */
   async voteStatus(origin: string, props: VotePollProps): Promise<VoteStatus> {
     const shielded = await this.siteShielded(origin, props.account);
     const record = await this.votes.get(shielded.id, props.poll);
-    if (!record) return { draft: {}, voted: [] };
+    const pending = await this.unsentVotes(origin, shielded.id, props.poll);
+    if (!record) return { draft: {}, voted: pending, pending };
+    const voted = record.votes.map((v) => v.proposal);
     return {
       draft: record.draft,
-      voted: record.votes.map((v) => v.proposal),
+      voted: [...voted, ...pending.filter((p) => !voted.includes(p))],
+      pending,
       lastCastAt: record.votes.reduce<number | undefined>(
         (last, v) => (last === undefined || v.at > last ? v.at : last),
         undefined
       ),
       weight: record.weight,
     };
+  }
+
+  /** The site's kept results; see PendingResults. */
+  async pendingResults(origin: string): Promise<PendingResult[]> {
+    await this.assertConnected(origin);
+    return this.results.list(origin);
+  }
+
+  async confirmResult(origin: string, id: string): Promise<void> {
+    await this.assertConnected(origin);
+    await this.results.confirm(origin, id);
+  }
+
+  /** Proposals of `poll` with a vote cast whose sending the site hasn't confirmed. */
+  private async unsentVotes(
+    origin: string,
+    account: string,
+    poll: string
+  ): Promise<number[]> {
+    return (await this.results.list(origin)).flatMap((r) =>
+      r.kind === "vote" && r.account === account && r.poll.id === poll
+        ? r.vote.voted
+        : []
+    );
   }
 
   /** Keeps the uncast picks; picks on proposals already voted on are dropped. */

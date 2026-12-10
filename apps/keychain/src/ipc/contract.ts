@@ -40,6 +40,7 @@ import type {
   VotePollProps,
   VoteRecord,
   VoteStatus,
+  PendingResult,
 } from "@zillions/types";
 
 // ---------------------------------------------------------------------------
@@ -544,6 +545,16 @@ export type IpcContract = {
   "dapp/revealVotes": {
     req: VotePollProps;
     res: VoteRecord;
+  };
+  /** The results proved for this origin it hasn't confirmed sending; no popup. */
+  "dapp/pendingResults": {
+    req: Record<string, never>;
+    res: PendingResult[];
+  };
+  /** Drop one of this origin's kept results; no popup. */
+  "dapp/confirmResult": {
+    req: { id: string };
+    res: void;
   };
   // --- approvals (trusted UIs only: the approval popup + settings) ---
   /** Whether `origin` is already approved (approval popup auto-approve check). */

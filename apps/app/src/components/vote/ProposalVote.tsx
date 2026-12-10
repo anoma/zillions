@@ -14,6 +14,7 @@ export function ProposalVote({
   const navigate = useNavigate();
   const { ballot } = useBallot(round.id);
   const voted = ballot.voted.includes(proposal.id);
+  const sending = ballot.pending?.includes(proposal.id);
   const picked = proposal.options.find(
     (o) => o.index === ballot.draft[proposal.id],
   );
@@ -29,7 +30,11 @@ export function ProposalVote({
               : "Your vote"}
         </span>
         <span className="block mt-0.5 font-medium">
-          {voted ? "Cast" : (picked?.label ?? "None yet")}
+          {voted
+            ? sending
+              ? "Pending"
+              : "Cast"
+            : (picked?.label ?? "None yet")}
         </span>
       </p>
       {!voted && (

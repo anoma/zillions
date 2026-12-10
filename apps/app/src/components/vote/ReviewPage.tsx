@@ -60,8 +60,8 @@ export function ReviewPage({ round }: { round: Round }) {
   // What was just cast, shown once; only the Keychain keeps it.
   const [cast, setCast] = useState<{ voted: number[]; picks: VotePicks }>();
   const [error, setError] = useState<string>();
-  // The Keychain marks the votes cast before this page has them to send:
-  // closing the tab while it prepares them loses them for good.
+  // The Keychain keeps the votes it casts until they're sent, but only a
+  // page of this site sends them: leaving now delays them to the next visit.
   const leaving = useLeaveGuard(stage !== undefined);
 
   if (status.isPending || notes.isPending) {
@@ -154,7 +154,7 @@ export function ReviewPage({ round }: { round: Round }) {
         </Link>
       </p>
 
-      {left.submissions > 0 && (
+      {(left.submissions > 0 || (ballot.pending?.length ?? 0) > 0) && (
         <p className="px-5 py-3 rounded-2xl bg-gold/15 text-sm">
           Your last votes aren't sent yet. They're sent again automatically
           while this site is open.
@@ -178,7 +178,12 @@ export function ReviewPage({ round }: { round: Round }) {
       )}
 
       <div className={cardClassName}>
-        <BallotSummary round={round} picks={picks} voted={voted} />
+        <BallotSummary
+          round={round}
+          picks={picks}
+          voted={voted}
+          pending={new Set(ballot.pending)}
+        />
       </div>
 
       <div className={cardClassName}>
@@ -247,9 +252,8 @@ export function ReviewPage({ round }: { round: Round }) {
         {leaving.status === "blocked" && (
           <LeaveDialog onStay={leaving.reset} onLeave={leaving.proceed}>
             Your Keychain is still preparing your vote, which can take a little
-            while. It goes on if you leave this page, but keep Zillions open in
-            this tab until it's sent: closing it now loses the vote, and its
-            proposals can't be voted on again.
+            while. It goes on if you leave this page. If you close Zillions,
+            your vote is sent the next time you open it, if voting hasn't ended.
           </LeaveDialog>
         )}
       </div>

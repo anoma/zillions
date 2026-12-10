@@ -5,15 +5,20 @@ import type { VotePicks } from "../../hooks/useBallot";
 import type { Round } from "../../lib/vote";
 import { textButtonClassName } from "../ui/utils";
 
-/** Each proposal with the option picked, "Voted" once cast, or no vote. */
+/**
+ * Each proposal with the option picked, "Voted" once cast ("Pending" until
+ * the vote chain has it), or no vote.
+ */
 export function BallotSummary({
   round,
   picks,
   voted,
+  pending,
 }: {
   round: Round;
   picks: VotePicks;
   voted: Set<number>;
+  pending: Set<number>;
 }) {
   return (
     <ol className="flex flex-col divide-y divide-line">
@@ -37,7 +42,9 @@ export function BallotSummary({
                     !option && !done && "text-gray-500 font-normal",
                   )}
                 >
-                  {done ? (
+                  {pending.has(p.id) ? (
+                    "Pending"
+                  ) : done ? (
                     <span className="inline-flex items-center gap-1.5">
                       <LuCheck
                         aria-hidden="true"

@@ -88,7 +88,7 @@ export function BallotBar({
           </button>
         )}
       </div>
-      {left.submissions > 0 ? (
+      {left.submissions > 0 || (ballot.pending?.length ?? 0) > 0 ? (
         <p className="mt-3 text-xs text-gray-600">
           Your votes aren't sent yet. They're sent again while this site is
           open.
