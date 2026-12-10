@@ -104,6 +104,25 @@ test("shield hands the keychain its plan and stops at a refused approval", async
   ]);
 });
 
+test("a round of payment links is one transaction for the keychain", async ({
+  page,
+}) => {
+  await page.goto("/send");
+  await page.getByRole("radio", { name: "Transparent" }).click();
+  await page.getByLabel("Payment link", { exact: true }).click();
+  await page.getByRole("spinbutton", { name: /Number of links/ }).fill("3");
+  await page.getByRole("textbox", { name: "Amount in ZEC" }).fill("0.001");
+  await expect(page.getByText("Links (3 × 0.001 ZEC)")).toBeVisible();
+  await expect(page.getByText("Claim fees")).toBeVisible();
+  await page.getByRole("button", { name: "Create 3 payment links" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Rejected in the keychain");
+  expect(
+    await page.evaluate(
+      () => (globalThis as { sendRequests?: unknown[] }).sendRequests,
+    ),
+  ).toHaveLength(1);
+});
+
 test("unshield has nothing shielded to move", async ({ page }) => {
   await page.goto("/unshield");
   await page.getByRole("textbox", { name: "Amount in ZEC" }).fill("0.001");

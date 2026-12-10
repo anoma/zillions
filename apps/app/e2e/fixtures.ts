@@ -95,6 +95,8 @@ function stubKeychain({
         from: number;
         count: number;
       }) => keys.transparent[scope].slice(from, from + count),
+      // Sealing needs the seed; the page only needs 32 bytes back.
+      sealLinkKey: async (key: string) => key,
       sendTransaction: async (request: unknown) => {
         sent.push(request);
         throw new Error("Rejected in the keychain");

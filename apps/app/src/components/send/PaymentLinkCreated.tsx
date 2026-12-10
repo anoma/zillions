@@ -109,7 +109,8 @@ export function PaymentLinkCreated({
       ) : (
         <LinkShare url={urls[0]} description={description} />
       )}
-      {onCreateMore && (
+      {/* Only once broadcast: before, leaving would lose the links. */}
+      {onCreateMore && tx && (
         <ActionButton
           type="button"
           size="sm"
