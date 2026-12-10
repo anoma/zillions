@@ -8,10 +8,13 @@ class FakeWorker {
   onmessage: ((e: { data: unknown }) => void) | null = null;
   onerror: ((e: { message: string }) => void) | null = null;
   terminated = false;
+  posted: unknown[] = [];
   constructor(readonly url: string) {
     FakeWorker.all.push(this);
   }
-  postMessage() {}
+  postMessage(message: unknown) {
+    this.posted.push(message);
+  }
   terminate() {
     this.terminated = true;
   }
@@ -54,6 +57,23 @@ it("stops chunk reads too on a full stop", async () => {
   const read = pool.runJob(compact, () => {});
   pool.stopAll();
   await expect(read).rejects.toThrow("Keychain is locked");
+});
+
+it("runs a proof asked for during a warm-up once the keys are built", async () => {
+  const stages: string[] = [];
+  const warm = pool.runJob({ op: "warm" }, () => {});
+  const proof = pool.runJob({ op: "prove", pczt: "" }, (s) => stages.push(s));
+  expect(stages).toEqual(["proving-key"]);
+  await vi.waitFor(() => expect(busy("/prove-worker.js")).toBeDefined());
+  const prover = busy("/prove-worker.js");
+  expect(prover.posted).toEqual([{ op: "warm" }]);
+
+  prover.reply({ ok: null });
+  await warm;
+  await vi.waitFor(() => expect(prover.posted).toHaveLength(2));
+  prover.reply({ ok: { txid: "ab", raw: new Uint8Array(), expiry_height: 1 } });
+  expect(await proof).toMatchObject({ txid: "ab" });
+  pool.stopProving();
 });
 
 it("drops a threaded proof that stops answering, and its worker", async () => {

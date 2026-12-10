@@ -456,6 +456,8 @@ export class ApprovalsService {
     onStage: (stage: ProveStage) => void
   ): Promise<ProvedTx> {
     const { owner } = await this.siteShielded(origin, props.account);
+    // The key building runs alongside the claim's PCZT building.
+    void compute({ op: "warm" }).catch(console.warn);
     return this.prove(await buildClaimPczt(props, owner), onStage);
   }
 
