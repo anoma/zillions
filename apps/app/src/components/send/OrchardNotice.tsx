@@ -5,7 +5,7 @@ import { Tooltip } from "../Tooltip";
 import { textButtonClassName } from "../ui/utils";
 
 /**
- * Above the Send button when the plan spends Orchard funds (product.md 2.3);
+ * Above the Send button when the plan spends Orchard funds;
  * `partly` when other funds pay the rest.
  */
 export function OrchardNotice({

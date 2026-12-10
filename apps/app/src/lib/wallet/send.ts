@@ -88,8 +88,7 @@ export async function planSend(wallet: WalletData, send: SendRequest) {
 /**
  * Whether `plan` pays from Orchard notes alone (`"all"`), alongside other
  * notes (`"some"`), or not at all. What leaves Orchard shows on-chain, so
- * with `"all"` that's the payment's amount, with `"some"` only Orchard's part
- * (product.md 2.3).
+ * with `"all"` that's the payment's amount, with `"some"` only Orchard's part.
  */
 export function spendsOrchard(
   plan?: Pick<SendPlan, "steps">,
