@@ -35,7 +35,6 @@
     "keychain:lint": "pnpm --filter zillions-keychain lint",
     "keychain:typecheck": "pnpm --filter zillions-keychain compile",
     "keychain:test": "pnpm --filter zillions-keychain test",
-    "keychain:dapp": "pnpm --filter @zillions/test-dapp dev",
     "dev": "pnpm --parallel --filter zillions-app --filter zillions-keychain dev",
     "build": "bash scripts/build.sh",
     "zcore:build": "packages/zcore/build.sh",
