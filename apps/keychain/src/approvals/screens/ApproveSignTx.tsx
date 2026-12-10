@@ -22,7 +22,7 @@ import { TransferSummary } from "../ui/TransferSummary";
 import { useWallets } from "../ui/useWallets";
 import { walletFor } from "../utils/accounts";
 import { formatZec } from "../utils/format";
-import { HIGH_FEE_ZATOSHI, isHighFee } from "../utils/pczt";
+import { HIGH_FEE_ZATOSHI, isHighFee, payments } from "../utils/pczt";
 
 type Props = {
   details?: ApprovalDetails;
@@ -106,7 +106,11 @@ export const ApproveSignTx = ({ details, setDetails }: Props) => {
     <div className="flex flex-col flex-1">
       <ScreenHeader
         title={
-          details?.summary.paymentLink ? "Confirm payment link" : "Confirm transaction"
+          details?.summary.paymentLink
+            ? payments(details.summary).length > 1
+              ? "Confirm payment links"
+              : "Confirm payment link"
+            : "Confirm transaction"
         }
         right={<NetworkTag network={details?.summary.network} />}
       />

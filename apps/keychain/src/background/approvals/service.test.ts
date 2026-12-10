@@ -242,6 +242,23 @@ describe("payment links", () => {
     await svc.submitOpenLinkKey(5, "m", "right");
     expect(await result).toBe("the-key");
   });
+
+  it("titles a round of links as payment links only when every payment is one", async () => {
+    (svc as unknown as { sealedLinks: Set<string> }).sealedLinks.add("u1a").add("u1b");
+    const pay = (address: string) => ({ address, value: "70000", mine: false });
+    const query = async (msgId: string, ...outputs: ReturnType<typeof pay>[]) => {
+      summaries.next = {
+        transparentOutputs: [],
+        saplingOutputs: [],
+        orchardOutputs: [],
+        ironwoodOutputs: [...outputs, { address: "u1change", value: "5", mine: true }],
+      };
+      svc.park(msgId, wallet.address);
+      return (await svc.queryPcztSummary(msgId)).paymentLink;
+    };
+    expect(await query("l1", pay("u1a"), pay("u1b"))).toBe(true);
+    expect(await query("l2", pay("u1a"), pay("u1other"))).toBeUndefined();
+  });
 });
 
 describe("transparent change", () => {

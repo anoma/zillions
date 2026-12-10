@@ -67,7 +67,7 @@ export type PcztSummary = {
   /** Fee in zatoshis, derived from the PCZT's bundle balances. */
   fee: string;
   /**
-   * Its one payment funds a payment link this Keychain sealed: the amount
+   * Every payment funds a payment link this Keychain sealed: each amount
    * includes the claim fee.
    */
   paymentLink?: boolean;

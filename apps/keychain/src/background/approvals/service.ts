@@ -792,10 +792,10 @@ export class ApprovalsService {
       ...summary.orchardOutputs,
       ...summary.ironwoodOutputs,
     ].filter((o) => !o.mine);
-    const link = paid.length === 1 && paid[0].address;
-    return link && this.sealedLinks.has(link)
-      ? { ...summary, paymentLink: true }
-      : summary;
+    const links =
+      paid.length > 0 &&
+      paid.every((o) => o.address && this.sealedLinks.has(o.address));
+    return links ? { ...summary, paymentLink: true } : summary;
   }
 
   /**
