@@ -106,7 +106,7 @@ export const createAccount = async (
     // An imported account may be years old: 0 scans its full history.
     const birthday = flow === "create" ? estimateBirthday() : 0;
 
-    onProgress(`Encrypting and storing ${prettySecret(accountSecret)}.`);
+    onProgress("Encrypting and storing mnemonic.");
     const parentAccount = await client.saveAccountSecret({
       accountSecret,
       alias,
@@ -117,11 +117,6 @@ export const createAccount = async (
       viewingKey,
       birthday,
     });
-
-    // A spending-key import is itself the shielded account; nothing to derive.
-    if (parentAccount.type === "shielded-keys") {
-      return { ok: true, parentAccount };
-    }
 
     onProgress("Generating shielded account.");
     const shieldedAccount = await client.deriveShieldedAccount({
@@ -185,49 +180,22 @@ export const createDeviceAccount = async (
   }
 };
 
-/**
- * Derive transparent + shielded receivers for the account secret.
- *
- * Only the MNEMONIC flow is implemented: keys come from the phrase's seed. Raw private-key and spending-key imports are NOT
- * implemented yet (there is no derivation path for bare keys) and throw
- * rather than fabricate a bogus address.
- */
+/** Derive transparent + shielded receivers from the phrase's seed. */
 const deriveAddresses = async (
   secret: AccountSecret,
   hdIndex: number
 ): Promise<DerivedAddresses> => {
-  switch (secret.t) {
-    case "Mnemonic": {
-      const seed = await mnemonicToSeed(
-        secret.seedPhrase.join(" "),
-        secret.passphrase
-      );
-      const account = await deriveAccount(seed, hdIndex);
-      if (!account.transparent) {
-        throw new Error("Account has no transparent receiver");
-      }
-      return {
-        transparentAddress: account.transparent,
-        shieldedAddress: account.unified,
-        viewingKey: account.ufvk,
-      };
-    }
-
-    case "PrivateKey":
-      throw new Error("Private key import is not implemented yet");
-
-    case "ShieldedKeys":
-      throw new Error("Spending key import is not implemented yet");
+  const seed = await mnemonicToSeed(
+    secret.seedPhrase.join(" "),
+    secret.passphrase
+  );
+  const account = await deriveAccount(seed, hdIndex);
+  if (!account.transparent) {
+    throw new Error("Account has no transparent receiver");
   }
-};
-
-const prettySecret = (secret: AccountSecret): string => {
-  switch (secret.t) {
-    case "Mnemonic":
-      return "mnemonic";
-    case "PrivateKey":
-      return "private key";
-    case "ShieldedKeys":
-      return "spending key";
-  }
+  return {
+    transparentAddress: account.transparent,
+    shieldedAddress: account.unified,
+    viewingKey: account.ufvk,
+  };
 };

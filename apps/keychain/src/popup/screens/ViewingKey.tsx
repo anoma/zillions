@@ -22,15 +22,11 @@ export const ViewingKey = () => {
   }, [account, status]);
   if (!account) return null;
 
-  // The UFVK (viewing key) lives on the SHIELDED account's `owner`: a
-  // spending-key import is itself shielded; otherwise it's the shielded child
+  // The UFVK (viewing key) lives on the `owner` of the shielded child
   // derived under this (mnemonic/transparent) parent.
-  const shielded =
-    account.type === "shielded-keys"
-      ? account
-      : accounts.find(
-          (a) => a.parentId === account.id && a.type === "shielded-keys"
-        );
+  const shielded = accounts.find(
+    (a) => a.parentId === account.id && a.type === "shielded-keys"
+  );
   const viewingKey = shielded?.owner ?? "";
 
   return (

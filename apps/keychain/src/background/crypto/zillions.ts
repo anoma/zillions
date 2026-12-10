@@ -127,8 +127,8 @@ export const computeSeedFingerprint = (seed: Uint8Array): string =>
   seed_fingerprint(seed);
 
 /**
- * The fingerprint an account with no seed here (a Ledger's, an imported
- * key's) is stored and shown to sites with. The app needs 32 bytes to build
+ * The fingerprint an account with no seed here (a device account's) is
+ * stored and shown to sites with. The app needs 32 bytes to build
  * a PCZT, and a fixed placeholder would tell sites how the keys are held.
  */
 export const randomFingerprint = (): string =>

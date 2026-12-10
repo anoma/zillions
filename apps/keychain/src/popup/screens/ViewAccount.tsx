@@ -61,11 +61,9 @@ export const ViewAccount = () => {
   const shieldedChild = accounts.find(
     (a) => a.parentId === parent?.id && a.type === "shielded-keys",
   );
-  // A spending-key import IS the shielded account; otherwise the shielded
-  // receiver lives on the child account derived under this parent.
-  const isShieldedParent = parent?.type === "shielded-keys";
-  // A shielded account's owner is its viewing key.
-  const ufvk = isShieldedParent ? parent.owner : shieldedChild?.owner;
+  // The shielded receiver lives on the child derived under this parent; a
+  // shielded account's owner is its viewing key.
+  const ufvk = shieldedChild?.owner;
 
   const [fresh, setFresh] = useState<{ ufvk: string; address: string }>();
   // Whether the key has a shielded part at all: a transparent-only key's
@@ -103,17 +101,10 @@ export const ViewAccount = () => {
   }, [parent, status]);
   if (!parent) return null;
 
-  const transparentAddress = isShieldedParent ? undefined : parent.address;
-
-  // The spending key belongs to the shielded account: the parent itself for a
-  // spending-key import, otherwise its derived shielded child. A hardware
+  // The spending key belongs to the derived shielded child. A hardware
   // wallet's never leaves the device.
   const shieldedAccountId =
-    parent.device !== undefined
-      ? undefined
-      : isShieldedParent
-        ? parent.id
-        : shieldedChild?.id;
+    parent.device !== undefined ? undefined : shieldedChild?.id;
 
   const isActive = parent.id === activeAccountId;
 
@@ -157,8 +148,8 @@ export const ViewAccount = () => {
             tag={<Tag tone="soft">new each time</Tag>}
           />
         )}
-        {transparentAddress && (
-          <AddressRow label="Transparent" address={transparentAddress} />
+        {parent.address && (
+          <AddressRow label="Transparent" address={parent.address} />
         )}
       </Section>
 

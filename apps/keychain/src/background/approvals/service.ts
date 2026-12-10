@@ -1168,11 +1168,9 @@ export class ApprovalsService {
     const wallet = await this.assertConnected(origin, use);
     const record = accountId
       ? await this.accounts.findById(accountId)
-      : wallet.type === AccountType.ShieldedKeys
-        ? wallet
-        : (await this.accounts.findAll()).find(
-            (r) => r.parentId === wallet.id && r.type === AccountType.ShieldedKeys
-          );
+      : (await this.accounts.findAll()).find(
+          (r) => r.parentId === wallet.id && r.type === AccountType.ShieldedKeys
+        );
     // One error for unknown and other accounts: a site learns nothing new.
     if (
       !record ||

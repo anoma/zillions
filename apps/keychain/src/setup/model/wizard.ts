@@ -15,7 +15,7 @@ import type {
   Zip32Path,
 } from "../../ipc/contract";
 import type { DeviceKeys } from "../../hardware";
-import type { MnemonicLength, SecretKind } from "./secrets";
+import type { MnemonicLength } from "./secrets";
 
 /** Which onboarding branch the user is in. */
 export type Flow = "none" | "create" | "import" | "device" | "passkey";
@@ -53,12 +53,9 @@ export type WizardState = {
   /** Whether a password must be set (no vault password yet). */
   passwordRequired: boolean;
 
-  // --- secret material (create writes mnemonic; import writes per-kind) ---
-  secretKind: SecretKind;
+  // --- secret material ---
   mnemonic: string[];
   mnemonicLength: MnemonicLength;
-  privateKey: string;
-  spendingKey: string;
   bip39Passphrase: string;
 
   // --- derivation paths ---
@@ -83,11 +80,8 @@ export const initialWizardState = (passwordRequired: boolean): WizardState => ({
   alias: "",
   password: undefined,
   passwordRequired,
-  secretKind: "mnemonic",
   mnemonic: [],
   mnemonicLength: 12,
-  privateKey: "",
-  spendingKey: "",
   bip39Passphrase: "",
   bip44Path: { account: 0, change: 0, index: 0 },
   zip32Path: { account: 0 },
@@ -104,9 +98,6 @@ export type WizardEvent =
   | { type: "goToStep"; step: Step }
   | { type: "setMnemonic"; mnemonic: string[] }
   | { type: "setMnemonicLength"; length: MnemonicLength }
-  | { type: "setSecretKind"; kind: SecretKind }
-  | { type: "setPrivateKey"; value: string }
-  | { type: "setSpendingKey"; value: string }
   | { type: "setBip39Passphrase"; value: string }
   | { type: "setBip44Path"; path: Bip44Path }
   | { type: "setZip32Path"; path: Zip32Path }
@@ -137,8 +128,8 @@ export const wizardReducer = (
     case "passwordRequirementResolved":
       return { ...state, passwordRequired: event.required };
 
-    // Each branch starts clean: whatever a previous branch held (a typed key,
-    // a picked secret kind) must not leak into the one chosen now.
+    // Each branch starts clean: whatever a previous branch held (a phrase,
+    // a picked device) must not leak into the one chosen now.
     case "chooseFlow": {
       const fresh = {
         ...initialWizardState(state.passwordRequired),
@@ -177,15 +168,6 @@ export const wizardReducer = (
 
     case "setMnemonicLength":
       return { ...state, mnemonicLength: event.length };
-
-    case "setSecretKind":
-      return { ...state, secretKind: event.kind };
-
-    case "setPrivateKey":
-      return { ...state, privateKey: event.value };
-
-    case "setSpendingKey":
-      return { ...state, spendingKey: event.value };
 
     case "setBip39Passphrase":
       return { ...state, bip39Passphrase: event.value };

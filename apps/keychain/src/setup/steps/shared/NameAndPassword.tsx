@@ -59,11 +59,8 @@ export const NameAndPassword = ({ nextStep }: Props) => {
       client,
       {
         accountSecret: toAccountSecret({
-          kind: state.secretKind,
           mnemonic: state.mnemonic,
           mnemonicLength: state.mnemonicLength,
-          privateKey: state.privateKey,
-          spendingKey: state.spendingKey,
           passphrase: state.bip39Passphrase,
         }),
         alias,

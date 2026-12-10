@@ -60,7 +60,6 @@ export type Zip32Path = {
 
 export type AccountType =
   | "mnemonic"
-  | "private-key"
   | "shielded-keys"
   | "ledger"
   | "viewing-key";
@@ -69,10 +68,11 @@ export type AccountType =
 export type AccountFlow = "create" | "import";
 
 /** Secret material the user supplies during onboarding. */
-export type AccountSecret =
-  | { t: "Mnemonic"; seedPhrase: string[]; passphrase: string }
-  | { t: "PrivateKey"; privateKey: string }
-  | { t: "ShieldedKeys"; spendingKey: string };
+export type AccountSecret = {
+  t: "Mnemonic";
+  seedPhrase: string[];
+  passphrase: string;
+};
 
 /** Which hardware wallet an account's keys live on. */
 export type DeviceKind = "ledger" | "keystone" | "trezor" | "passkey-prf";
