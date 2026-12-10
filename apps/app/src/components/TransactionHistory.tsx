@@ -20,6 +20,7 @@ import { isStatusTracked, type SwapStatus } from "../lib/wallet/wallet";
 import { AddressBadge } from "./AddressBadge";
 import { PageError } from "./PageError";
 import { PageLoader } from "./PageLoader";
+import { EXPIRED_DETAIL } from "./receipt/ExpiredStatus";
 import { PendingIcon, TransactionTypeIcon } from "./TransactionTypeAndStatus";
 import { TransactionValue } from "./TransactionValue";
 import { focusRingClassName } from "./ui/utils";
@@ -312,6 +313,7 @@ function Row({ tx }: { tx: Activity }) {
         <div>{typeName(tx)}</div>
         <div className="mt-0.5 text-xs text-gray-600">
           <When tx={tx} />
+          {tx.status === "Expired" && ` · Expired. ${EXPIRED_DETAIL}`}
         </div>
       </div>
       <div
@@ -326,7 +328,13 @@ function Row({ tx }: { tx: Activity }) {
         </span>
         <AddressBadge party={tx.to} />
       </div>
-      <div className="text-right text-base font-semibold">
+      <div
+        className={twMerge(
+          "text-right text-base font-semibold",
+          // Nothing left the wallet.
+          tx.status === "Expired" && "text-gray-500 line-through",
+        )}
+      >
         <TransactionValue tx={tx} />
       </div>
     </Link>

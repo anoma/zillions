@@ -358,9 +358,81 @@ test("holds what a broadcast spends until it's mined or expires", async () => {
   await wallet.sync();
   const released = await wallet.getBalance();
   expect(released.shielded.balance).toBe(5_000n);
+  // And new plans may spend its note again.
+  await wallet.maxSend({ from: "shielded", to: "zs1", amount: 0n });
+  expect(vi.mocked(zcore.max_send).mock.lastCall?.[1].notes).toEqual([
+    expect.objectContaining({ position: 16_387 }),
+  ]);
+  // History keeps it, as Expired.
   expect(
-    (await wallet.getTransactionHistory()).some((tx) => tx.txid === "t1"),
-  ).toBe(false);
+    (await wallet.getTransactionHistory()).filter((tx) => tx.txid === "t1"),
+  ).toEqual([
+    expect.objectContaining({ status: "Expired", value: -3_000n, timestamp }),
+  ]);
+  expect(saved.state!.pending).toEqual([]);
+  expect(saved.state!.expired).toEqual([
+    { txid: "t1", receipt: expect.objectContaining({ timestamp }) },
+  ]);
+
+  // Mined after all, late: the mined entry replaces it.
+  chain.spentAt.set(nf("bb"), { height: 3_250, tx_index: 2 });
+  chain.blocks.set(3_250, block({ txids: new Map([[2, "t1"]]) }));
+  await wallet.sync();
+  expect(
+    (await wallet.getTransactionHistory())
+      .filter((tx) => tx.txid === "t1")
+      .map((tx) => tx.status),
+  ).toEqual(["Confirmed"]);
+  expect(saved.state!.expired).toEqual([]);
+});
+
+test("sends a migration step again once it expired unmined", async () => {
+  chain.sizes = { sapling: 0, orchard: 2 * 16_384, ironwood: 0 };
+  chain.hits.set("orchard:1", [
+    { ...note("orchard", 16_387, nf("e1")), value: 7_015_000 },
+  ]);
+  const wallet = new Wallet({ id: "e" });
+  await wallet.sync();
+  wallet.startMigration({
+    tip: 3_000,
+    orchard: 7_015_000,
+    preparations: [3_001],
+    transfers: [{ value: 5_000_000, height: 3_600 }],
+    transferFee: 15_000,
+    preparationFee: 80_000,
+    left: 0,
+  });
+  vi.mocked(broadcastTransaction).mockResolvedValue({
+    txid: "p",
+    raw: new Uint8Array(),
+    expiryHeight: 3_240,
+  });
+  vi.mocked(zcore.parse_transaction).mockReturnValue({
+    inputs: [],
+    outputs: [],
+    nullifiers: [nf("e1")],
+    value_balance: 0,
+  });
+  await wallet.submit(
+    proved,
+    { shielded: 0n, transparent: 0n },
+    {
+      tx_type: "Prepared",
+      value: 5_015_000n,
+      fee: 80_000n,
+      from: { pool: "orchard" },
+      to: { pool: "orchard" },
+    },
+  );
+  wallet.migrationStepSent("preparation", 0, "p");
+  expect(wallet.migration()?.next).toEqual({ kind: "mining" });
+
+  chain.tip = 3_300;
+  await wallet.sync();
+  expect(wallet.migration()?.next).toMatchObject({
+    kind: "preparation",
+    index: 0,
+  });
 });
 
 test("plans a preparation without the notes made for transfers still to send", async () => {

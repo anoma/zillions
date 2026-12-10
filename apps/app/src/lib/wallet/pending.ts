@@ -1,5 +1,5 @@
 import { blockSeconds } from "./chain/blockTime";
-import type { Activity, PendingTx } from "./types";
+import type { Activity, ExpiredTx, PendingTx } from "./types";
 
 /**
  * Blocks past a pending transaction's expiry before it's dropped: the indexer
@@ -14,21 +14,40 @@ export const held = (pending: PendingTx[]) => ({
 });
 
 /**
- * `pending` less what's seen mined (a spend of it is on chain, or the
- * transparent sync found it) or past expiry. An unknown tip expires nothing.
+ * `pending` split into what's still pending and what's past expiry; what's
+ * seen mined (a spend of it is on chain, or the transparent sync found it)
+ * is in neither. An unknown tip expires nothing.
  */
-export const prunePending = (
+export function prunePending(
   pending: PendingTx[],
   seen: { spent: Set<string>; mined: Set<string>; tip?: number },
-) =>
-  pending.filter(
+) {
+  const unmined = pending.filter(
     (p) =>
-      !seen.mined.has(p.txid) &&
-      !p.nullifiers.some((nf) => seen.spent.has(nf)) &&
-      (p.expiryHeight === 0 ||
-        seen.tip === undefined ||
-        seen.tip <= p.expiryHeight + EXPIRY_MARGIN),
+      !seen.mined.has(p.txid) && !p.nullifiers.some((nf) => seen.spent.has(nf)),
   );
+  const expired = (p: PendingTx) =>
+    p.expiryHeight !== 0 &&
+    seen.tip !== undefined &&
+    seen.tip > p.expiryHeight + EXPIRY_MARGIN;
+  return {
+    pending: unmined.filter((p) => !expired(p)),
+    expired: unmined.filter(expired),
+  };
+}
+
+const unminedRow = (
+  { txid, receipt }: ExpiredTx,
+  status: Activity["status"],
+): Activity => ({
+  ...receipt,
+  txid,
+  status,
+  block_height: 0,
+  confirmations: 0,
+  memo: receipt.memo,
+  pool: "mixed",
+});
 
 /** What history lists for pending transactions not in `mined`, newest first. */
 export const pendingActivity = (
@@ -36,17 +55,35 @@ export const pendingActivity = (
   mined: Set<string>,
 ): Activity[] =>
   pending
-    .filter((p) => p.receipt && !mined.has(p.txid))
+    .filter((p): p is PendingTx & ExpiredTx =>
+      Boolean(p.receipt && !mined.has(p.txid)),
+    )
     .reverse()
-    .map(({ txid, receipt }) => ({
-      ...receipt!,
-      txid,
-      status: "Pending",
-      block_height: 0,
-      confirmations: 0,
-      memo: receipt!.memo,
-      pool: "mixed",
-    }));
+    .map((p) => unminedRow(p, "Pending"));
+
+/**
+ * `history` (newest first) with the `expired` transactions not in it, each
+ * placed by its broadcast time; a row with no time yet keeps its place.
+ */
+export function withExpired(history: Activity[], expired: ExpiredTx[]) {
+  const mined = new Set(history.map((tx) => tx.txid));
+  const rows = expired
+    .filter((e) => !mined.has(e.txid))
+    .map((e) => unminedRow(e, "Expired"))
+    .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
+  const all: Activity[] = [];
+  for (const tx of history) {
+    while (
+      rows.length &&
+      tx.timestamp !== undefined &&
+      (rows[0].timestamp ?? 0) >= tx.timestamp
+    ) {
+      all.push(rows.shift()!);
+    }
+    all.push(tx);
+  }
+  return [...all, ...rows];
+}
 
 /** Confirmations a mined transaction needs to show as completed, as zcore's `ConfirmationsPolicy::MIN` spends it. */
 export const REQUIRED_CONFIRMATIONS = 1;

@@ -31,6 +31,7 @@ import {
   spareNotes,
   startMigration,
   stepSent,
+  stepsExpired,
 } from "./migration";
 import {
   confirmedAt,
@@ -38,6 +39,7 @@ import {
   prunePending,
   REQUIRED_CONFIRMATIONS,
   tipCheckMs,
+  withExpired,
 } from "./pending";
 import {
   maxSend,
@@ -428,15 +430,28 @@ export class Wallet {
       );
     }
     run?.lookups.terminate();
-    state.pending = prunePending(state.pending, {
+    const mined = new Set(this.#transparent?.txs.map((tx) => tx.txid));
+    const { pending, expired } = prunePending(state.pending, {
       spent: new Set(
         state.notes
           .filter((n) => n.spend.status === "spent")
           .map((n) => n.nf_mine),
       ),
-      mined: new Set(this.#transparent?.txs.map((tx) => tx.txid)),
+      mined,
       tip: this.#tip,
     });
+    state.pending = pending;
+    if (state.migration) stepsExpired(state.migration, expired);
+    // One seen mined after all, late, is history's like any other.
+    for (const block of state.blocks.values()) {
+      for (const txid of block.txids.values()) mined.add(txid);
+    }
+    state.expired = [
+      ...(state.expired ?? []),
+      ...expired.flatMap(({ txid, receipt }) =>
+        receipt ? [{ txid, receipt }] : [],
+      ),
+    ].filter((e) => !mined.has(e.txid));
     this.#save();
     this.#emitProgress();
     await this.#saving;
@@ -679,7 +694,7 @@ export class Wallet {
    */
   async getTransactionHistory(): Promise<Activity[]> {
     await this.#seed();
-    const { notes, sent, blocks, pending } = this.#state;
+    const { notes, sent, blocks, pending, expired = [] } = this.#state;
     // Until the transparent side names our addresses, an unshield to one of
     // them would read as a payment.
     const addresses = this.#transparent?.addresses;
@@ -694,7 +709,7 @@ export class Wallet {
     const mined = new Set(history.map((tx) => tx.txid));
     return [
       ...pendingActivity(pending, mined),
-      ...confirmedAt(history, this.#tip),
+      ...withExpired(confirmedAt(history, this.#tip), expired),
     ];
   }
 

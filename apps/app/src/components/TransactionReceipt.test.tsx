@@ -84,3 +84,31 @@ test("a payment link's receipt lists the claim fee apart from what the claimer r
   expect(text).toContain("Transaction fee0.0001");
   expect(text).toContain("Total spent0.0004");
 });
+
+test("a receipt followed while pending says once it expired that the funds stayed", () => {
+  const tx = {
+    txid: "t4",
+    tx_type: "Sent" as const,
+    status: "Pending" as const,
+    value: -1_000n,
+    fee: 100n,
+    timestamp: Math.floor(Date.now() / 1000),
+    from: { pool: "shielded" as const },
+    to: { address: "u1theirs" },
+  };
+  history = [];
+  const { rerender } = render(<TransactionReceipt tx={tx} />, { wrapper });
+
+  history = [{ txid: "t4", status: "Expired" }];
+  rerender(<TransactionReceipt tx={tx} />);
+  expect(screen.getByRole("status").textContent).toBe(
+    "Expired before it was minedThe funds stayed in your wallet",
+  );
+
+  // The detail page, from history once it expired.
+  rerender(<TransactionReceipt tx={{ ...tx, status: "Expired" }} />);
+  expect(screen.getByRole("heading").textContent).toBe("Transaction Expired");
+  expect(screen.getByRole("status").textContent).toContain(
+    "The funds stayed in your wallet",
+  );
+});

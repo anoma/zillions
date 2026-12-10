@@ -2,6 +2,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { GoAlert, GoCheckCircle, GoXCircle } from "react-icons/go";
 import { SpinnerIcon } from "../icons/SpinnerIcon";
 import { ConfirmationStatus } from "./receipt/ConfirmationStatus";
+import { ExpiredStatus } from "./receipt/ExpiredStatus";
 import { TransactionReceiptCard } from "./TransactionReceiptCard";
 
 /**
@@ -58,7 +59,7 @@ export function StatusBanner({
   );
 }
 
-/** `tx`'s receipt, followed until it's mined if it's pending as the page opens; `children` go under it. */
+/** `tx`'s receipt, followed until it's mined or expires if it's pending as the page opens; `children` go under it. */
 export function TransactionReceipt({
   tx,
   back,
@@ -67,7 +68,11 @@ export function TransactionReceipt({
   const [followed] = useState(tx.status === "Pending");
   return (
     <TransactionReceiptCard tx={tx} back={back}>
-      {followed && <ConfirmationStatus tx={tx} />}
+      {tx.status === "Expired" ? (
+        <ExpiredStatus />
+      ) : (
+        followed && <ConfirmationStatus tx={tx} />
+      )}
       {children}
     </TransactionReceiptCard>
   );

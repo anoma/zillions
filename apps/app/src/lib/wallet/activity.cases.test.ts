@@ -6,8 +6,16 @@ import { expect, test } from "vitest";
 
 import { buildActivity, txidsToRead } from "./activity";
 import type { Block } from "./chain/lightwalletd";
+import { withExpired } from "./pending";
 import type { ParsedTx, TransparentTx } from "./transparent";
-import type { Activity, Note, Party, Pool, Sent } from "./types";
+import type {
+  Activity,
+  Note,
+  Party,
+  PendingActivity,
+  Pool,
+  Sent,
+} from "./types";
 
 type Shown = {
   type: Activity["tx_type"];
@@ -17,6 +25,8 @@ type Shown = {
   to: string;
   /** A payment to the account itself, which shows no sign. */
   self?: true;
+  /** Never mined before its expiry; the funds stayed in the wallet. */
+  expired?: true;
   /** Where history's data for it comes from. */
   source: string;
 };
@@ -33,6 +43,8 @@ type Case = {
   transparent?: Partial<TransparentTx>;
   /** The transaction as fetched in full, once it is. */
   full?: Partial<ParsedTx>;
+  /** What the wallet recorded at its broadcast, for one that expired unmined. */
+  expired?: PendingActivity;
   shows: Shown;
   /** What history shows instead, while it's wrong. */
   today?: Shown;
@@ -128,6 +140,34 @@ const cases: [group: string, Case[]][] = [
         zingo: "sent 10,000 · fee 10,000",
         vizor: "sent 10,000 · fee 10,000",
         zkool: "Sent −20,000 · fee 10,000",
+      },
+      {
+        id: "i-xi-exp",
+        name: "to someone's Ironwood, expired unmined",
+        tx: "Ironwood 100,000 → them Ironwood 10,000 · change Ironwood 80,000 · fee 10,000, never mined",
+        notes: [got("ironwood", 100_000, "external")],
+        expired: {
+          tx_type: "Sent",
+          value: -10_000n,
+          fee: 10_000n,
+          from: { pool: "shielded" },
+          to: { address: "u1theirs" },
+          timestamp: 1_700_000_000,
+        },
+        shows: {
+          type: "Sent",
+          amount: -10_000,
+          fee: 10_000,
+          from: "Shielded",
+          to: "u1theirs",
+          expired: true,
+          source: "Wallet",
+        },
+        zodl: "Sending failed 10,000",
+        zingo: "not checked",
+        vizor: "not checked",
+        zkool: "not checked",
+        note: "The note it would have spent stays unspent and spendable again.",
       },
       {
         id: "i-xi-nc",
@@ -900,6 +940,7 @@ function source(c: Case) {
     : txids.has("tx")
       ? "RPC by txid"
       : undefined;
+  if (c.expired) return "Wallet";
   const indexer = c.notes?.length || c.sent?.length ? "Indexer" : undefined;
   return [indexer, rpc].filter(Boolean).join(" + ");
 }
@@ -938,13 +979,16 @@ function show(c: Case): Shown {
     expiry_height: 0,
     ...c.full,
   };
-  const a = buildActivity(
-    c.notes ?? [],
-    c.sent ?? [],
-    txsOf(c),
-    blocksOf(c),
-    new Map(c.full && source(c).includes("RPC") ? [["tx", full]] : []),
-    ours,
+  const a = withExpired(
+    buildActivity(
+      c.notes ?? [],
+      c.sent ?? [],
+      txsOf(c),
+      c.expired ? new Map() : blocksOf(c),
+      new Map(c.full && source(c).includes("RPC") ? [["tx", full]] : []),
+      ours,
+    ),
+    c.expired ? [{ txid: "tx", receipt: c.expired }] : [],
   ).find((entry) => entry.txid === "tx")!;
   return {
     type: a.tx_type,
@@ -953,6 +997,7 @@ function show(c: Case): Shown {
     from: label(a.from),
     to: label(a.to),
     ...(a.self && { self: true as const }),
+    ...(a.status === "Expired" && { expired: true as const }),
     source: source(c),
   };
 }
@@ -977,7 +1022,7 @@ test("case ids are unique", () => {
 
 const zec = (n: number) => n.toLocaleString("en-US").replace("-", "−");
 const shows = (s: Shown) =>
-  `${s.type} ${zec(s.amount)} · fee ${zec(s.fee)}${s.self ? " · to itself" : ""}`;
+  `${s.type} ${zec(s.amount)} · fee ${zec(s.fee)}${s.self ? " · to itself" : ""}${s.expired ? " · Expired" : ""}`;
 const parties = (s: Shown) => `${s.from} → ${s.to}`;
 /** Today's value beside the expected one, where they differ. */
 const cell = (c: Case, of: (s: Shown) => string) =>
@@ -1018,6 +1063,8 @@ function markdown() {
     "addresses; **by txid**, the whole transaction asked for by its id, for exact",
     "fees, whom it paid and a transparent sender, which tells lightwalletd the",
     "transaction is ours. A shielded payment received is never asked for.",
+    "**Wallet** is what this browser recorded at the broadcast: a transaction",
+    "that expired unmined is on chain nowhere.",
     "",
   ];
   for (const [group, list] of cases) {
