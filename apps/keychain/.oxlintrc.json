@@ -20,7 +20,8 @@
   "ignorePatterns": [
     ".output",
     ".wxt",
-    "examples"
+    "examples",
+    "src/packages"
   ],
   "rules": {
     "react/display-name": "error",
