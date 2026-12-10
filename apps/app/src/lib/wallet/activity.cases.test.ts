@@ -3,7 +3,6 @@
  * docs/design/activity-cases.md: run `vitest -u` after changing a case.
  */
 import { expect, test } from "vitest";
-
 import { buildActivity, txidsToRead } from "./activity";
 import type { Block } from "./chain/lightwalletd";
 import type { ParsedTx, TransparentTx } from "./transparent";

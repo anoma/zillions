@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-
 import { emptyState, seal, storageKey, unseal } from "./store";
 import type { WalletState } from "./types";
 

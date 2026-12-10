@@ -1,5 +1,4 @@
 import { expect, test, vi } from "vitest";
-
 import type { Pool, WalletState } from "../types";
 
 vi.mock("../config", () => ({ NETWORK: "main" }));

@@ -10,9 +10,9 @@ import { useEffect, useMemo, useState } from "react";
 import { keychain } from "../lib/keychain/keychain";
 import {
   CLAIM_FEE,
-  type ClaimLink,
   linkMemo,
   linkUrl,
+  type ClaimLink,
 } from "../lib/paymentLink";
 import { fetchTreeSizes } from "../lib/wallet/chain/indexer";
 import { claimLink, linkStatus } from "../lib/wallet/claim";

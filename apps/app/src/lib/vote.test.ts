@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
   byStance,
-  type ChainRound,
   hexFromBase64,
   leadingOption,
   optionResults,
@@ -9,6 +8,7 @@ import {
   stanceOf,
   toRound,
   toTally,
+  type ChainRound,
 } from "./vote";
 
 // Entries from the production registry, 2026-11-27.

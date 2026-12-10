@@ -2,8 +2,8 @@ import { twMerge } from "tailwind-merge";
 import {
   compactZec,
   leadingOption,
-  type OptionResult,
   percent,
+  type OptionResult,
 } from "../../lib/vote";
 import { ShareBar } from "./ShareBar";
 

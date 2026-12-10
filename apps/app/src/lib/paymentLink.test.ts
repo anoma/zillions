@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-
 import { MEMO_BYTES } from "./memo";
 import { DESCRIPTION_BYTES, linkMemo, linkUrl, parseLink } from "./paymentLink";
 
