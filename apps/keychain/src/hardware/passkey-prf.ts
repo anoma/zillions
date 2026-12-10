@@ -35,24 +35,21 @@ import {
   withPrfSeed,
 } from "./passkey-core";
 
-/** Fold a Sign view's `deviceData` (assertion + PRF output) into the
- * complete signed PCZT. The verifying public key comes from the STORED
- * credential — never from what the page handed over; an imported
- * account's record carries none, and its assertion goes unverified
- * (WebAuthn gives no key to check it with). */
-const assemble = async (
-  unsignedPczt: string,
+/** Run `fn` with the seed a ceremony's `deviceData` (assertion + PRF
+ * output) re-derives, the assertion checked over `challenge` (base64). The
+ * verifying public key comes from the STORED credential — never from what
+ * the page handed over; an imported account's record carries none, and its
+ * assertion goes unverified (WebAuthn gives no key to check it with). */
+const verifiedSeed = async <T>(
+  challenge: string,
   deviceData: string,
-  context?: DeviceSignContext
-): Promise<string> => {
+  context: DeviceSignContext | undefined,
+  fn: (seed: Uint8Array) => Promise<T>
+): Promise<T> => {
   const credential = context?.credential;
   if (!credential) {
     throw new Error("The passkey's stored credential is missing");
   }
-  if (typeof context?.hdIndex !== "number") {
-    throw new Error("The passkey's account index is missing");
-  }
-  const hdIndex = context.hdIndex;
   const { assertion, prf } = JSON.parse(deviceData) as {
     assertion: AuthenticationResponseJSON;
     prf: string;
@@ -66,7 +63,7 @@ const assemble = async (
     // keyring-side, so a compromised page can't fabricate an approval.
     await verifyAssertion(
       assertion,
-      await pcztChallenge(unsignedPczt),
+      await pcztChallenge(challenge),
       b64.decode(credential.publicKey)
     );
   }
@@ -79,11 +76,26 @@ const assemble = async (
   return withPrfSeed(b64url.decode(prf), async (seed) => {
     // A different PRF output would sign under another seed and fail only
     // at broadcast, after proving; say so now instead.
-    if (computeSeedFingerprint(seed) !== context.seedFingerprint) {
+    if (computeSeedFingerprint(seed) !== context?.seedFingerprint) {
       throw new Error("This passkey doesn't match this account");
     }
-    return signPczt(unsignedPczt, seed, hdIndex);
+    return fn(seed);
   });
+};
+
+/** Fold a Sign view's `deviceData` into the complete signed PCZT. */
+const assemble = async (
+  unsignedPczt: string,
+  deviceData: string,
+  context?: DeviceSignContext
+): Promise<string> => {
+  const hdIndex = context?.hdIndex;
+  if (typeof hdIndex !== "number") {
+    throw new Error("The passkey's account index is missing");
+  }
+  return verifiedSeed(unsignedPczt, deviceData, context, async (seed) =>
+    signPczt(unsignedPczt, seed, hdIndex)
+  );
 };
 
 export const passkeyPrfEngine: DeviceEngine = {
@@ -103,4 +115,5 @@ export const passkeyPrfEngine: DeviceEngine = {
    */
   assembleSignedPczt: (unsignedPczt, deviceData, context) =>
     assemble(unsignedPczt, deviceData, context),
+  withSeed: verifiedSeed,
 };

@@ -110,6 +110,18 @@ export interface DeviceEngine {
     deviceData: string,
     context?: DeviceSignContext
   ): Promise<string>;
+  /**
+   * Run `fn` with the seed a ceremony over `challenge` (base64) re-derives,
+   * for what needs the seed itself (a vote's delegation). Only a device that
+   * keeps no seed of its own has it; MUST verify `deviceData` as
+   * `assembleSignedPczt` does, and zero-fill the seed on every exit.
+   */
+  withSeed?<T>(
+    challenge: string,
+    deviceData: string,
+    context: DeviceSignContext,
+    fn: (seed: Uint8Array) => Promise<T>
+  ): Promise<T>;
 }
 
 /** Interactive half of a device, rendered by pages only. */

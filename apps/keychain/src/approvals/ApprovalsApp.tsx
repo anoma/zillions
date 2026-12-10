@@ -30,6 +30,7 @@ import { ApproveDisconnection } from "./screens/ApproveDisconnection";
 import { ApproveOpenLinkKey } from "./screens/ApproveOpenLinkKey";
 import { ApproveSignTx } from "./screens/ApproveSignTx";
 import { ApproveSwitchAccount } from "./screens/ApproveSwitchAccount";
+import { ApproveVote } from "./screens/ApproveVote";
 import { ConfirmSignTx } from "./screens/ConfirmSignTx";
 import { WithAuth } from "./WithAuth";
 
@@ -110,6 +111,14 @@ export const ApprovalsApp = () => {
                     element={
                       <WithAuth>
                         <ApproveOpenLinkKey />
+                      </WithAuth>
+                    }
+                  />
+                  <Route
+                    path={routes.approveVote()}
+                    element={
+                      <WithAuth>
+                        <ApproveVote />
                       </WithAuth>
                     }
                   />

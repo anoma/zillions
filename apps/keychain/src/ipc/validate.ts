@@ -156,6 +156,8 @@ export const validateResponse = <K extends IpcKind>(
     case "dapp/disconnect":
     case "dapp/switchAccount":
     case "approvals/submitOpenLinkKey":
+    case "approvals/submitVote":
+    case "dapp/saveVoteDraft":
     case "approvals/resolveConnection":
     case "approvals/resolveDisconnection":
     case "approvals/revokeConnection":
@@ -237,6 +239,37 @@ export const validateResponse = <K extends IpcKind>(
         typeof value.expiryHeight !== "number"
       )
         throw new ResponseShapeError(kind, "expected ProvedTx");
+      return value as IpcResponse<K>;
+
+    case "dapp/castVote":
+      if (
+        !isRecord(value) ||
+        !Array.isArray(value.voted) ||
+        typeof value.weight !== "string" ||
+        typeof value.submission !== "string" ||
+        !Array.isArray(value.shares)
+      )
+        throw new ResponseShapeError(kind, "expected CastVote");
+      return value as IpcResponse<K>;
+
+    case "dapp/voteStatus":
+      if (!isRecord(value) || !isRecord(value.draft) || !Array.isArray(value.voted))
+        throw new ResponseShapeError(kind, "expected VoteStatus");
+      return value as IpcResponse<K>;
+
+    case "dapp/revealVotes":
+      if (!Array.isArray(value))
+        throw new ResponseShapeError(kind, "expected VoteRecord");
+      return value as IpcResponse<K>;
+
+    case "approvals/queryVote":
+      if (
+        !isRecord(value) ||
+        (value.kind !== "cast" && value.kind !== "reveal") ||
+        !isRecord(value.poll) ||
+        !Array.isArray(value.choices)
+      )
+        throw new ResponseShapeError(kind, "expected PendingVote");
       return value as IpcResponse<K>;
 
     case "dapp/freshAddress":

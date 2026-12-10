@@ -268,7 +268,7 @@ type SignProps = {
  * digest and evaluates the PRF (both request forms, as in the probe);
  * assertion and PRF output leave as `deviceData` — the seed never
  * crosses the page, and the PRF buffer is zero-filled once encoded. */
-const signCeremony = async (
+export const signCeremony = async (
   input: DeviceSignTx
 ): Promise<Record<string, unknown>> => {
   if (!input.credentialId) {

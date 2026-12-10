@@ -9,6 +9,7 @@ import initZcore, { parse_transaction } from "@zillions/zcore";
 import { invariant } from "../invariant";
 import { keychain } from "../keychain/keychain";
 import { dedupe, singleton } from "../utils";
+import { snapshotNotes } from "../voting";
 import {
   activityHeights,
   authoredTxs,
@@ -767,6 +768,12 @@ export class Wallet {
         s.pool === "ironwood" &&
         blocks.get(s.height)?.txids.get(s.tx_index) === txid,
     );
+  };
+
+  /** The account's notes that vote in a poll with snapshot `height`. */
+  votingNotes = async (height: number) => {
+    await this.#seed();
+    return snapshotNotes(this.#state.notes, height);
   };
 
   planSend = (send: SendRequest, keep?: (note: Note) => boolean) =>

@@ -22,6 +22,8 @@
  */
 import type {
   AccountInfo,
+  CastVote,
+  CastVoteProps,
   ClaimLinkProps,
   CompactChunk,
   DecryptCompactProps,
@@ -29,9 +31,15 @@ import type {
   FullChunk,
   PcztSummary,
   ProvedTx,
+  SaveVoteDraftProps,
   SendTxProps,
   TransparentAddressesProps,
   SiteAccount,
+  VoteChoice,
+  VotePoll,
+  VotePollProps,
+  VoteRecord,
+  VoteStatus,
 } from "@zillions/types";
 
 // ---------------------------------------------------------------------------
@@ -177,7 +185,9 @@ export type ApprovalKind =
   | "disconnect"
   | "sign"
   | "default-account"
-  | "open-link";
+  | "open-link"
+  | "vote"
+  | "reveal-votes";
 
 /** One decision taken in an approval window, as the Keychain recorded it. */
 export type ApprovalLogEntry = {
@@ -194,6 +204,31 @@ export type ApprovalLogEntry = {
   to?: string;
   /** The account the request concerned, by name. */
   account?: string;
+  /** The poll voted in, or whose votes were shown, by title. */
+  poll?: string;
+  /** How many proposals were voted on. */
+  votes?: number;
+};
+
+/** A pending vote request, as its approval window shows it. */
+export type PendingVote = {
+  /** "cast": votes to approve; "reveal": the site asks to show how the account voted. */
+  kind: "cast" | "reveal";
+  poll: VotePoll;
+  /** The voting account's address, for the window to name its wallet. */
+  signer: string;
+  /** Zatoshi, as the site reported it: the Keychain doesn't read the notes yet. */
+  weight: string;
+  /** For "cast": what's voted now, and what's left for later. */
+  choices: VoteChoice[];
+  /** Proposals with a vote in already. */
+  earlier: number;
+  /**
+   * For a "cast" by a passkey account: the ceremony that approves it. Its
+   * `pczt` is this request's random challenge, so the assertion approves
+   * only this request.
+   */
+  device?: DeviceSignTx;
 };
 
 export type MnemonicValidation = {
@@ -486,6 +521,30 @@ export type IpcContract = {
     req: ClaimLinkProps;
     res: ProvedTx;
   };
+  /**
+   * Have the user approve the votes in the popup (a passkey account with its
+   * ceremony), then cast them with the poll's voting key; resolves with what
+   * the site relays.
+   */
+  "dapp/castVote": {
+    req: CastVoteProps;
+    res: CastVote;
+  };
+  /** The account's uncast picks in a poll and which proposals have a vote in; no popup. */
+  "dapp/voteStatus": {
+    req: VotePollProps;
+    res: VoteStatus;
+  };
+  /** Keep the account's uncast picks in a poll, encrypted; no popup. */
+  "dapp/saveVoteDraft": {
+    req: SaveVoteDraftProps;
+    res: void;
+  };
+  /** How the account voted in a poll, once the user enters the password in the popup. */
+  "dapp/revealVotes": {
+    req: VotePollProps;
+    res: VoteRecord;
+  };
   // --- approvals (trusted UIs only: the approval popup + settings) ---
   /** Whether `origin` is already approved (approval popup auto-approve check). */
   "approvals/isConnectionApproved": {
@@ -548,6 +607,20 @@ export type IpcContract = {
    */
   "approvals/submitOpenLinkKey": {
     req: { msgId: string; password: string };
+    res: void;
+  };
+  /** The pending vote request `msgId`, for its approval window. */
+  "approvals/queryVote": {
+    req: { msgId: string };
+    res: PendingVote;
+  };
+  /**
+   * Confirm the pending vote request `msgId`, owned by the calling popup's
+   * tab; settles the dapp's request. A reveal needs the password; a passkey
+   * account's cast needs its ceremony's `deviceData`.
+   */
+  "approvals/submitVote": {
+    req: { msgId: string; password?: string; deviceData?: string };
     res: void;
   };
   /**

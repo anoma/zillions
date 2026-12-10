@@ -47,7 +47,11 @@ vi.mock("../vault", () => ({ VaultService: class {} }));
 vi.mock("../vault/accounts", () => ({ AccountRepository: class {} }));
 
 import { LocalStorage } from "../../storage/LocalStorage";
+import { VoteRecords } from "../vote/records";
 import { ApprovalsService } from "./service";
+
+const cast = vi.hoisted(() => vi.fn());
+vi.mock("../vote/engine", () => ({ castVotes: cast }));
 
 const SITE = "https://app.example";
 const TAB = 7;
@@ -79,18 +83,44 @@ const records = [
 ];
 
 let svc: ApprovalsService;
+let votes: VoteRecords;
 let storage: LocalStorage;
 let locked = false;
 let activeId: string | undefined;
+let device: { device: string; hdIndex: number; credentialId?: string } | undefined;
+const withSeed = vi.fn();
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
 
 beforeEach(async () => {
   popups.length = 0;
   built.length = 0;
   compute.mockReset();
+  cast.mockReset();
+  cast.mockImplementation(async (_input: unknown, onStage: (s: string) => void) => {
+    onStage("vote-proofs");
+    return { submission: "c3Vi", shares: [] };
+  });
+  // Sealing is the vault's job; here it only has to round-trip.
+  const sealed = new Map<string, unknown>();
+  votes = new VoteRecords(
+    {
+      get: async (k: string) => sealed.get(k),
+      set: async (k: string, v: unknown) => void sealed.set(k, v),
+    } as never,
+    {
+      encryptSensitiveData: async (data: unknown) => JSON.stringify(data),
+      reveal: async (s?: string) => (s ? JSON.parse(s) : undefined),
+    } as never
+  );
   const kv = new Map<string, unknown>();
   locked = false;
   activeId = undefined;
+  device = undefined;
+  withSeed.mockReset();
+  withSeed.mockImplementation(
+    async (_signer: string, _challenge: string, _data: unknown, fn: (seed: Uint8Array, hd: number) => unknown) =>
+      fn(new Uint8Array(64), 4)
+  );
   storage = new LocalStorage({
     get: async (k: string) => kv.get(k),
     set: async (k: string, v: unknown) => void kv.set(k, v),
@@ -101,6 +131,7 @@ beforeEach(async () => {
     {
       isLocked: async () => locked,
       requiresAuth: async () => false,
+      checkPassword: async (password: string) => password === "right",
     } as never,
     {
       findAll: async () => records,
@@ -114,8 +145,11 @@ beforeEach(async () => {
     {
       viewingKey: async () => "uview-main",
       sign: async (pczt: string) => `signed-${pczt}`,
+      signingDevice: async () => device,
+      withSeed,
     } as never,
-    { record: async () => undefined } as never
+    { record: async () => undefined } as never,
+    votes
   );
 });
 
@@ -315,5 +349,161 @@ describe("using an account from the popup", () => {
       "Choose an account"
     );
     expect((await storage.getConnections())[SITE].accounts).toEqual(["Main"]);
+  });
+});
+
+describe("a vote the site asks for", () => {
+  const poll = { id: "aa", title: "NU7", snapshotHeight: 100, endTime: 2_000_000_000 };
+  const choices = [
+    { proposal: 1, title: "One", option: { index: 0, label: "Support" } },
+    { proposal: 2, title: "Two" },
+  ];
+  const notes = [
+    { nullifier: "n1", value: "100000000", position: 1 },
+    { nullifier: "n2", value: "50000000", position: 2 },
+  ];
+  const pendingIds = () => [
+    ...(svc as unknown as { pendingVotes: Map<string, unknown> }).pendingVotes.keys(),
+  ];
+  const approve = async (proof: { password?: string; deviceData?: string } = {}) => {
+    await flush();
+    await svc.submitVote(popups.at(-1)!.tabId, pendingIds()[0], proof);
+  };
+
+  it("is cast once approved, with the votes and weight it showed, and no password", async () => {
+    const stages: string[] = [];
+    const result = svc.approveVote(SITE, { poll, choices, notes }, (s) => stages.push(s), TAB);
+    await flush();
+    expect(svc.queryVote(pendingIds()[0])).toMatchObject({
+      kind: "cast",
+      signer: "u-main",
+      weight: "150000000",
+      earlier: 0,
+    });
+    expect(svc.queryVote(pendingIds()[0]).device).toBeUndefined();
+    expect(cast).not.toHaveBeenCalled();
+
+    await approve();
+    expect(await result).toMatchObject({ voted: [1], weight: "150000000", submission: "c3Vi" });
+    expect(cast.mock.calls[0][0]).toMatchObject({
+      hdIndex: 4,
+      delegate: true,
+      votes: [{ proposal: 1, option: 0 }],
+    });
+    expect(stages).toEqual(["vote-proofs"]);
+  });
+
+  it("is approved by a passkey account's ceremony over this request alone", async () => {
+    device = { device: "passkey-prf", hdIndex: 4, credentialId: "cred" };
+    const result = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    await flush();
+    const pending = svc.queryVote(pendingIds()[0]);
+    expect(pending.device).toMatchObject({ device: "passkey-prf", credentialId: "cred" });
+    expect(pending.device?.pczt).toHaveLength(44);
+    expect(
+      await svc.submitVote(popups[0].tabId, pendingIds()[0], {}).catch((e: Error) => e.message)
+    ).toBe("Approve with your passkey");
+
+    await approve({ deviceData: "assertion" });
+    await result;
+    expect(withSeed.mock.calls[0].slice(0, 3)).toEqual([
+      "u-main",
+      pending.device?.pczt,
+      "assertion",
+    ]);
+  });
+
+  it("casts one vote per poll at a time, so none is cast twice", async () => {
+    const first = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    await flush();
+    expect(
+      await svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB).catch((e: Error) => e.message)
+    ).toBe("A vote on this poll is already in progress");
+    await approve();
+    await first;
+    expect(cast).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a hardware wallet, whose keys never leave it", async () => {
+    device = { device: "ledger", hdIndex: 4 };
+    const result = await svc
+      .approveVote(SITE, { poll, choices, notes }, () => {}, TAB)
+      .catch((e: Error) => e.message);
+    expect(result).toBe("Voting isn't available on hardware wallets yet");
+    expect(popups).toHaveLength(0);
+  });
+
+  it("tells the site which proposals have a vote in, never how", async () => {
+    const result = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    await approve();
+    await result;
+    const status = await svc.voteStatus(SITE, { poll: "aa" });
+    expect(status).toMatchObject({ voted: [1], draft: {}, weight: "150000000" });
+    expect(JSON.stringify(status)).not.toContain("option");
+  });
+
+  it("keeps the poll's voting key and weight for the proposals left, and never re-votes", async () => {
+    const first = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    await approve();
+    await first;
+    const hotkey = (await votes.get("Main-z", "aa"))?.hotkey;
+
+    const again = await svc
+      .approveVote(SITE, { poll, choices, notes }, () => {}, TAB)
+      .catch((e: Error) => e.message);
+    expect(again).toBe("No new votes to cast");
+
+    const rest = [{ proposal: 2, title: "Two", option: { index: 1, label: "Oppose" } }];
+    // Notes the site reports later don't change the weight delegated at the first cast.
+    const second = svc.approveVote(SITE, { poll, choices: rest, notes: [] }, () => {}, TAB);
+    await flush();
+    expect(svc.queryVote(pendingIds()[0])).toMatchObject({ earlier: 1, weight: "150000000" });
+    await approve();
+    await second;
+
+    expect(cast.mock.calls[1][0]).toMatchObject({ hotkey, delegate: false });
+    expect((await votes.get("Main-z", "aa"))?.votes.map((v) => [v.proposal, v.option])).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+  });
+
+  it("shows how the account voted only after the password", async () => {
+    const result = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    await approve();
+    await result;
+
+    const shown = svc.revealVotes(SITE, { poll: "aa" }, TAB);
+    await flush();
+    expect(svc.queryVote(pendingIds()[0])).toMatchObject({ kind: "reveal", earlier: 1 });
+    for (const password of [undefined, "wrong"]) {
+      expect(
+        await svc
+          .submitVote(popups.at(-1)!.tabId, pendingIds()[0], { password })
+          .catch((e: Error) => e.message)
+      ).toBe("Incorrect password");
+    }
+    await approve({ password: "right" });
+    expect((await shown).map((v) => [v.proposal, v.option])).toEqual([[1, 0]]);
+  });
+
+  it("keeps the picks not cast yet, and drops those already voted", async () => {
+    await svc.saveVoteDraft(SITE, { poll: "aa", draft: { 1: 2, 2: 0 } });
+    expect((await svc.voteStatus(SITE, { poll: "aa" })).draft).toEqual({ 1: 2, 2: 0 });
+
+    const result = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    await approve();
+    await result;
+    expect((await svc.voteStatus(SITE, { poll: "aa" })).draft).toEqual({ 2: 0 });
+    await svc.saveVoteDraft(SITE, { poll: "aa", draft: { 1: 1, 2: 1 } });
+    expect((await svc.voteStatus(SITE, { poll: "aa" })).draft).toEqual({ 2: 1 });
+  });
+
+  it("refuses an account with no Ironwood ZEC at the snapshot", async () => {
+    const result = await svc
+      .approveVote(SITE, { poll, choices, notes: [] }, () => {}, TAB)
+      .catch((e: Error) => e.message);
+    expect(result).toBe("No ZEC in Ironwood at the poll's snapshot");
+    expect(popups).toHaveLength(0);
   });
 });

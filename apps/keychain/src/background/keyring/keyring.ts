@@ -188,6 +188,44 @@ export class Keyring {
   }
 
   /**
+   * Run `fn` with the `signer` account's seed and ZIP-32 index. A passkey
+   * account's seed comes from its ceremony (`deviceData`) over `challenge`
+   * (base64); a device that keeps its seed can't give one.
+   */
+  public async withSeed<T>(
+    signer: string,
+    challenge: string,
+    deviceData: string | undefined,
+    fn: (seed: Uint8Array, hdIndex: number) => Promise<T>
+  ): Promise<T> {
+    await this.vaultService.assertIsUnlocked();
+
+    const record = await this.signingAccount(signer);
+    const device = await this.deviceAccount(record);
+    if (device) {
+      const withSeed = engines[device.device].withSeed;
+      if (!withSeed) {
+        throw new Error(`A ${engines[device.device].name} account can't do this`);
+      }
+      if (!deviceData) {
+        throw new Error(`A ${engines[device.device].name} account approves on its device`);
+      }
+      return withSeed(
+        challenge,
+        deviceData,
+        { credential: device.credential, seedFingerprint: record.seedFingerprint },
+        (seed) => fn(seed, device.hdIndex)
+      );
+    }
+    const { seed, hdIndex } = await this.resolveSeed(record);
+    try {
+      return await fn(seed, hdIndex);
+    } finally {
+      seed.fill(0);
+    }
+  }
+
+  /**
    * The viewing key (UFVK) of the account `sign` would sign with, derived
    * from its seed, or for a hardware-wallet account the one the device
    * exported: what the approval summary checks outputs against.

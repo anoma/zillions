@@ -23,6 +23,8 @@ import browser, { Windows } from "webextension-polyfill";
 import {
   AccountType,
   type AccountInfo,
+  type CastVote,
+  type CastVoteProps,
   type ClaimLinkProps,
   type CompactChunk,
   type DecryptCompactProps,
@@ -32,9 +34,15 @@ import {
   type PcztTransparentIo,
   type ProveStage,
   type ProvedTx,
+  type SaveVoteDraftProps,
   type SendTxProps,
   type SiteAccount,
   type TransparentAddressesProps,
+  type VotePollProps,
+  type VoteRecord,
+  type VoteStage,
+  type VoteStatus,
+  bytesToBase64,
 } from "@zillions/types";
 import { paramsToUrl } from "@zillions/utils";
 
@@ -46,6 +54,7 @@ import type {
   ApprovalLogEntry,
   ConnectedSite,
   DeviceSignTx,
+  PendingVote,
 } from "../../ipc/contract";
 import { LocalStorage, type KeyStoreType } from "../../storage";
 import { compute } from "../compute/host";
@@ -64,6 +73,8 @@ import {
 import { Keyring } from "../keyring";
 import { VaultService } from "../vault";
 import { AccountRepository } from "../vault/accounts";
+import { castVotes } from "../vote/engine";
+import type { VoteRecords } from "../vote/records";
 import type { ActiveAccountStore } from "../vault/types";
 import type { ApprovalLog } from "./log";
 import { toPublicAccount } from "./publicAccount";
@@ -153,6 +164,10 @@ export class ApprovalsService {
     { sealed: string; nk: string; signer: string }
   >();
 
+  /** Vote requests (votes to cast, or to show) awaiting approval, keyed by msgId. */
+  protected readonly pendingVotes = new Map<string, PendingVote>();
+  private readonly casting = new Set<string>();
+
   /**
    * Origins with a request pending, mapped to its popup's window id. Reserved
    * (window id undefined) while queued and before the window exists, so
@@ -185,7 +200,8 @@ export class ApprovalsService {
     protected readonly vaultService: VaultService,
     protected readonly accounts: AccountRepository,
     protected readonly keyring: Keyring,
-    protected readonly log: ApprovalLog
+    protected readonly log: ApprovalLog,
+    protected readonly votes: VoteRecords
   ) {}
 
   /** `tabs.onRemoved` handler, registered by the background entrypoint. */
@@ -520,6 +536,183 @@ export class ApprovalsService {
   }
 
   /**
+   * Resolve a `castVote()` call: the popup shows the votes, then they're cast
+   * with the poll's voting key (made at the first cast). A passkey account
+   * approves with its ceremony, as its spending key signs the delegation. A
+   * proposal already voted on can't be voted again.
+   */
+  async approveVote(
+    origin: string,
+    props: CastVoteProps,
+    onStage: (stage: VoteStage) => void,
+    tabId?: number
+  ): Promise<CastVote> {
+    if (await this.vaultService.isLocked()) {
+      throw new Error("Keychain is locked");
+    }
+    const shielded = await this.siteShielded(origin, props.account);
+    const device = await this.keyring.signingDevice(shielded.address);
+    // Only a passkey re-derives the seed here; other devices keep their keys.
+    if (device && device.device !== "passkey-prf") {
+      throw new Error("Voting isn't available on hardware wallets yet");
+    }
+    // One cast per poll at a time: a second would read the record before
+    // the first adds its votes, and cast them again.
+    const casting = `${shielded.id}:${props.poll.id}`;
+    if (this.casting.has(casting)) {
+      throw new Error("A vote on this poll is already in progress");
+    }
+    this.casting.add(casting);
+    try {
+      const record = await this.votes.get(shielded.id, props.poll.id);
+      const voted = new Set(record?.votes.map((v) => v.proposal));
+      const votes = props.choices.flatMap((c) =>
+        c.option && !voted.has(c.proposal)
+          ? [{ proposal: c.proposal, option: c.option.index }]
+          : []
+      );
+      if (votes.length === 0) {
+        throw new Error("No new votes to cast");
+      }
+      const weight = record?.weight
+        ? BigInt(record.weight)
+        : props.notes.reduce((sum, n) => sum + BigInt(n.value), 0n);
+      if (weight === 0n) {
+        throw new Error("No ZEC in Ironwood at the poll's snapshot");
+      }
+
+      const msgId = uuid();
+      const account = await this.walletName(shielded);
+      // A passkey asserts over this, so its approval fits this request alone.
+      const challenge = bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
+      this.pendingVotes.set(msgId, {
+        kind: "cast",
+        signer: shielded.address,
+        poll: props.poll,
+        weight: weight.toString(),
+        choices: props.choices.filter((c) => !voted.has(c.proposal)),
+        earlier: voted.size,
+        device: device && {
+          device: device.device,
+          pczt: challenge,
+          hdIndex: device.hdIndex,
+          viewingKey: device.ufvk,
+          credentialId: device.credentialId,
+        },
+      });
+      let deviceData: string | undefined;
+      try {
+        deviceData = await this.launchApprovalPopup<string | undefined>(
+          {
+            origin,
+            kind: "vote",
+            tabId,
+            describe: async () => ({
+              account,
+              poll: props.poll.title,
+              votes: votes.length,
+            }),
+          },
+          approvalRoutes.approveVote(),
+          { msgId, origin }
+        );
+      } finally {
+        this.pendingVotes.delete(msgId);
+      }
+
+      const opened = await this.votes.open(shielded.id, props.poll);
+      const cast = await this.keyring.withSeed(
+        shielded.address,
+        challenge,
+        deviceData,
+        (seed, hdIndex) =>
+          castVotes(
+            { seed, hdIndex, hotkey: opened.hotkey, delegate: !record?.weight, votes },
+            onStage
+          )
+      );
+      await this.votes.addVotes(shielded.id, props.poll.id, votes, weight.toString());
+      return {
+        voted: votes.map((v) => v.proposal),
+        weight: weight.toString(),
+        ...cast,
+      };
+    } finally {
+      this.casting.delete(casting);
+    }
+  }
+
+  /** The account's uncast picks and which proposals have a vote in; never the votes. */
+  async voteStatus(origin: string, props: VotePollProps): Promise<VoteStatus> {
+    const shielded = await this.siteShielded(origin, props.account);
+    const record = await this.votes.get(shielded.id, props.poll);
+    if (!record) return { draft: {}, voted: [] };
+    return {
+      draft: record.draft,
+      voted: record.votes.map((v) => v.proposal),
+      lastCastAt: record.votes.reduce<number | undefined>(
+        (last, v) => (last === undefined || v.at > last ? v.at : last),
+        undefined
+      ),
+      weight: record.weight,
+    };
+  }
+
+  /** Keeps the uncast picks; picks on proposals already voted on are dropped. */
+  async saveVoteDraft(origin: string, props: SaveVoteDraftProps): Promise<void> {
+    const shielded = await this.siteShielded(origin, props.account);
+    const record = await this.votes.get(shielded.id, props.poll);
+    const voted = new Set(record?.votes.map((v) => v.proposal));
+    const draft = Object.fromEntries(
+      Object.entries(props.draft).filter(([p]) => !voted.has(Number(p)))
+    );
+    await this.votes.saveDraft(shielded.id, props.poll, draft);
+  }
+
+  /**
+   * Resolve a `revealVotes()` call: how the account voted goes to the site
+   * only after the password, every time, as a link's key does.
+   */
+  async revealVotes(
+    origin: string,
+    props: VotePollProps,
+    tabId?: number
+  ): Promise<VoteRecord> {
+    if (await this.vaultService.isLocked()) {
+      throw new Error("Keychain is locked");
+    }
+    const shielded = await this.siteShielded(origin, props.account);
+    const record = await this.votes.get(shielded.id, props.poll);
+    if (!record?.poll || record.votes.length === 0) return [];
+
+    const msgId = uuid();
+    const account = await this.walletName(shielded);
+    this.pendingVotes.set(msgId, {
+      kind: "reveal",
+      signer: shielded.address,
+      poll: record.poll,
+      weight: record.weight ?? "0",
+      choices: [],
+      earlier: record.votes.length,
+    });
+    try {
+      await this.launchApprovalPopup<void>(
+        {
+          origin,
+          kind: "reveal-votes",
+          tabId,
+          describe: async () => ({ account, poll: record.poll?.title }),
+        },
+        approvalRoutes.approveVote(),
+        { msgId, origin }
+      );
+    } finally {
+      this.pendingVotes.delete(msgId);
+    }
+    return record.votes;
+  }
+
+  /**
    * Resolve a `switchAccount()` call: for a connected, unlocked origin, open
    * the popup where the user picks the site's wallet, told when it is one the
    * site hasn't seen. The popup confirms via `submitSwitchAccount`.
@@ -535,6 +728,46 @@ export class ApprovalsService {
   }
 
   // ---- trusted-UI-facing (approval popup + Connected Sites) ----
+
+  /** The pending vote request `msgId`, for its window. */
+  queryVote(msgId: string): PendingVote {
+    const pending = this.pendingVotes.get(msgId);
+    if (!pending) {
+      throw new Error(`Pending vote request not found for ${msgId}`);
+    }
+    return pending;
+  }
+
+  /**
+   * The popup approved a vote request: settle the dapp's promise. Showing
+   * votes takes the password; a passkey's cast hands on its ceremony.
+   */
+  async submitVote(
+    popupTabId: number,
+    msgId: string,
+    { password, deviceData }: { password?: string; deviceData?: string }
+  ): Promise<void> {
+    const resolvers = this.getResolver(popupTabId);
+    const pending = this.pendingVotes.get(msgId);
+    if (!pending) {
+      throw new Error(`Pending vote request not found for ${msgId}`);
+    }
+    // A wrong password leaves the request open to retry.
+    if (
+      pending.kind === "reveal" &&
+      !(password && (await this.vaultService.checkPassword(password)))
+    ) {
+      throw new Error("Incorrect password");
+    }
+    if (pending.device && !deviceData) {
+      throw new Error("Approve with your passkey");
+    }
+    if (!this.pendingVotes.delete(msgId)) {
+      throw new Error(`Pending vote request not found for ${msgId}`);
+    }
+    void this.record(resolvers.meta, "approved");
+    resolvers.resolve(deviceData);
+  }
 
   /** Display summary for a pending PCZT. */
   async queryPcztSummary(msgId: string): Promise<PcztSummary> {

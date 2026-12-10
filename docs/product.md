@@ -441,6 +441,82 @@ Ironwood; how it's built is in [payment-links.md](design/payment-links.md).
 
 [ZIP 324]: https://zips.z.cash/zip-0324
 
+### 2.11 Vote — Built (read-only)
+
+Zcash coinholder voting: polls on network upgrades and the coinholder grant
+rounds, where votes count by the ZEC held at a snapshot block. Polls run on
+the shielded vote chain, operated by Project Tachyon, Shielded Labs, Valar
+Group, the Zcash Foundation and ZODL. Results don't bind anyone: a proposal
+takes effect only through a network upgrade or the grant program.
+
+- **Polls and proposals.** Each vote is a **poll** (the vote chain's
+  "round", e.g. "NU7.1 Poll" or a quarter's grant round) on one or more
+  **proposals**. "Vote" in the sidebar lists the polls, newest first, each
+  in its own box: a status label ("Open · ends in 3 days", "Counting
+  votes", "Closed · Nov 30, 2026") beside how many proposals it has,
+  title, description, then its proposals, numbered.
+- **Filters** at the top: status (All, Open, Closed; a poll being counted
+  counts as open, as its results aren't out), a single poll, and a search
+  over proposal titles and descriptions. They live in the URL, so a filtered
+  list can be shared.
+- **Each proposal** shows its number, title and one line of summary. Once
+  its poll is closed it shows the result beside them: the leading answer, its
+  share, and a bar filled to that share. A for/against ballot is summed by
+  answer there (both kinds of reject count as Reject); the proposal page has
+  each option and the ZEC voted. Until then the poll
+  says once, above its proposals, that votes stay encrypted until voting ends
+  and when that is.
+- **Long polls** (a quarter's grants can be 37) show their first 5 proposals
+  and "Show all 37 proposals"; a search shows every match.
+- **Results** are shares of the ZEC voted, one bar an option: green for, red
+  for against, grey for abstain; a ballot of choices rather than for/against
+  has no such lean, so its bars are plain ink.
+- **A proposal page** (`/vote/<poll>/<proposal>`), under a "Vote / <poll>"
+  breadcrumb, is one box like a poll's: status and "Proposal 2 of 5", then
+  the title. Below, the full description with a link to the full proposal
+  when there is one; beside it (on a narrow screen: above it once the votes
+  are counted, below it until then) every option with its description, share,
+  ZEC and bar, the leading option set apart. Under the description, in a
+  row: when voting ends, who can vote, and which coordinators approved the
+  poll.
+- **Only real polls:** anyone can create a poll on the vote chain, so the
+  wallet shows only polls in the coordinators' signed list whose signature
+  checks out, and hides test polls. A server can hide a poll, never fake
+  one.
+- **Privacy:** the list is public data, read from the vote chain's servers
+  (the Zcash Foundation's first); nothing about the account is sent.
+- Needs a ready Keychain like every other page (2.8).
+- _In progress_ (dev server only; the vote chain and the proofs are
+  stand-ins): **casting votes**, with the Keychain approving them.
+  - **Voting weight** is the account's ZEC in Ironwood at the poll's
+    snapshot: the vote chain counts Ironwood notes only, not Orchard or
+    Sapling. So moving to Ironwood (2.9) before a snapshot is what makes
+    Orchard funds count. With none, the review says so and points Orchard
+    funds to Move to Ironwood.
+  - **The ballot**: "Vote now" on an open poll goes proposal by proposal,
+    with a progress bar, a Confirm for each pick, and Skip; a review lists
+    every pick before voting. Picks not cast yet are kept by the Keychain,
+    encrypted, so they survive a reload.
+  - **Approval**: the Keychain window shows the poll, the voting weight and
+    each proposal with the option picked or "No vote yet"; an unlocked
+    Keychain approves without the password, and a passkey account approves
+    in the passkey dialog. Votes can't be changed once cast.
+  - **Voting on the rest**: proposals left without a vote can be voted on
+    until the poll ends, with the same voting weight; each time is a new
+    approval.
+  - **Privacy of a vote**: how the account voted stays in the Keychain,
+    encrypted, never in the site's storage. The site knows only which
+    proposals have a vote in. "Show my votes" asks for the password every
+    time, then shows each proposal's vote in the poll's list until hidden or
+    reloaded, without keeping it.
+  - **While a vote is prepared**, leaving asks first: closing the tab before
+    it's sent loses the vote, and its proposals can't be voted on again.
+  - **Delivery**: after a vote is cast, the site sends its shares to the
+    helper servers at random times before voting ends, retrying on other
+    servers, and picks up after a reload; the poll shows what's left.
+  - Not yet on Ledger or Keystone accounts: their keys never leave the
+    device (3.4 device signing).
+
 ## 3. Keychain (browser extension)
 
 Holds the user's secrets. Secrets never leave it; it approves and signs on the
