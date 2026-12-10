@@ -37,8 +37,12 @@ async function keychainRead(
   { chunk, pool, sends, tried }: ChunkRequest,
   signal?: AbortSignal,
 ): Promise<ChunkWorkerSuccess> {
+  // The signal ends the fetch's attempt in flight and its retries; racing it
+  // too ends the read at once, even mid-backoff.
   const fetchBase64 = async (kind: "ciphertexts" | "memos" | "outgoing") =>
-    bytesToBase64(await unlessAborted(fetchChunk(kind, chunk, pool), signal));
+    bytesToBase64(
+      await unlessAborted(fetchChunk(kind, chunk, pool, signal), signal),
+    );
   signal?.throwIfAborted();
   const ciphertexts = await fetchBase64("ciphertexts");
   const resume = tried?.chunk === chunk ? tried : undefined;
@@ -84,9 +88,11 @@ async function keychainRead(
 }
 
 /**
- * One chunk's whole read, fetches included. Far past any healthy read, it
- * only ends a keychain or worker that will never answer, e.g. one killed
- * out of memory without an error event.
+ * One chunk's whole read: the Keychain's or worker's decryption and the
+ * fetches it waits on. Far past a healthy read, it ends one that will never
+ * answer (a worker killed out of memory without an error event, an indexer
+ * that keeps stalling), but also one on a link too slow to bring the chunk
+ * in by then.
  */
 const CHUNK_MS = 5 * 60_000;
 
@@ -128,16 +134,20 @@ export function chunkChannel(signal?: AbortSignal) {
   };
   return {
     run: async (request: ChunkRequest) => {
+      const { key, pool, chunk } = request;
+      const reader = "account" in key ? "the Keychain" : "a link worker";
+      const label = `${pool} chunk ${chunk} via ${reader}`;
       for (let attempt = 1; ; attempt++) {
-        const limit = deadline(CHUNK_MS, signal);
+        const limit = deadline(CHUNK_MS, label, signal);
         try {
-          return await ("account" in request.key
-            ? keychainRead(request.key.account, request, limit.signal)
-            : runWorker(request.key.ufvk, request, limit.signal));
+          return await ("account" in key
+            ? keychainRead(key.account, request, limit.signal)
+            : runWorker(key.ufvk, request, limit.signal));
         } catch (err) {
           // Only the deadline earns another go: an abort or a read's own error doesn't.
           if (signal?.aborted || !limit.signal.aborted || attempt === 2)
             throw err;
+          console.warn(`[sync] reading ${label} once more`, err);
         } finally {
           limit.clear();
         }
