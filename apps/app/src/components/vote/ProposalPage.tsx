@@ -11,9 +11,9 @@ import {
   leadingOption,
   optionResults,
   percent,
+  signerNames,
   type Proposal,
   type Round,
-  signerNames,
 } from "../../lib/vote";
 import { VOTING } from "../../lib/voting";
 import { focusRingClassName, sectionLabelClassName } from "../ui/utils";

@@ -1,7 +1,5 @@
 import { expect, test } from "vitest";
-
 import {
-  type Migration,
   nextStep,
   readyAt,
   sendAt,
@@ -9,6 +7,7 @@ import {
   stepSent,
   stepsExpired,
   transfersDone,
+  type Migration,
 } from "./migration";
 
 const FEE = 15_000;

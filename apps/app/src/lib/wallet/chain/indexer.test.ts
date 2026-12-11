@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-
 import { decodeSpent } from "./indexer";
 
 test("a /spent body reads as each nullifier's spending transaction, in order", () => {

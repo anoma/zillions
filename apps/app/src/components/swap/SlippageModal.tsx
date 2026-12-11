@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
-import { SLIPPAGE_PRESETS, isSlippage, slippageLabel } from "../../lib/swap";
+import { isSlippage, SLIPPAGE_PRESETS, slippageLabel } from "../../lib/swap";
 import { Modal } from "../ui/Modal";
 import { focusRingClassName } from "../ui/utils";
 

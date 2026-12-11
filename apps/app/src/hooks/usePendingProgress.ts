@@ -1,4 +1,4 @@
-import { plan, type Progress, progressAt } from "../lib/wallet/pending";
+import { plan, progressAt, type Progress } from "../lib/wallet/pending";
 import type { Activity } from "../lib/wallet/types";
 import { useNow } from "./useNow";
 
