@@ -59,6 +59,7 @@ import {
   type SyncPhase,
   type SyncProgress,
 } from "./shielded/phases";
+import { locateSpends } from "./shielded/spends";
 import {
   crawlHistory,
   crawlRecent,
@@ -308,6 +309,7 @@ export class Wallet {
     workers: this.#workers,
     applied: this.#applied,
     lookups: chunkChannel(),
+    tails: new Map(),
     signal,
     onFound: () => {
       this.#placing = this.#placing.then(() =>
@@ -421,6 +423,11 @@ export class Wallet {
   #finish = async (run?: ShieldedRun, sizes?: TreeSizes) => {
     const state = this.#state;
     await this.#placing;
+    if (run) {
+      await locateSpends(state.notes, run.signal).catch((err) =>
+        console.error("[sync] spends lookup failed", err),
+      );
+    }
     await this.#fetchBlocks();
     if (run && sizes) {
       await recoverSends(run, sizes, this.#authoredTxs()).catch((err) =>
