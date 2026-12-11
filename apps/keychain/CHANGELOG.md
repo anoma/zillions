@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.17.0](https://github.com/anoma/zillions/compare/zillions-keychain-v0.16.0...zillions-keychain-v0.17.0) (2026-12-11)
+
+
+### Features
+
+* Voting page ([#276](https://github.com/anoma/zillions/issues/276)) ([348d3f9](https://github.com/anoma/zillions/commit/348d3f9dd9e0fa78e3f5f0c08560149a9cb305b6))
+
+
+### Bug Fixes
+
+* **keychain:** check the password and the popup in the background ([#309](https://github.com/anoma/zillions/issues/309)) ([7db0988](https://github.com/anoma/zillions/commit/7db0988333faa238c688b80bbe458f951bca2d31))
+
+
+### Performance Improvements
+
+* **keychain:** warm the prover before a claim ([#302](https://github.com/anoma/zillions/issues/302)) ([8f38583](https://github.com/anoma/zillions/commit/8f38583e6f2472d4ac98c3576609b44d0d9ba47b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zillions/zcore bumped to 0.2.1
+
 ## [0.16.0](https://github.com/anoma/zillions/compare/zillions-keychain-v0.15.0...zillions-keychain-v0.16.0) (2026-12-08)
 
 
