@@ -1,4 +1,4 @@
-// Runs after build.sh: `node bench.mjs` prints a Markdown table, crates.io → patched.
+// Runs after build.sh: `node bench.mjs` prints a Markdown table, unpatched → patched.
 import { readFileSync } from "node:fs";
 import { arch, cpus, platform } from "node:os";
 
@@ -22,7 +22,7 @@ const time = (f, n) => {
 const median = (xs) => xs.toSorted((a, b) => a - b)[xs.length >> 1];
 
 console.log(`${cpus()[0].model}, ${platform()}-${arch()}, ${navigator.userAgent}\n`);
-console.log("| | n | crates.io | patched | change |\n|---|---|---|---|---|");
+console.log("| | n | unpatched | patched | change |\n|---|---|---|---|---|");
 for (const [label, before, after, n] of cases) {
   // Warm-up, and both versions must agree.
   if (before(n) !== after(n)) throw new Error(`${label}: results differ`);

@@ -4,7 +4,7 @@ version = "0.1.0"
 authors = ["Heliax"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/anoma/zillions-interface"
-description = "Zillions wallet core: keys, shielded trial decryption and transparent derivation, on NU7"
+description = "Zillions wallet core: keys, shielded trial decryption and transparent derivation, on NU7/NU8"
 edition = "2021"
 # The Zakura stack's MSRV (zakura-keys and friends declare 1.97).
 rust-version = "1.97"
@@ -51,19 +51,19 @@ base58 = "0.2"
 # each crate ships in the wasm: nothing here pulls the crates.io originals.
 #
 # Only the note-encryption + key surface: no proving circuits.
-zcash_keys = { package = "zakura-keys", version = "=5.4.0", default-features = false, features = ["orchard", "sapling", "transparent-inputs", "unstable"] }
-transparent = { package = "zakura-transparent", version = "=5.4.0", default-features = false, features = ["transparent-inputs"] }
+zcash_keys = { package = "zakura-keys", version = "=7.0.0", default-features = false, features = ["orchard", "sapling", "transparent-inputs", "unstable"] }
+transparent = { package = "zakura-transparent", version = "=7.0.0", default-features = false, features = ["transparent-inputs"] }
 # Script bytes → address, as `transparent` reads them.
-zcash_script = { package = "zakura-zcash-script", version = "0.0.1", default-features = false }
+zcash_script = { package = "zakura-zcash-script", version = "=0.0.4", default-features = false }
 # Hash160 of the public key a P2PKH input reveals: its sender's address.
 sha2 = "0.10"
 ripemd = "0.1"
-zcash_protocol = { package = "zakura-protocol", version = "=5.4.0" }
-zcash_primitives = { package = "zakura-primitives", version = "=5.4.0", default-features = false, features = ["transparent-inputs"] }
+zcash_protocol = { package = "zakura-protocol", version = "=7.0.0" }
+zcash_primitives = { package = "zakura-primitives", version = "=7.0.0", default-features = false, features = ["transparent-inputs"] }
 # Shielding's PCZT roles: the app creates and proves, the keychain signs, a
 # hardware wallet's output combines back in. `sapling` is explicit: Zakura's
 # `prover` only turns on Sapling's circuit when the sapling role is wanted.
-pczt = { package = "zakura-pczt", version = "=0.1.0-rc9.1", default-features = false, features = ["orchard", "sapling", "transparent", "zcp-builder", "io-finalizer", "signer", "prover", "spend-finalizer", "tx-extractor"] }
+pczt = { package = "zakura-pczt", version = "=0.2.0-alpha.1", default-features = false, features = ["orchard", "sapling", "transparent", "zcp-builder", "io-finalizer", "signer", "prover", "spend-finalizer", "tx-extractor"] }
 # Signatures a Ledger returns arrive DER-encoded.
 secp256k1 = { version = "0.33", default-features = false }
 bip32 = { version = "0.6", default-features = false }
@@ -71,16 +71,16 @@ rand_core = "0.10"
 # wasm32 has no OS randomness: the browser's crypto supplies it. rand_core
 # 0.10 shares this getrandom, so the whole stack reads the same source.
 getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
-zcash_note_encryption = { package = "zakura-note-encryption", version = "=5.4.0" }
-sapling = { package = "zakura-sapling-crypto", version = "=5.4.0", default-features = false, features = ["std"] }
+zcash_note_encryption = { package = "zakura-note-encryption", version = "=7.0.0" }
+sapling = { package = "zakura-sapling-crypto", version = "=7.0.0", default-features = false, features = ["std"] }
 # `circuit` is Zakura's prover + verifier; `backend-halo2` picks the Halo2
 # backend over Sensei's.
-orchard = { package = "zakura-orchard", version = "=5.4.0", default-features = false, features = ["std", "circuit", "backend-halo2"] }
+orchard = { package = "zakura-orchard", version = "=7.0.0", default-features = false, features = ["std", "circuit", "backend-halo2"] }
 # Pre-ZIP-212 Sapling notes carry their rcm as a scalar.
-jubjub = { package = "zakura-jubjub", version = "=5.4.0" }
+jubjub = { package = "zakura-jubjub", version = "=7.0.0" }
 ff = "0.14"
 # GPU trial decryption: the secrets back from the shader, and the cipher they key.
-pasta_curves = { package = "zakura-pasta-curves", version = "=5.4.0" }
+pasta_curves = { package = "zakura-pasta-curves", version = "=7.0.0" }
 group = "0.14"
 chacha20 = "0.10"
 # 0.2: the version the Zakura stack's keys and primitives speak.
@@ -88,8 +88,8 @@ zip32 = { version = "0.2", default-features = false }
 
 # Wallet policy for sends: note selection, change, fees, ZIP 318.
 # No sync, gRPC or tokio.
-zcash_client_backend = { package = "zakura-client-backend", version = "=0.1.0-rc9.8", default-features = false, features = ["orchard", "transparent-inputs"] }
-zcash_address = { package = "zakura-address", version = "=5.4.0" }
+zcash_client_backend = { package = "zakura-client-backend", version = "=0.2.0-alpha.1", default-features = false, features = ["orchard", "transparent-inputs"] }
+zcash_address = { package = "zakura-address", version = "=7.0.0" }
 # 0.8: the version the Zakura stack's Merkle trees speak.
 incrementalmerkletree = "0.8"
 nonempty = { version = "0.11", default-features = false }
@@ -111,15 +111,67 @@ threads = ["dep:rayon", "orchard/multicore", "sapling/multicore"]
 [dev-dependencies]
 incrementalmerkletree = { version = "0.8", features = ["legacy-api"] }
 # Only the tests build spending keys and encrypt notes.
-zcash_keys = { package = "zakura-keys", version = "=5.4.0", features = ["orchard", "sapling", "transparent-inputs"] }
+zcash_keys = { package = "zakura-keys", version = "=7.0.0", features = ["orchard", "sapling", "transparent-inputs"] }
 serde_json = "1"
 # Only the tests encode nullifier chunks, as the indexer does.
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 
-# crates.io releases with one change each, unpacked by ./patch-crates.sh;
-# see patches/README.md.
+# The Zakura stack's sources, pinned to the refs that carry NU8's activation
+# heights (mainnet 3,685,000, testnet 4,726,000). TEMPORARY: `zakura-pczt` and
+# `zakura-client-backend` have no crates.io release built against this line, so
+# `patch-crates.sh` checks out wallet-libraries at baf6b11f into
+# nu8-vendor/wl/ (repo root, gitignored) and the patch in patches/ bumps its
+# `common` pins to common@910a1267 ("7.0.0"), and every `common` crate is
+# redirected to that same revision. Switch everything back to crates.io when a
+# `zakura-pczt`/`zakura-client-backend` release against 7.0.0 lands, and drop
+# the checkouts and patches. The two `mac` wasm performance patches are applied
+# on top of the common checkout (nu8-vendor/common-mac/); see
+# patches/README.md.
 [patch.crates-io]
-zakura-address = { path = "patched/zakura-address-5.4.0" }
-zakura-keys = { path = "patched/zakura-keys-5.4.0" }
-zakura-pasta-curves = { path = "patched/zakura-pasta-curves-5.4.0" }
-zakura-bls12-381 = { path = "patched/zakura-bls12-381-5.4.0" }
+# wallet-libraries crates (checked out by patch-crates.sh; see above)
+zakura-pczt = { path = "../../nu8-vendor/wl/librustzcash/pczt" }
+zakura-client-backend = { path = "../../nu8-vendor/wl/librustzcash/zcash_client_backend" }
+zakura-pir-protocol = { path = "../../nu8-vendor/wl/zakura/pir-protocol" }
+zakura-filters = { path = "../../nu8-vendor/wl/zakura/filters" }
+zakura-one-time-ivk = { path = "../../nu8-vendor/wl/zakura/one-time-ivk" }
+zakura-pq-keys = { path = "../../nu8-vendor/wl/zakura/pq-keys" }
+# common crates with the mac patches applied on top
+zakura-pasta-curves = { path = "../../nu8-vendor/common-mac/crates/pasta_curves" }
+zakura-bls12-381 = { path = "../../nu8-vendor/common-mac/crates/bls12_381" }
+# the rest of common, straight from the pinned revision
+zakura-address = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-bellman = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-bento = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-bento-core = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-bento-macros = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-equihash = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-halo2-gadgets = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-halo2-poseidon = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-halo2-proofs = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-jubjub = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-keys = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-note-encryption = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-orchard = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-orchard-legacy = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-primitives = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-protocol = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-reddsa = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-redjubjub = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-sapling-crypto = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-sensei = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-sensei-artifacts = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-sensei-macros = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-sensei-shared = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-sinsemilla = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-transparent = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-udon = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-zcash-script = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+zakura-zip321 = { git = "https://github.com/zakura-core/common.git", rev = "910a12672edf5c8610c78c5b166e32cf5b4adea5" }
+
+# The git-sourced common crates resolve their fellow members inside the
+# checkout, which lands on the un-patched pasta/bls12 there. Redirect those
+# requests to the same mac-patched copies, so exactly one of each compiles.
+[patch."https://github.com/zakura-core/common.git"]
+zakura-pasta-curves = { path = "../../nu8-vendor/common-mac/crates/pasta_curves" }
+zakura-bls12-381 = { path = "../../nu8-vendor/common-mac/crates/bls12_381" }
+zakura-pairing = { path = "../../nu8-vendor/common-mac/crates/pairing" }

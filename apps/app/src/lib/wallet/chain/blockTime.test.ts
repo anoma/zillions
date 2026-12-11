@@ -42,3 +42,12 @@ test("a transaction built before NU7 can't be mined past it", async () => {
   sawTip(NU7 - 1);
   expect(minedBy(NU7 + 119)).toBe(NU7 + 119);
 });
+
+test("a transaction built before NU8 can't be mined past it", async () => {
+  const { NU8, minedBy, sawTip } = await load();
+  sawTip(NU8 - 10);
+  expect(minedBy(NU8 + 100_000)).toBe(NU8 - 1);
+  expect(minedBy(NU8 - 5)).toBe(NU8 - 5);
+  sawTip(NU8 - 1);
+  expect(minedBy(NU8 + 119)).toBe(NU8 + 119);
+});

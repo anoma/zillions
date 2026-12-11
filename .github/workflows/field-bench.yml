@@ -1,6 +1,7 @@
 name: field-bench
 
-# Runs packages/zcore/patches/bench (crates.io vs patched curve crates) in Node
+# Runs packages/zcore/patches/bench (unpatched vs mac-patched curve crates) in
+# Node
 # on GitHub's runners, on demand only: Actions → field-bench → Run workflow, or
 # `gh workflow run field-bench.yml --ref <branch> [-f macos=true]`.
 # Delete together with packages/zcore/patches/.

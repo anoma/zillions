@@ -657,7 +657,8 @@ pub(crate) mod tests {
         let usk =
             UnifiedSpendingKey::from_seed(&Network::MainNetwork, &SEED, AccountId::ZERO).unwrap();
         let fvk = usk.to_unified_full_viewing_key().orchard().unwrap().clone();
-        let rho = Rho::from_bytes(&[position as u8 + 1; 32].map(|b| b & 0x3f)).unwrap();
+        let rho =
+            Rho::from_bytes(&[(position as u8).wrapping_add(1); 32].map(|b| b & 0x3f)).unwrap();
         let rseed = RandomSeed::from_bytes([position as u8; 32], &rho).unwrap();
         let version = if pool == "orchard" {
             orchard::NoteVersion::V2
@@ -1141,5 +1142,6 @@ pub(crate) mod tests {
             .unwrap()
             .to_unified_full_viewing_key()
             .encode(&Network::MainNetwork)
+            .unwrap()
     }
 }
