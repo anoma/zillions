@@ -23,7 +23,6 @@
     "target": "es2025",
     "verbatimModuleSyntax": false,
     "paths": {
-      "@vitejs/plugin-react": ["./.types-shims/vitejs-plugin-react.d.ts"],
       "@zillions/components": ["./src/packages/components/src"],
       "@zillions/components/*": ["./src/packages/components/src/*"],
       "@zillions/storage": ["./src/packages/storage/src"],
@@ -34,6 +33,6 @@
       "@zillions/utils/*": ["./src/packages/utils/src/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "entrypoints/**/*", ".wxt/**/*"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "entrypoints/**/*", ".wxt/**/*", "wxt.config.ts", "vitest.config.ts"],
   "exclude": ["node_modules", ".output", ".wxt/dev-profile"]
 }

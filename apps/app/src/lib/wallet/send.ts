@@ -85,6 +85,15 @@ export async function planSend(wallet: WalletData, send: SendRequest) {
   return plan_send(NETWORK, wallet, request(send)) as SendPlan;
 }
 
+/**
+ * Whether `plan` spends Orchard notes. Orchard takes no new funds, so their
+ * change can't stay there: the notes' whole value leaves it, on-chain.
+ */
+export const spendsOrchard = (plan?: Pick<SendPlan, "steps">) =>
+  (plan?.steps ?? []).some((step) =>
+    step.notes.some((note) => note.pool === "orchard"),
+  );
+
 export type Source = "shielded" | "transparent";
 
 /** What each source can spend now, and `later` once every note is confirmed. */

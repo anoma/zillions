@@ -3,7 +3,6 @@ packages:
   - packages/*
   - apps/keychain
   - apps/keychain/src/packages/types
-  - apps/keychain/examples/*
 
 # No dependency runs code at install time; CI installs with --ignore-scripts.
 # esbuild's postinstall only checks the binary its platform package ships.
@@ -11,7 +10,7 @@ ignoredBuiltDependencies:
   - esbuild
 
 # Versions every package that uses them must share: reference them as
-# `catalog:` so the app, the keychain and the test dapp can't drift apart.
+# `catalog:` so the app and the keychain can't drift apart.
 catalog:
   "@fontsource-variable/montserrat": 5.3.0
   "@fontsource-variable/space-grotesk": 5.3.0
@@ -21,16 +20,14 @@ catalog:
   "@types/react": 19.3.0
   "@types/react-dom": 19.3.0
   "@vitejs/plugin-react": 6.3.0
-  eslint: 10.15.0
-  eslint-plugin-react-hooks: 7.1.1
-  globals: 17.14.0
+  oxlint: 1.97.0
+  oxlint-tsgolint: 7.0.2009
   react: 19.3.1
   react-dom: 19.3.1
   react-icons: 5.7.0
   tailwind-merge: 3.7.1
   tailwind-variants: 4.0.2
   tailwindcss: 4.3.5
-  typescript: 6.0.3
-  typescript-eslint: 8.73.0
+  typescript: 7.0.2
   vite: 8.3.8
   vitest: 5.1.1

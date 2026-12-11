@@ -306,7 +306,7 @@ export class Wallet {
     tip,
     workers: this.#workers,
     applied: this.#applied,
-    lookups: chunkChannel(),
+    lookups: chunkChannel(signal),
     signal,
     onFound: () => {
       this.#placing = this.#placing.then(() =>
