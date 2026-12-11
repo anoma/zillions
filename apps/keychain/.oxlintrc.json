@@ -20,7 +20,6 @@
   "ignorePatterns": [
     ".output",
     ".wxt",
-    "examples",
     "src/packages"
   ],
   "rules": {

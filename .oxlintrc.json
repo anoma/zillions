@@ -10,14 +10,5 @@
   "ignorePatterns": ["**/dist", "packages/zcore/pkg"],
   "rules": {
     "no-unused-vars": "warn"
-  },
-  "overrides": [
-    {
-      "files": ["apps/keychain/examples/**"],
-      "env": {
-        "node": false,
-        "browser": true
-      }
-    }
-  ]
+  }
 }

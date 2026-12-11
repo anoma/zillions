@@ -80,10 +80,13 @@ export class Keyring {
 
   /**
    * Reveal the seed phrase backing a mnemonic account. Requires the vault to be
-   * unlocked; the caller is expected to have re-verified the password first.
+   * unlocked and the password, checked here so no extension page can skip it.
    */
-  public async revealMnemonic(accountId: string): Promise<string> {
-    await this.vaultService.assertIsUnlocked();
+  public async revealMnemonic(
+    accountId: string,
+    password: string
+  ): Promise<string> {
+    await this.assertPassword(password);
 
     const account = await this.accounts.findById(accountId);
     if (!account) {
@@ -321,12 +324,15 @@ export class Keyring {
   /**
    * Reveal the account's spending keys — the secrets that can spend all funds
    * in this shielded account, in both the Sapling (Bech32) and unified/Orchard
-   * (hex) encodings. Requires an unlocked vault; the caller (popup) re-verifies
-   * the password first. `accountId` is the SHIELDED account (the child derived
+   * (hex) encodings. Requires an unlocked vault and the password, as
+   * `revealMnemonic`. `accountId` is the SHIELDED account (the child derived
    * under a mnemonic parent, or a shielded-keys import).
    */
-  public async revealSpendingKey(accountId: string): Promise<SpendingKeys> {
-    await this.vaultService.assertIsUnlocked();
+  public async revealSpendingKey(
+    accountId: string,
+    password: string
+  ): Promise<SpendingKeys> {
+    await this.assertPassword(password);
     await initZillionsSdk();
 
     const record = await this.accounts.findById(accountId);
@@ -348,6 +354,13 @@ export class Keyring {
 
     const { seed, hdIndex } = await this.resolveSeed(record);
     return spendingKeys(seed, hdIndex);
+  }
+
+  private async assertPassword(password: string): Promise<void> {
+    await this.vaultService.assertIsUnlocked();
+    if (!password || !(await this.vaultService.checkPassword(password))) {
+      throw new Error("Incorrect password");
+    }
   }
 
   /**

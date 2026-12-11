@@ -73,7 +73,9 @@ export const ViewMnemonic = () => {
         <PasswordGate
           what="the seed phrase"
           submitLabel="Show seed phrase"
-          onVerified={async () => setMnemonic((await revealMnemonic(accountId)) || "")}
+          onVerified={async (password) =>
+            setMnemonic((await revealMnemonic(accountId, password)) || "")
+          }
         />
       ) : (
         <>

@@ -23,8 +23,11 @@ export async function fetchChunk(
   kind: "ciphertexts" | "memos" | "outgoing",
   chunk: number,
   pool: Pool,
+  signal?: AbortSignal,
 ) {
-  const res = await fetchOk(`${INDEXER_URL}/${pool}/${kind}/${chunk}`);
+  const res = await fetchOk(`${INDEXER_URL}/${pool}/${kind}/${chunk}`, {
+    signal,
+  });
   return new Uint8Array(await res.arrayBuffer());
 }
 

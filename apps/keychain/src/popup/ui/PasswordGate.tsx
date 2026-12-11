@@ -9,8 +9,8 @@ type PasswordGateProps = {
   /** What the password unlocks, e.g. "your seed phrase". */
   what: string;
   submitLabel: string;
-  /** Runs once the password checks out. */
-  onVerified: () => Promise<void>;
+  /** Runs once the password checks out; the background checks it again. */
+  onVerified: (password: string) => Promise<void>;
 };
 
 /** Asks for the password again before a secret is shown. */
@@ -29,7 +29,7 @@ export const PasswordGate = ({ what, submitLabel, onVerified }: PasswordGateProp
         setError("Incorrect password");
         return;
       }
-      await onVerified();
+      await onVerified(password);
     } catch (err) {
       setError(`${err}`);
     } finally {
