@@ -86,19 +86,13 @@ export async function planSend(wallet: WalletData, send: SendRequest) {
 }
 
 /**
- * Whether `plan` pays from Orchard notes alone (`"all"`), alongside other
- * notes (`"some"`), or not at all. What leaves Orchard shows on-chain, so
- * with `"all"` that's the payment's amount, with `"some"` only Orchard's part.
+ * Whether `plan` spends Orchard notes. Orchard takes no new funds, so their
+ * change can't stay there: the notes' whole value leaves it, on-chain.
  */
-export function spendsOrchard(
-  plan?: Pick<SendPlan, "steps">,
-): "all" | "some" | undefined {
-  const pools = (plan?.steps ?? []).flatMap((step) =>
-    step.notes.map((note) => note.pool),
+export const spendsOrchard = (plan?: Pick<SendPlan, "steps">) =>
+  (plan?.steps ?? []).some((step) =>
+    step.notes.some((note) => note.pool === "orchard"),
   );
-  if (!pools.includes("orchard")) return undefined;
-  return pools.every((pool) => pool === "orchard") ? "all" : "some";
-}
 
 export type Source = "shielded" | "transparent";
 

@@ -247,7 +247,7 @@ function SendRoute() {
   const transparent = transparentFrom || transparentTo;
   // A transparent recipient's amount is public anyway, so Orchard adds nothing to warn about.
   const fromOrchard = transparentTo
-    ? undefined
+    ? false
     : reloading
       ? orchardSettled
       : orchardNow;
@@ -363,7 +363,6 @@ function SendRoute() {
       {recipientSet && fromOrchard && (
         <OrchardNotice
           canMigrate={(balance.data?.orchardBalance ?? 0n) >= MIGRATION_MINIMUM}
-          partly={fromOrchard === "some"}
         />
       )}
 

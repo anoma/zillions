@@ -73,7 +73,7 @@ const payTo = (address: string) =>
     target: { value: address },
   });
 
-test("an Orchard send to a shielded recipient warns that its amount shows", () => {
+test("an Orchard send to a shielded recipient warns that what it takes from Orchard shows", () => {
   render(<SendRoute />);
   // No recipient yet: nothing to say about where the money goes.
   expect(screen.queryByText("This payment draws on Orchard")).toBeNull();
@@ -81,7 +81,9 @@ test("an Orchard send to a shielded recipient warns that its amount shows", () =
   payTo("u1theirs");
   expect(screen.getByText("This payment draws on Orchard")).toBeTruthy();
   expect(
-    screen.getByText("This transfer is shielded, but its amount is public"),
+    screen.getByText(
+      "This transfer is shielded, but what it takes from Orchard is public",
+    ),
   ).toBeTruthy();
 });
 
