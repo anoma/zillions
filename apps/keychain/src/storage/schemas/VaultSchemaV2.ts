@@ -36,7 +36,6 @@ export const Sensitive = t.type({
 
 enum AccountType {
   Mnemonic = "mnemonic",
-  PrivateKey = "private-key",
   ShieldedKeys = "shielded-keys",
   Ledger = "ledger",
   ViewingKey = "viewing-key",
@@ -61,7 +60,6 @@ export const KeyStore = t.exact(
       ]),
       type: t.keyof({
         [AccountType.Mnemonic]: null,
-        [AccountType.PrivateKey]: null,
         [AccountType.ShieldedKeys]: null,
         [AccountType.Ledger]: null,
         [AccountType.ViewingKey]: null,
@@ -75,7 +73,7 @@ export const KeyStore = t.exact(
     }),
     t.type({
       /** ZIP-32 seed fingerprint (hex). Random for accounts with no seed here
-       * (Ledger, private-key/spending-key imports); older ones held zeros or
+       * (device accounts); older ones held zeros or
        * "" until `replacePlaceholderFingerprints`. */
       seedFingerprint: t.string,
       /** Block height this account was created/imported at. Used by the app

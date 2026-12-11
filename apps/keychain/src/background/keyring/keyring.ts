@@ -29,7 +29,6 @@ import {
   deriveAccountFromUfvk,
   initZillionsSdk,
   openLinkKey,
-  randomFingerprint,
   sealLinkKey,
   signPczt,
   spendingKeys,
@@ -326,7 +325,7 @@ export class Keyring {
    * in this shielded account, in both the Sapling (Bech32) and unified/Orchard
    * (hex) encodings. Requires an unlocked vault and the password, as
    * `revealMnemonic`. `accountId` is the SHIELDED account (the child derived
-   * under a mnemonic parent, or a shielded-keys import).
+   * under a mnemonic parent).
    */
   public async revealSpendingKey(
     accountId: string,
@@ -387,9 +386,7 @@ export class Keyring {
       throw new Error("A device account's keys never live in the vault");
     }
     if ((secretHolder.type as string) !== "mnemonic") {
-      throw new Error(
-        "Only mnemonic-backed accounts are supported (imported raw keys are not supported yet)"
-      );
+      throw new Error("Only mnemonic-backed accounts are supported");
     }
 
     const sensitive = await this.accounts.getSensitive(secretHolder.id);
@@ -405,8 +402,8 @@ export class Keyring {
     };
   }
 
-  // Store validated mnemonic, private key, or spending key. Addresses and the
-  // viewing key were derived OFFLINE in the setup tab by the wallet façade.
+  // Store a validated mnemonic. Addresses and the viewing key were derived
+  // OFFLINE in the setup tab by the wallet façade.
   public async storeAccountSecret(input: {
     accountSecret: AccountSecret;
     alias: string;
@@ -423,58 +420,18 @@ export class Keyring {
     const source: AccountSource = flow === "create" ? "generated" : "imported";
     const timestamp = source === "generated" ? new Date().getTime() : 0;
 
-    // Sensitive-data encoding: phrase / private key hex / `{"spendingKey": …}` JSON.
-    const { text, passphrase, accountType } = ((): {
-      text: string;
-      passphrase: string;
-      accountType: AccountType;
-    } => {
-      switch (accountSecret.t) {
-        case "Mnemonic":
-          return {
-            text: accountSecret.seedPhrase.join(" "),
-            passphrase: accountSecret.passphrase,
-            accountType: "mnemonic",
-          };
-        case "PrivateKey":
-          return {
-            text: accountSecret.privateKey,
-            passphrase: "",
-            accountType: "private-key",
-          };
-        case "ShieldedKeys":
-          return {
-            text: JSON.stringify({ spendingKey: accountSecret.spendingKey }),
-            passphrase: "",
-            accountType: "shielded-keys",
-          };
-      }
-    })();
+    const text = accountSecret.seedPhrase.join(" ");
+    const { passphrase } = accountSecret;
+    const address = input.transparentAddress;
 
-    // Field semantics:
-    // - address: shielded receiver for a spending-key import, else transparent
-    // - owner:   viewing key (UFVK) for a spending-key import, else the address
-    const address =
-      accountType === "shielded-keys"
-        ? input.shieldedAddress
-        : input.transparentAddress;
-    const owner =
-      accountType === "shielded-keys" ? input.viewingKey : address;
+    // The app calls create_account_ufvk with fingerprint + hdIndex to embed
+    // zip32_derivation in the PCZT, which lets the extension sign.
+    await initZillionsSdk();
+    const seedFingerprint = computeSeedFingerprint(
+      await mnemonicToSeed(text, passphrase)
+    );
 
-    // Compute the seed fingerprint for mnemonic accounts so the app can call
-    // create_account_ufvk (needs fingerprint + hdIndex to embed zip32_derivation
-    // in the PCZT, enabling the extension to sign). Non-mnemonic accounts have
-    // no seed: a random stand-in, so sites can't tell them apart.
-    let seedFingerprint: string;
-    if (accountType === "mnemonic") {
-      await initZillionsSdk();
-      const seed = await mnemonicToSeed(text, passphrase);
-      seedFingerprint = computeSeedFingerprint(seed);
-    } else {
-      seedFingerprint = randomFingerprint();
-    }
-
-    // Random, so nothing secret (the phrase or key in `text`) feeds an id that
+    // Random, so nothing secret (the phrase in `text`) feeds an id that
     // dapps and the popup routes see.
     const id = uuidv4();
 
@@ -482,9 +439,9 @@ export class Keyring {
       id,
       alias,
       address,
-      owner,
+      owner: address,
       path,
-      type: accountType as KeyStoreType["type"],
+      type: "mnemonic" as KeyStoreType["type"],
       source,
       timestamp,
       seedFingerprint,
@@ -507,14 +464,14 @@ export class Keyring {
       public: accountStore,
       sensitive,
     });
-    await this.accounts.setActiveAccount(id, accountType);
+    await this.accounts.setActiveAccount(id, "mnemonic");
 
     return {
       id,
       alias,
       address,
-      owner,
-      type: accountType,
+      owner: address,
+      type: "mnemonic",
       path,
       source,
       timestamp,

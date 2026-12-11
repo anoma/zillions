@@ -546,8 +546,8 @@ proves the site's transactions, so the account's viewing key stays in it too.
 - **Import**: 12- or 24-word recovery phrase.
   - An optional recovery-phrase passphrase. — _To confirm_ (the Keychain
     supports one, but no screen asks for it).
-  - Importing from a private key or a spending key. — _Planned_ (offered on
-    screen, not working yet).
+  - Import is by recovery phrase only: no private key or spending key. A
+    passkey or hardware device is connected instead (see 3.6–3.9).
   - The user never has to know when their wallet was created. The import
     screen doesn't ask for it: an imported wallet always recovers its full
     history (see 1).

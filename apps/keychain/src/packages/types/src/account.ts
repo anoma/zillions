@@ -20,8 +20,6 @@ export type Path = {
 export const AccountType = {
   // A stored mnemonic phrase
   Mnemonic: "mnemonic",
-  // A stored private key
-  PrivateKey: "private-key",
   // Stored, stringified spending and viewing keys
   ShieldedKeys: "shielded-keys",
   // Ledger account
