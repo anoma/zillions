@@ -3,6 +3,8 @@ import type { Pool, TxLocator } from "../types";
 import {
   firstChunkFrom as chunkFrom,
   fetchOk,
+  lastChunk,
+  maxHeight,
   postcard,
   treeSize,
 } from "./chunks";
@@ -39,6 +41,18 @@ export async function fetchTreeSizes(): Promise<TreeSizes> {
   return Object.fromEntries(
     pools.map((pool, i) => [pool, sizes[i]]),
   ) as TreeSizes;
+}
+
+/**
+ * A height the indexer has read to: its newest note's, in whichever pool has
+ * the newest. A spend lookup made after this sees every spend up to it.
+ */
+export async function indexedHeight(sizes: TreeSizes) {
+  const pools = (Object.keys(sizes) as Pool[]).filter((p) => sizes[p] > 0);
+  const heights = await Promise.all(
+    pools.map((pool) => maxHeight(INDEXER_URL, pool, lastChunk(sizes[pool]))),
+  );
+  return Math.max(...heights);
 }
 
 /** The first chunk holding a note at `height` or later; `last` if none does sooner. */

@@ -89,8 +89,6 @@ export const spareNotes = <N extends OrchardNote>(m: Migration, orchard: N[]) =>
  * The step to send next: a transfer whose note exists, else the preparation
  * making notes for every transfer that has none.
  */
-// ponytail: a step that expired unmined counts as sent; ZIP 318's expiry is
-// a month out. Track expiry here if that ever bites.
 export function nextStep(
   m: Migration,
   orchard: OrchardNote[],
@@ -143,6 +141,14 @@ export function stepSent(
   step.txid = txid;
   for (const s of [...m.preparations, ...m.transfers]) {
     if (!s.txid) s.height += late;
+  }
+}
+
+/** Marks the steps sent as one of `expired` unsent again: nothing of them reached the chain. */
+export function stepsExpired(m: Migration, expired: { txid: string }[]) {
+  const txids = new Set(expired.map((p) => p.txid));
+  for (const s of [...m.preparations, ...m.transfers]) {
+    if (s.txid && txids.has(s.txid)) delete s.txid;
   }
 }
 

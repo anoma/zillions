@@ -96,6 +96,9 @@ export interface PendingTx {
   receipt?: PendingActivity;
 }
 
+/** A transaction we broadcast that expired unmined: history keeps it as Expired. */
+export type ExpiredTx = { txid: string; receipt: PendingActivity };
+
 export type PendingActivity = Pick<
   Activity,
   "tx_type" | "value" | "fee" | "timestamp" | "from" | "to" | "link"
@@ -189,6 +192,8 @@ export interface WalletState {
   sent: Sent[];
   scan: ShieldedScan;
   pending: PendingTx[];
+  /** Absent in states stored before expired transactions were kept. */
+  expired?: ExpiredTx[];
   /** Absent before the first transparent sync. */
   transparent?: TransparentCache;
   /** The blocks history names, for their txids and times. */

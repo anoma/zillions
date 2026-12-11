@@ -7,6 +7,7 @@ import {
   sendAt,
   spareNotes,
   stepSent,
+  stepsExpired,
   transfersDone,
 } from "./migration";
 
@@ -122,6 +123,21 @@ test("a step sent late shifts the rest; one sent early doesn't", () => {
   stepSent(m, "transfer", 0, "t0", 300);
   expect(m.transfers.map((t) => t.height)).toEqual([460, 540]);
   expect(m.preparations[0]).toEqual({ height: 101, txid: "p" });
+});
+
+test("a step that expired unmined is unsent again; the others keep their txids", () => {
+  const m = plan({
+    preparations: [{ height: 101, txid: "p" }],
+    transfers: [
+      { value: 5 * CENT, height: 400, txid: "t0" },
+      { value: CENT, height: 480, txid: "t1" },
+    ],
+  });
+  stepsExpired(m, [{ txid: "t1" }]);
+  expect(m.transfers.map((t) => t.txid)).toEqual(["t0", undefined]);
+  stepsExpired(m, [{ txid: "p" }]);
+  expect(m.preparations).toEqual([{ height: 101 }]);
+  expect(m.transfers[0].txid).toBe("t0");
 });
 
 test("a step is due when planned or once its funds anchor, whichever is later", () => {
