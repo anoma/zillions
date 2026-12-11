@@ -31,7 +31,19 @@ vi.mock("webextension-polyfill", () => {
   return { default: browser, ...browser };
 });
 const summaries = vi.hoisted(() => ({ next: undefined as unknown }));
+/** The ops sent to the compute host, in order. */
+const computed = vi.hoisted(() => [] as string[]);
+vi.mock("../compute/host", () => ({
+  compute: vi.fn(async ({ op }: { op: string }) => {
+    computed.push(op);
+    return op === "prove" ? { txid: "ab", raw: "", expiry_height: 9 } : null;
+  }),
+}));
 vi.mock("../crypto/zillions", () => ({
+  buildClaimPczt: vi.fn(async () => {
+    computed.push("build");
+    return "claim";
+  }),
   buildPcztSummary: vi.fn(async () => summaries.next),
   linkAddress: vi.fn(),
   transparentGapLimits: () => ({ 0: 10, 1: 5 }),
@@ -39,6 +51,8 @@ vi.mock("../crypto/zillions", () => ({
 vi.mock("../keyring", () => ({ Keyring: class {} }));
 vi.mock("../vault", () => ({ VaultService: class {} }));
 vi.mock("../vault/accounts", () => ({ AccountRepository: class {} }));
+
+import { AccountType } from "@zillions/types";
 
 import { LocalStorage } from "../../storage/LocalStorage";
 import { ApprovalsService } from "./service";
@@ -53,6 +67,15 @@ const wallet = {
   address: "t-main",
   type: "mnemonic",
   owner: "xpub",
+  path: { account: 0 },
+};
+const shielded = {
+  id: "Shielded",
+  parentId: wallet.id,
+  alias: "Main",
+  address: "u-main",
+  type: AccountType.ShieldedKeys,
+  owner: "uview",
   path: { account: 0 },
 };
 
@@ -100,6 +123,7 @@ beforeEach(() => {
   };
   storage = new LocalStorage(store as never);
   opened.length = 0;
+  computed.length = 0;
   locked = false;
   svc = new TestService(
     storage,
@@ -110,7 +134,7 @@ beforeEach(() => {
       checkPassword: async (password: string) => password === "right",
     } as never,
     {
-      findById: async (id: string) => (id === wallet.id ? wallet : undefined),
+      findById: async (id: string) => [wallet, shielded].find((r) => r.id === id),
       findByAddress: async (a: string) => (a === wallet.address ? wallet : undefined),
     } as never,
     {
@@ -241,6 +265,22 @@ describe("payment links", () => {
 
     await svc.submitOpenLinkKey(5, "m", "right");
     expect(await result).toBe("the-key");
+  });
+});
+
+describe("claiming a payment link", () => {
+  const claim = () =>
+    svc.claimLink(A, { account: shielded.id } as never, () => {});
+
+  it("warms the prover before building the claim, then proves it", async () => {
+    await storage.setConnection(A, { accounts: [wallet.id], current: wallet.id });
+    expect(await claim()).toEqual({ txid: "ab", raw: "", expiryHeight: 9 });
+    expect(computed).toEqual(["warm", "build", "prove"]);
+  });
+
+  it("builds no keys for a site it won't claim for", async () => {
+    expect(await claim().catch((e: Error) => e.message)).toMatch(/not been approved/);
+    expect(computed).toEqual([]);
   });
 });
 
