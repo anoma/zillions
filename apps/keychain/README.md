@@ -35,7 +35,7 @@ From the repo root:
 - `pnpm keychain:zip` — store packages in `.output/`: `*-chrome.zip` (Chrome Web
   Store), `*-firefox.zip` and `*-sources.zip` (Firefox Add-ons)
 - `pnpm keychain:typecheck` — `tsc --noEmit`
-- `pnpm keychain:lint` — ESLint over `src` + `entrypoints`
+- `pnpm keychain:lint` — Oxlint (type-aware)
 - `pnpm keychain:test` — Vitest
 - `pnpm keychain:add <pkg>` / `pnpm keychain:remove <pkg>` — manage dependencies
 
