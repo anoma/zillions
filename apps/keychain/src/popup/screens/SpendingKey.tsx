@@ -50,7 +50,7 @@ export const SpendingKey = () => {
         <PasswordGate
           what="the spending key"
           submitLabel="Show spending key"
-          onVerified={async () => setKeys(await revealSpendingKey(accountId))}
+          onVerified={async (password) => setKeys(await revealSpendingKey(accountId, password))}
         />
       ) : (
         <div className="pb-5">

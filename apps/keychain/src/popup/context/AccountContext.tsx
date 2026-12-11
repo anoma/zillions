@@ -30,8 +30,8 @@ type AccountContextValue = {
   status: LoadStatus;
   getById: (accountId: string) => StoredAccount | undefined;
   changeActiveAccount: (id: string, type: AccountType, shareWith?: string) => Promise<void>;
-  revealMnemonic: (accountId: string) => Promise<string>;
-  revealSpendingKey: (accountId: string) => Promise<SpendingKeys>;
+  revealMnemonic: (accountId: string, password: string) => Promise<string>;
+  revealSpendingKey: (accountId: string, password: string) => Promise<SpendingKeys>;
   rename: (accountId: string, alias: string) => Promise<void>;
   remove: (accountId: string) => Promise<void>;
 };
@@ -87,11 +87,11 @@ export const AccountProvider = ({
   const getById = (accountId: string): StoredAccount | undefined =>
     accounts.find((a) => a.id === accountId);
 
-  const revealMnemonic = (accountId: string): Promise<string> =>
-    client.revealMnemonic(accountId);
+  const revealMnemonic = (accountId: string, password: string): Promise<string> =>
+    client.revealMnemonic(accountId, password);
 
-  const revealSpendingKey = (accountId: string): Promise<SpendingKeys> =>
-    client.revealSpendingKey(accountId);
+  const revealSpendingKey = (accountId: string, password: string): Promise<SpendingKeys> =>
+    client.revealSpendingKey(accountId, password);
 
   const rename = async (accountId: string, alias: string): Promise<void> => {
     await client.renameAccount(accountId, alias);
