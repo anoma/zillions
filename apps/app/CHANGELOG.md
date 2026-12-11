@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.23.0](https://github.com/anoma/zillions/compare/zillions-app-v1.22.0...zillions-app-v1.23.0) (2026-12-11)
+
+
+### Features
+
+* general UI tweaks ([#292](https://github.com/anoma/zillions/issues/292)) ([e0bb2f7](https://github.com/anoma/zillions/commit/e0bb2f7bfc00a55853db72061f449856d7e44c0c))
+* **history:** keep expired transactions as Expired ([#310](https://github.com/anoma/zillions/issues/310)) ([cbea4e6](https://github.com/anoma/zillions/commit/cbea4e6dbc11842996b9915a79631027ae2cb88d))
+* **send:** warn when a send spends Orchard funds ([#306](https://github.com/anoma/zillions/issues/306)) ([6df88f9](https://github.com/anoma/zillions/commit/6df88f982d78248b73678cabe5e5ae9cbe6b3146))
+* **swap:** swap UI improvements ([#293](https://github.com/anoma/zillions/issues/293)) ([1b572dc](https://github.com/anoma/zillions/commit/1b572dcc9029308525d799b5128ecdc6e1be430e))
+* Voting page ([#276](https://github.com/anoma/zillions/issues/276)) ([348d3f9](https://github.com/anoma/zillions/commit/348d3f9dd9e0fa78e3f5f0c08560149a9cb305b6))
+
+
+### Bug Fixes
+
+* recover from a stuck chunk read ([#304](https://github.com/anoma/zillions/issues/304)) ([f32b6e4](https://github.com/anoma/zillions/commit/f32b6e452a3bb237d5ec3cb5252cbce14e6cb984))
+
+
+### Performance Improvements
+
+* **wallet:** skip transparent discovery when coins are unchanged ([#308](https://github.com/anoma/zillions/issues/308)) ([0ae2789](https://github.com/anoma/zillions/commit/0ae2789a08be80ffabf9d54789c9e5ee30a06569))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zillions/zcore bumped to 0.2.1
+
 ## [1.22.0](https://github.com/anoma/zillions/compare/zillions-app-v1.21.0...zillions-app-v1.22.0) (2026-12-08)
 
 

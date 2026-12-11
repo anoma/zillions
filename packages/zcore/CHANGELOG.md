@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/anoma/zillions/compare/zcore-v0.2.0...zcore-v0.2.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* Zakura follow-ups ([#287](https://github.com/anoma/zillions/issues/287)) ([f242c6b](https://github.com/anoma/zillions/commit/f242c6b2f5b4a2f5d7a48bbca5e425484ab2e128))
+
 ## [0.2.0](https://github.com/anoma/zillions/compare/zcore-v0.1.0...zcore-v0.2.0) (2026-12-08)
 
 
