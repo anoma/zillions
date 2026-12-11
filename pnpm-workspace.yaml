@@ -3,7 +3,6 @@ packages:
   - packages/*
   - apps/keychain
   - apps/keychain/src/packages/types
-  - apps/keychain/examples/*
 
 # No dependency runs code at install time; CI installs with --ignore-scripts.
 # esbuild's postinstall only checks the binary its platform package ships.
@@ -11,7 +10,7 @@ ignoredBuiltDependencies:
   - esbuild
 
 # Versions every package that uses them must share: reference them as
-# `catalog:` so the app, the keychain and the test dapp can't drift apart.
+# `catalog:` so the app and the keychain can't drift apart.
 catalog:
   "@fontsource-variable/montserrat": 5.3.0
   "@fontsource-variable/space-grotesk": 5.3.0

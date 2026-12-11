@@ -94,7 +94,6 @@ export default defineConfig({
       "packages/zcore/target/**",
       "packages/zcore/patched/**",
       "packages/zcore/.tools/**",
-      "apps/keychain/examples/**",
       "**/graphify-out/**",
     ],
   },

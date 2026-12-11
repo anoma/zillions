@@ -8,7 +8,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores([".output", ".wxt", "src/packages", "examples"]),
+  globalIgnores([".output", ".wxt", "src/packages"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
