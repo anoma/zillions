@@ -25,7 +25,8 @@ installs every package, creates the apps' `.env` files and builds zcore (see
 | Anything else             | `pnpm app <command>`                          | `pnpm keychain <command>`                               |
 
 `pnpm dev` starts both dev servers; `pnpm lint`, `pnpm typecheck` and
-`pnpm test` run both packages. Dependencies are pinned exactly (`.npmrc`), and
+`pnpm test` run both packages (`pnpm lint` also covers `scripts/`, `packages/`
+and the test dApp). Dependencies are pinned exactly (`.npmrc`), and
 `-D` adds a dev dependency: `pnpm app:add -D vitest`.
 
 ## Security audits

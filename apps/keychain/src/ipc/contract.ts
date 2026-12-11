@@ -399,14 +399,14 @@ export type IpcContract = {
     req: { id: string; type: AccountType; shareWith?: string };
     res: void;
   };
-  /** Reveal the seed phrase of a mnemonic account (vault must be unlocked). */
+  /** Reveal the seed phrase of a mnemonic account (vault unlocked, password checked). */
   "keyring/revealMnemonic": {
-    req: { accountId: string };
+    req: { accountId: string; password: string };
     res: string;
   };
   /** Reveal the spending keys (Sapling Bech32 + unified hex) of a shielded account. */
   "keyring/revealSpendingKey": {
-    req: { accountId: string };
+    req: { accountId: string; password: string };
     res: SpendingKeys;
   };
   "keyring/renameAccount": {

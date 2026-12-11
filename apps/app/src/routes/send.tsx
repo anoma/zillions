@@ -4,6 +4,7 @@ import { FormPage } from "../components/FormPage";
 import { FeeRow, PlannedFee } from "../components/PlannedFee";
 import { AvailableBalance } from "../components/send/AvailableBalance";
 import { MemoField } from "../components/send/MemoField";
+import { OrchardNotice } from "../components/send/OrchardNotice";
 import { PaymentLinkCreated } from "../components/send/PaymentLinkCreated";
 import { PaymentLinkFields } from "../components/send/PaymentLinkFields";
 import { PaymentLinkToggle } from "../components/send/PaymentLinkToggle";
@@ -37,7 +38,8 @@ import { useTransparentOnly } from "../hooks/useWallet";
 import { isOverBalance, planRecipient } from "../lib/amount";
 import { memoProblem } from "../lib/memo";
 import { CLAIM_FEE, DESCRIPTION_BYTES } from "../lib/paymentLink";
-import { zatoshiToZec } from "../lib/utils";
+import { MIGRATION_MINIMUM, zatoshiToZec } from "../lib/utils";
+import { spendsOrchard } from "../lib/wallet/send";
 
 export const Route = createFileRoute("/send")({
   component: SendRoute,
@@ -111,6 +113,16 @@ function SendRoute() {
     extra,
   );
   const { maxAmount, ceiling } = planned;
+  // The plan is undefined while it reloads on each edit; holding the last
+  // settled answer keeps the Orchard notice from flickering. Not
+  // keepPreviousData: the fee row relies on the plan being undefined to spin.
+  const orchardNow = spendsOrchard(planned.plan.data);
+  const [orchardSettled, setOrchardSettled] = useState(orchardNow);
+  // With Max, the plan waits on the max amount first.
+  const reloading = planned.plan.isFetching || (isMax && maxAmount.isFetching);
+  if (!reloading && orchardNow !== orchardSettled) {
+    setOrchardSettled(orchardNow);
+  }
   const { available = 0n, waiting = 0n } = balance.data?.[from] ?? {};
   // Max is the whole balance: what's spendable now, plus what's confirming.
   const most =
@@ -233,6 +245,13 @@ function SendRoute() {
       ? amount + extra + BigInt(planFee)
       : undefined;
   const transparent = transparentFrom || transparentTo;
+  // A transparent recipient's amount is public anyway, so Orchard adds nothing to warn about.
+  const fromOrchard = transparentTo
+    ? false
+    : reloading
+      ? orchardSettled
+      : orchardNow;
+  const recipientSet = isPaymentLink || Boolean(toKind);
 
   return (
     <FormPage title="Send" onSubmit={onSubmit}>
@@ -341,6 +360,12 @@ function SendRoute() {
         )}
       </Breakdown>
 
+      {recipientSet && fromOrchard && (
+        <OrchardNotice
+          canMigrate={(balance.data?.orchardBalance ?? 0n) >= MIGRATION_MINIMUM}
+        />
+      )}
+
       <SubmitBlock
         label={submitLabel(isPaymentLink, amount)}
         pending={send.isPending || createLink.isPending}
@@ -355,10 +380,11 @@ function SendRoute() {
           verb: isPaymentLink ? "create the link" : "send",
         }}
       >
-        {(isPaymentLink || toKind) && (
+        {recipientSet && (
           <PrivacyNotice
             transparentFrom={transparentFrom}
             transparentTo={transparentTo}
+            fromOrchard={fromOrchard}
             shieldedChange={
               transparentFrom ? shieldedChangeOf(planned.plan.data) : 0n
             }

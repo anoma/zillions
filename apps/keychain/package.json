@@ -14,7 +14,7 @@
     "firefox:build": "wxt build -b firefox",
     "zip": "wxt zip && wxt zip -b firefox",
     "compile": "tsc --noEmit",
-    "lint": "eslint src entrypoints",
+    "lint": "oxlint",
     "test": "vitest run"
   },
   "dependencies": {
@@ -46,7 +46,6 @@
     "zxcvbn": "4.4.2"
   },
   "devDependencies": {
-    "@eslint/compat": "2.1.1",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
@@ -56,21 +55,18 @@
     "@vitejs/plugin-react": "catalog:",
     "@wxt-dev/module-react": "1.2.2",
     "dotenv": "18.0.10",
-    "eslint": "catalog:",
-    "eslint-config-prettier": "10.1.8",
-    "eslint-import-resolver-typescript": "4.4.5",
-    "eslint-plugin-import": "2.32.0",
-    "eslint-plugin-react": "7.37.5",
-    "eslint-plugin-react-hooks": "catalog:",
-    "globals": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "typescript-eslint": "catalog:",
     "vite": "catalog:",
     "vite-plugin-node-polyfills": "0.28.0",
     "vite-plugin-svgr": "5.2.0",
     "vitest": "catalog:",
     "web-ext": "10.8.0",
     "wxt": "0.21.5"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": "oxlint"
   }
 }

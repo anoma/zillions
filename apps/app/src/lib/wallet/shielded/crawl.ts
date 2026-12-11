@@ -5,6 +5,7 @@
 
 import { bytesToBase64 } from "@zillions/keychain-types";
 import { keychain } from "../../keychain/keychain";
+import { deadline } from "../chain/http";
 import { fetchChunk } from "../chain/indexer";
 import type {
   ChunkKey,
@@ -19,15 +20,13 @@ import DecryptWorker from "./worker.ts?worker";
 /** `work`, or `signal`'s reason as soon as it aborts: the keychain can't be interrupted. */
 function unlessAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return work;
-  let onAbort = () => {};
-  return Promise.race([
-    work,
-    new Promise<never>((_, reject) => {
-      onAbort = () => reject(signal.reason);
-      if (signal.aborted) onAbort();
-      else signal.addEventListener("abort", onAbort, { once: true });
-    }),
-  ]).finally(() => signal.removeEventListener("abort", onAbort));
+  const { promise: aborted, reject } = Promise.withResolvers<never>();
+  const onAbort = () => reject(signal.reason);
+  if (signal.aborted) onAbort();
+  else signal.addEventListener("abort", onAbort, { once: true });
+  return Promise.race([work, aborted]).finally(() =>
+    signal.removeEventListener("abort", onAbort),
+  );
 }
 
 /** One chunk read by the keychain, from the bodies this page fetches for it. */
@@ -36,11 +35,12 @@ async function keychainRead(
   { chunk, pool, sends, tried }: ChunkRequest,
   signal?: AbortSignal,
 ): Promise<ChunkWorkerSuccess> {
-  const fetchBase64 = async (kind: "ciphertexts" | "memos" | "outgoing") => {
-    const body = await fetchChunk(kind, chunk, pool);
-    signal?.throwIfAborted();
-    return bytesToBase64(body);
-  };
+  // The signal ends the fetch's attempt in flight and its retries; racing it
+  // too ends the read at once, even mid-backoff.
+  const fetchBase64 = async (kind: "ciphertexts" | "memos" | "outgoing") =>
+    bytesToBase64(
+      await unlessAborted(fetchChunk(kind, chunk, pool, signal), signal),
+    );
   signal?.throwIfAborted();
   const ciphertexts = await fetchBase64("ciphertexts");
   const resume = tried?.chunk === chunk ? tried : undefined;
@@ -86,24 +86,38 @@ async function keychainRead(
 }
 
 /**
+ * One chunk's whole read: the Keychain's or worker's decryption and the
+ * fetches it waits on. Far past a healthy read, it ends one that will never
+ * answer (a worker killed out of memory without an error event, an indexer
+ * that keeps stalling), but also one on a link too slow to bring the chunk
+ * in by then.
+ */
+const CHUNK_MS = 5 * 60_000;
+
+/**
  * A request/response channel for chunks, one in flight at a time: the
  * account's go to the keychain, a link's to a worker started for it.
  * Aborting `signal` rejects the chunk in flight, terminating its worker.
+ * A chunk past `CHUNK_MS` is read once more, in a fresh worker.
  */
 export function chunkChannel(signal?: AbortSignal) {
   let worker: Worker | undefined;
-  const runWorker = (ufvk: string, request: ChunkRequest) => {
+  const runWorker = (
+    ufvk: string,
+    request: ChunkRequest,
+    signal: AbortSignal,
+  ) => {
     const current = (worker ??= new DecryptWorker());
     let onAbort = () => {};
     return (
       new Promise<ChunkWorkerSuccess>((resolve, reject) => {
-        if (signal?.aborted) return reject(signal.reason);
+        if (signal.aborted) return reject(signal.reason);
         onAbort = () => {
           current.terminate();
           worker = undefined;
-          reject(signal!.reason);
+          reject(signal.reason);
         };
-        signal?.addEventListener("abort", onAbort, { once: true });
+        signal.addEventListener("abort", onAbort, { once: true });
         current.onmessage = ({ data }: MessageEvent<ChunkWorkerResponse>) => {
           if ("error" in data) reject(new Error(data.error));
           else resolve(data);
@@ -113,14 +127,30 @@ export function chunkChannel(signal?: AbortSignal) {
         current.postMessage({ chunk, pool, sends, tried, ufvk });
       })
         // The signal outlives thousands of chunks: drop each one's listener.
-        .finally(() => signal?.removeEventListener("abort", onAbort))
+        .finally(() => signal.removeEventListener("abort", onAbort))
     );
   };
   return {
-    run: (request: ChunkRequest) =>
-      "account" in request.key
-        ? keychainRead(request.key.account, request, signal)
-        : runWorker(request.key.ufvk, request),
+    run: async (request: ChunkRequest) => {
+      const { key, pool, chunk } = request;
+      const reader = "account" in key ? "the Keychain" : "a link worker";
+      const label = `${pool} chunk ${chunk} via ${reader}`;
+      for (let attempt = 1; ; attempt++) {
+        const limit = deadline(CHUNK_MS, label, signal);
+        try {
+          return await ("account" in key
+            ? keychainRead(key.account, request, limit.signal)
+            : runWorker(key.ufvk, request, limit.signal));
+        } catch (err) {
+          // Only the deadline earns another go: an abort or a read's own error doesn't.
+          if (signal?.aborted || !limit.signal.aborted || attempt === 2)
+            throw err;
+          console.warn(`[sync] reading ${label} once more`, err);
+        } finally {
+          limit.clear();
+        }
+      }
+    },
     terminate: () => worker?.terminate(),
   };
 }
@@ -167,13 +197,16 @@ export async function crawlChunks(options: {
   const release = orderedBuffer<ChunkWorkerSuccess>(to);
   const channels: (ReturnType<typeof chunkChannel> | undefined)[] = [];
 
+  // One failed chunk stops the other channels too, rather than leave them
+  // reading on, and retrying, after the crawl has thrown.
+  const stop = new AbortController();
+  const stopped = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+
   let nextChunk = to;
   try {
-    // ponytail: a hung worker stalls its channel forever; add a per-chunk
-    // timeout + retry if the indexer turns out to drop requests.
     await Promise.all(
       Array.from({ length: Math.min(CORES, total) }, async (_, i) => {
-        while (nextChunk >= from && !signal?.aborted) {
+        while (nextChunk >= from && !stopped.aborted) {
           if (i >= (workers?.() ?? CORES)) {
             // Over the limit: free this worker's memory, and look again soon.
             channels[i]?.terminate();
@@ -181,7 +214,7 @@ export async function crawlChunks(options: {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             continue;
           }
-          const channel = (channels[i] ??= chunkChannel(signal));
+          const channel = (channels[i] ??= chunkChannel(stopped));
           const chunk = nextChunk--;
           release(
             chunk,
@@ -191,6 +224,7 @@ export async function crawlChunks(options: {
       }),
     );
   } catch (err) {
+    stop.abort(err);
     // Callers check `signal.aborted` themselves; an abort isn't a failure.
     if (!signal?.aborted) throw err;
   } finally {

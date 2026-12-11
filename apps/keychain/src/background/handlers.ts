@@ -301,14 +301,14 @@ export const handlers: HandlerMap = {
     void broadcaster.accountChanged(await approvals.followActiveAccount());
   },
 
-  "keyring/revealMnemonic": async ({ accountId }) => {
+  "keyring/revealMnemonic": async ({ accountId, password }) => {
     const { keyring } = await getServices();
-    return keyring.revealMnemonic(accountId);
+    return keyring.revealMnemonic(accountId, password);
   },
 
-  "keyring/revealSpendingKey": async ({ accountId }) => {
+  "keyring/revealSpendingKey": async ({ accountId, password }) => {
     const { keyring } = await getServices();
-    return keyring.revealSpendingKey(accountId);
+    return keyring.revealSpendingKey(accountId, password);
   },
 
   "keyring/renameAccount": async ({ accountId, alias }) => {
