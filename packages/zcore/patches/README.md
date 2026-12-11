@@ -1,36 +1,22 @@
 # Patched crates
 
-`../patch-crates.sh` unpacks `zakura-address` 5.4.0, `zakura-keys` 5.4.0,
-`zakura-pasta-curves` 5.4.0 and `zakura-bls12-381` 5.4.0 from crates.io into
-`../patched/`, checks them against `SHA256SUMS` (the same checksums
-Cargo.lock had for them), and applies the patch named after each.
-`[patch.crates-io]` in `../Cargo.toml` points there.
+`../patch-crates.sh` unpacks `zakura-pasta-curves` 7.0.0-alpha.2 and
+`zakura-bls12-381` 7.0.0-alpha.2 from crates.io into `../patched/`, checks them
+against `SHA256SUMS` (the same checksums Cargo.lock had for them), and applies
+the patch named after each. `[patch.crates-io]` in `../Cargo.toml` points
+there. Prerelease crate versions can't go through the script (its `${crate%-*}`
+name parse breaks on `7.0.0-alpha.2`), so they are unpacked by hand: same
+steps, manual.
 
-## `zakura-address` and `zakura-keys`: transparent-only unified containers
+Former patches, dropped at the NU8 bump (2026-12-11) because ZIP 316 Revision 2
+made them native in `zakura-address`/`zakura-keys` 7.0.0-alpha.2:
+transparent-only unified containers. The zillions wallet models transparent-only
+hardware accounts — a Trezor's — as viewing keys holding the account's P2pkh
+key alone (`uvf1…`), whose default Unified Address carries the transparent
+receiver alone (`tu1…`); both now encode at Revision 2 without help, and
+`ReceiverRequirements::TRANSPARENT_ONLY` is public.
 
-ZIP 316 requires a Unified Address and the viewing keys that name one to
-carry a shielded item, and Zakura enforces it at every level: construction
-and decode in `zakura-address` (`ParseError::OnlyTransparent`), address
-requests in `zakura-keys` (`ReceiverRequirements::unsafe_new` panics,
-`UnifiedAddress::from_receivers` refuses). The zillions wallet models
-transparent-only hardware accounts — a Trezor's — as exactly such containers:
-a viewing key holding the account's P2pkh key alone (`uvf1…`, ZIP 316
-Revision 2's UFVK encoding), whose default Unified Address carries the
-transparent receiver alone (`tu1…`, Revision 2's transparent-including HRP).
-Both live in the Keychain, are shown and spent from there, and are never
-shared with another wallet, so the patches
-
-- add a `SealedContainer::ONLY_TRANSPARENT_OK` flag to `zakura-address`
-  (default `false`, as before) that `Ufvk` and Unified Address set, and the
-  `TRANSPARENT_ONLY_HRP`s those two encode with and decode from — Revision
-  2's `uvf` and `tu`, per upstream `zcash_address` 0.14, where the revision
-  system they mirror comes from. A transparent-only container under a
-  Revision 0 HRP (`u1…`, `uview1…`) still fails to decode. This leaves `Uivk`
-  and every other invariant (typecode order, duplicates, P2pkh-with-P2sh) as
-  strict as they were; and
-- let `zakura-keys` build the transparent-only request (`unsafe_new` trusts
-  its caller, as its name always said) and hand back the address
-  `from_receivers` makes.
+## `mac`: no wide multiply on wasm
 
 Each patch changes one function: `mac` (multiply-accumulate, the core of every
 field multiplication) builds its 64×64→128-bit product from four 32-bit

@@ -4,7 +4,7 @@ version = "0.1.0"
 authors = ["Heliax"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/anoma/zillions-interface"
-description = "Zillions wallet core: keys, shielded trial decryption and transparent derivation, on NU7"
+description = "Zillions wallet core: keys, shielded trial decryption and transparent derivation, on NU7/NU8"
 edition = "2021"
 # The Zakura stack's MSRV (zakura-keys and friends declare 1.97).
 rust-version = "1.97"
@@ -51,19 +51,19 @@ base58 = "0.2"
 # each crate ships in the wasm: nothing here pulls the crates.io originals.
 #
 # Only the note-encryption + key surface: no proving circuits.
-zcash_keys = { package = "zakura-keys", version = "=5.4.0", default-features = false, features = ["orchard", "sapling", "transparent-inputs", "unstable"] }
-transparent = { package = "zakura-transparent", version = "=5.4.0", default-features = false, features = ["transparent-inputs"] }
+zcash_keys = { package = "zakura-keys", version = "=7.0.0-alpha.2", default-features = false, features = ["orchard", "sapling", "transparent-inputs", "unstable"] }
+transparent = { package = "zakura-transparent", version = "=7.0.0-alpha.2", default-features = false, features = ["transparent-inputs"] }
 # Script bytes → address, as `transparent` reads them.
-zcash_script = { package = "zakura-zcash-script", version = "0.0.1", default-features = false }
+zcash_script = { package = "zakura-zcash-script", version = "=0.0.4-alpha.2", default-features = false }
 # Hash160 of the public key a P2PKH input reveals: its sender's address.
 sha2 = "0.10"
 ripemd = "0.1"
-zcash_protocol = { package = "zakura-protocol", version = "=5.4.0" }
-zcash_primitives = { package = "zakura-primitives", version = "=5.4.0", default-features = false, features = ["transparent-inputs"] }
+zcash_protocol = { package = "zakura-protocol", version = "=7.0.0-alpha.2" }
+zcash_primitives = { package = "zakura-primitives", version = "=7.0.0-alpha.2", default-features = false, features = ["transparent-inputs"] }
 # Shielding's PCZT roles: the app creates and proves, the keychain signs, a
 # hardware wallet's output combines back in. `sapling` is explicit: Zakura's
 # `prover` only turns on Sapling's circuit when the sapling role is wanted.
-pczt = { package = "zakura-pczt", version = "=0.1.0-rc9.1", default-features = false, features = ["orchard", "sapling", "transparent", "zcp-builder", "io-finalizer", "signer", "prover", "spend-finalizer", "tx-extractor"] }
+pczt = { package = "zakura-pczt", version = "=0.2.0-alpha.1", default-features = false, features = ["orchard", "sapling", "transparent", "zcp-builder", "io-finalizer", "signer", "prover", "spend-finalizer", "tx-extractor"] }
 # Signatures a Ledger returns arrive DER-encoded.
 secp256k1 = { version = "0.33", default-features = false }
 bip32 = { version = "0.6", default-features = false }
@@ -71,16 +71,16 @@ rand_core = "0.10"
 # wasm32 has no OS randomness: the browser's crypto supplies it. rand_core
 # 0.10 shares this getrandom, so the whole stack reads the same source.
 getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
-zcash_note_encryption = { package = "zakura-note-encryption", version = "=5.4.0" }
-sapling = { package = "zakura-sapling-crypto", version = "=5.4.0", default-features = false, features = ["std"] }
+zcash_note_encryption = { package = "zakura-note-encryption", version = "=7.0.0-alpha.2" }
+sapling = { package = "zakura-sapling-crypto", version = "=7.0.0-alpha.2", default-features = false, features = ["std"] }
 # `circuit` is Zakura's prover + verifier; `backend-halo2` picks the Halo2
 # backend over Sensei's.
-orchard = { package = "zakura-orchard", version = "=5.4.0", default-features = false, features = ["std", "circuit", "backend-halo2"] }
+orchard = { package = "zakura-orchard", version = "=7.0.0-alpha.2", default-features = false, features = ["std", "circuit", "backend-halo2"] }
 # Pre-ZIP-212 Sapling notes carry their rcm as a scalar.
-jubjub = { package = "zakura-jubjub", version = "=5.4.0" }
+jubjub = { package = "zakura-jubjub", version = "=7.0.0-alpha.2" }
 ff = "0.14"
 # GPU trial decryption: the secrets back from the shader, and the cipher they key.
-pasta_curves = { package = "zakura-pasta-curves", version = "=5.4.0" }
+pasta_curves = { package = "zakura-pasta-curves", version = "=7.0.0-alpha.2" }
 group = "0.14"
 chacha20 = "0.10"
 # 0.2: the version the Zakura stack's keys and primitives speak.
@@ -88,8 +88,8 @@ zip32 = { version = "0.2", default-features = false }
 
 # Wallet policy for sends: note selection, change, fees, ZIP 318.
 # No sync, gRPC or tokio.
-zcash_client_backend = { package = "zakura-client-backend", version = "=0.1.0-rc9.8", default-features = false, features = ["orchard", "transparent-inputs"] }
-zcash_address = { package = "zakura-address", version = "=5.4.0" }
+zcash_client_backend = { package = "zakura-client-backend", version = "=0.2.0-alpha.1", default-features = false, features = ["orchard", "transparent-inputs"] }
+zcash_address = { package = "zakura-address", version = "=7.0.0-alpha.2" }
 # 0.8: the version the Zakura stack's Merkle trees speak.
 incrementalmerkletree = "0.8"
 nonempty = { version = "0.11", default-features = false }
@@ -111,15 +111,15 @@ threads = ["dep:rayon", "orchard/multicore", "sapling/multicore"]
 [dev-dependencies]
 incrementalmerkletree = { version = "0.8", features = ["legacy-api"] }
 # Only the tests build spending keys and encrypt notes.
-zcash_keys = { package = "zakura-keys", version = "=5.4.0", features = ["orchard", "sapling", "transparent-inputs"] }
+zcash_keys = { package = "zakura-keys", version = "=7.0.0-alpha.2", features = ["orchard", "sapling", "transparent-inputs"] }
 serde_json = "1"
 # Only the tests encode nullifier chunks, as the indexer does.
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 
 # crates.io releases with one change each, unpacked by ./patch-crates.sh;
-# see patches/README.md.
+# see patches/README.md. SPIKE: address/keys patches dropped (obsolete on the
+# alpha line); the mac patches are re-applied onto 7.0.0-alpha.2 (patch-crates.sh
+# cannot fetch prerelease versions — its ${crate%-*} name parse breaks on them).
 [patch.crates-io]
-zakura-address = { path = "patched/zakura-address-5.4.0" }
-zakura-keys = { path = "patched/zakura-keys-5.4.0" }
-zakura-pasta-curves = { path = "patched/zakura-pasta-curves-5.4.0" }
-zakura-bls12-381 = { path = "patched/zakura-bls12-381-5.4.0" }
+zakura-pasta-curves = { path = "patched/zakura-pasta-curves-7.0.0-alpha.2" }
+zakura-bls12-381 = { path = "patched/zakura-bls12-381-7.0.0-alpha.2" }

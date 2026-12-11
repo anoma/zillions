@@ -401,7 +401,7 @@ pub(crate) fn pczt<N>(
         }
     }
 
-    let account = ufvk.transparent();
+    let account = ufvk.p2pkh();
     let mut transparent_inputs = Vec::new();
     for input in step.transparent_inputs() {
         let (_, scope, index) = wallet
@@ -490,7 +490,7 @@ pub(crate) fn pczt<N>(
             }
             (Address::Sapling(to), _) => {
                 builder
-                    .add_sapling_output::<Infallible>(ovk.map(Into::into), to, amount, memo)
+                    .add_sapling_output::<Infallible>(ovk.map(Into::into), *to, amount, memo)
                     .map_err(|e| format!("{e:?}"))?;
                 sapling_outputs.push(encoded);
             }
