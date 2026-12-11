@@ -84,3 +84,46 @@ test("a payment link's receipt lists the claim fee apart from what the claimer r
   expect(text).toContain("Transaction fee0.0001");
   expect(text).toContain("Total spent0.0004");
 });
+
+const pendingSend = {
+  txid: "t4",
+  tx_type: "Sent" as const,
+  status: "Pending" as const,
+  value: -1_000n,
+  fee: 100n,
+  timestamp: Math.floor(Date.now() / 1000),
+  from: { pool: "shielded" as const },
+  to: { address: "u1theirs" },
+};
+/** The class of the mark above the title: a check, or a cross once expired. */
+const mark = () =>
+  screen.getByRole("heading").querySelector("[aria-hidden]")!.className;
+
+test("a receipt followed while pending says once it expired that the funds stayed, under a cross", () => {
+  history = [];
+  const { rerender } = render(<TransactionReceipt tx={pendingSend} />, {
+    wrapper,
+  });
+  expect(screen.getByRole("heading").textContent).toBe("Transaction Sent");
+  expect(mark()).toContain("bg-success/50");
+
+  history = [{ txid: "t4", status: "Expired" }];
+  rerender(<TransactionReceipt tx={pendingSend} />);
+  expect(screen.getByRole("status").textContent).toBe(
+    "Expired before it was minedThe funds stayed in your wallet",
+  );
+  expect(screen.getByRole("heading").textContent).toBe("Transaction Expired");
+  expect(mark()).toContain("bg-black/10");
+});
+
+test("an expired transaction's detail page says the funds stayed, under a cross", () => {
+  history = [];
+  render(<TransactionReceipt tx={{ ...pendingSend, status: "Expired" }} />, {
+    wrapper,
+  });
+  expect(screen.getByRole("heading").textContent).toBe("Transaction Expired");
+  expect(mark()).toContain("bg-black/10");
+  expect(screen.getByRole("status").textContent).toBe(
+    "Expired before it was minedThe funds stayed in your wallet",
+  );
+});

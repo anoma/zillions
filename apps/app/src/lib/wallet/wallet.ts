@@ -16,7 +16,7 @@ import {
   txidsToRead,
 } from "./activity";
 import { balances, spendable, walletData } from "./balance";
-import { fetchTreeSizes, type TreeSizes } from "./chain/indexer";
+import { fetchTreeSizes, indexedHeight, type TreeSizes } from "./chain/indexer";
 import {
   fetchBlock,
   fetchLatestHeight,
@@ -29,6 +29,7 @@ import {
   spareNotes,
   startMigration,
   stepSent,
+  stepsExpired,
   type Migration,
 } from "./migration";
 import {
@@ -37,6 +38,7 @@ import {
   prunePending,
   REQUIRED_CONFIRMATIONS,
   tipCheckMs,
+  withExpired,
 } from "./pending";
 import {
   maxSend,
@@ -197,6 +199,11 @@ export class Wallet {
   #key?: CryptoKey;
   /** The chain tip, once this session's sync asks for it. */
   #tip?: number;
+  /**
+   * The height the last sync saw everything pending to: both sides read that
+   * far and no spend check failed. Only past it is a transaction expired.
+   */
+  #checked?: number;
   /** The transparent side as stored, then as this session's sync finds it. */
   #transparent?: TransparentView;
   /** Whether this session's transparent sync landed: coins are planned only then. */
@@ -392,7 +399,8 @@ export class Wallet {
 
     this.#placing = Promise.resolve();
     this.#freshBlocks.clear();
-    let transparent: Promise<unknown> = Promise.resolve();
+    this.#checked = undefined;
+    let transparent: Promise<boolean> = Promise.resolve(false);
     let run: ShieldedRun | undefined;
     let sizes: TreeSizes | undefined;
     // History's blocks are looked up whatever becomes of the crawl: what it
@@ -402,8 +410,19 @@ export class Wallet {
       const tip = (this.#tip = await fetchLatestHeight());
       transparent = this.#syncTransparent(tip);
       sizes = await fetchTreeSizes();
+      // Read before the spend checks: the indexer trails the tip, and they
+      // see only as far as it has read.
+      const indexed = this.#state.pending.length
+        ? await indexedHeight(sizes).catch((err) => {
+            console.warn("[sync] indexed height unknown", err);
+            return undefined;
+          })
+        : undefined;
       run = this.#newRun(tip, this.#abort.signal);
-      await crawlRecent(run, sizes, this.#sizes);
+      const spendsChecked = await crawlRecent(run, sizes, this.#sizes);
+      if (indexed !== undefined && spendsChecked && (await transparent)) {
+        this.#checked = Math.min(tip, indexed);
+      }
     } finally {
       await transparent;
       await this.#finish(run, sizes);
@@ -427,15 +446,28 @@ export class Wallet {
       );
     }
     run?.lookups.terminate();
-    state.pending = prunePending(state.pending, {
+    const mined = new Set(this.#transparent?.txs.map((tx) => tx.txid));
+    const { pending, expired } = prunePending(state.pending, {
       spent: new Set(
         state.notes
           .filter((n) => n.spend.status === "spent")
           .map((n) => n.nf_mine),
       ),
-      mined: new Set(this.#transparent?.txs.map((tx) => tx.txid)),
-      tip: this.#tip,
+      mined,
+      tip: this.#checked,
     });
+    state.pending = pending;
+    if (state.migration) stepsExpired(state.migration, expired);
+    // One seen mined after all, late, is history's like any other.
+    for (const block of state.blocks.values()) {
+      for (const txid of block.txids.values()) mined.add(txid);
+    }
+    state.expired = [
+      ...(state.expired ?? []),
+      ...expired.flatMap(({ txid, receipt }) =>
+        receipt ? [{ txid, receipt }] : [],
+      ),
+    ].filter((e) => !mined.has(e.txid));
     this.#save();
     this.#emitProgress();
     await this.#saving;
@@ -550,6 +582,7 @@ export class Wallet {
       this.id,
       tip,
       this.#info?.transparentIndex ?? 0,
+      this.#state.pending.some((p) => p.outpoints.length > 0),
     )
       .then(({ cache, view }) => {
         // Read on landing: an unshield may have reserved an address meanwhile.
@@ -561,7 +594,11 @@ export class Wallet {
         this.#emitProgress();
         return this.#fetchBlocks();
       })
-      .catch((err) => console.error("[sync] transparent failed", err));
+      .then(() => true)
+      .catch((err) => {
+        console.error("[sync] transparent failed", err);
+        return false;
+      });
 
   #authoredTxs = () =>
     authoredTxs(
@@ -678,7 +715,7 @@ export class Wallet {
    */
   async getTransactionHistory(): Promise<Activity[]> {
     await this.#seed();
-    const { notes, sent, blocks, pending } = this.#state;
+    const { notes, sent, blocks, pending, expired = [] } = this.#state;
     // Until the transparent side names our addresses, an unshield to one of
     // them would read as a payment.
     const addresses = this.#transparent?.addresses;
@@ -693,7 +730,7 @@ export class Wallet {
     const mined = new Set(history.map((tx) => tx.txid));
     return [
       ...pendingActivity(pending, mined),
-      ...confirmedAt(history, this.#tip),
+      ...withExpired(confirmedAt(history, this.#tip), expired),
     ];
   }
 

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { PendingTx } from "./types";
+import type { Activity, PendingTx } from "./types";
 
 vi.mock("./chain/lightwalletd", () => ({}));
 
@@ -7,6 +7,7 @@ const {
   held,
   pendingActivity,
   prunePending,
+  withExpired,
   confirmedAt,
   plan,
   progressAt,
@@ -37,21 +38,35 @@ test("a pending transaction is dropped once seen mined, from either side", () =>
   const pending = [tx("shielded", { nullifiers: ["nf1"] }), tx("coins")];
   expect(
     prunePending(pending, { ...none, spent: new Set(["nf1"]), tip: 3_200 }),
-  ).toEqual([tx("coins")]);
+  ).toEqual({ pending: [tx("coins")], expired: [] });
   expect(
     prunePending(pending, { ...none, mined: new Set(["coins"]), tip: 3_200 }),
-  ).toEqual([pending[0]]);
+  ).toEqual({ pending: [pending[0]], expired: [] });
 });
 
 test("a pending transaction outlives its expiry by a margin, and one that never expires stays", () => {
   const pending = [tx("expiring"), tx("forever", { expiryHeight: 0 })];
-  const at = (tip?: number) =>
-    prunePending(pending, { ...none, tip }).map((p) => p.txid);
+  const at = (tip?: number) => {
+    const pruned = prunePending(pending, { ...none, tip });
+    return [pruned.pending, pruned.expired].map((l) => l.map((p) => p.txid));
+  };
 
-  expect(at(3_240 + EXPIRY_MARGIN)).toEqual(["expiring", "forever"]);
-  expect(at(3_240 + EXPIRY_MARGIN + 1)).toEqual(["forever"]);
+  expect(at(3_240 + EXPIRY_MARGIN)).toEqual([["expiring", "forever"], []]);
+  expect(at(3_240 + EXPIRY_MARGIN + 1)).toEqual([["forever"], ["expiring"]]);
   // No tip yet: nothing can be called expired.
-  expect(at(undefined)).toEqual(["expiring", "forever"]);
+  expect(at(undefined)).toEqual([["expiring", "forever"], []]);
+});
+
+test("one seen mined past its expiry is mined, not expired", () => {
+  const late = 3_240 + EXPIRY_MARGIN + 1;
+  const pending = [tx("mined"), tx("spent", { nullifiers: ["nf1"] })];
+  expect(
+    prunePending(pending, {
+      spent: new Set(["nf1"]),
+      mined: new Set(["mined"]),
+      tip: late,
+    }),
+  ).toEqual({ pending: [], expired: [] });
 });
 
 test("history lists pending transactions newest first, until mined", () => {
@@ -74,6 +89,33 @@ test("history lists pending transactions newest first, until mined", () => {
     ["new", "Pending"],
     ["old", "Pending"],
   ]);
+});
+
+test("history keeps an expired transaction by its broadcast time, until seen mined", () => {
+  const receipt = (timestamp: number) => ({
+    tx_type: "Sent" as const,
+    value: -3_000n,
+    fee: 1_000n,
+    from: { pool: "shielded" as const },
+    to: { address: "zs1" },
+    timestamp,
+  });
+  const mined = (txid: string, timestamp?: number) =>
+    ({ txid, timestamp, status: "Confirmed" }) as Activity;
+  const history = [mined("c", 300), mined("untimed"), mined("a", 100)];
+  const rows = withExpired(history, [
+    { txid: "b", receipt: receipt(200) },
+    { txid: "old", receipt: receipt(50) },
+    { txid: "a", receipt: receipt(90) },
+  ]);
+  expect(rows.map((a) => [a.txid, a.status])).toEqual([
+    ["c", "Confirmed"],
+    ["untimed", "Confirmed"],
+    ["b", "Expired"],
+    ["a", "Confirmed"],
+    ["old", "Expired"],
+  ]);
+  expect(rows[2]).toMatchObject({ value: -3_000n, block_height: 0 });
 });
 
 test("a mined transaction is confirmed at its first confirmation", () => {

@@ -6,6 +6,7 @@ import type {
   ChunkWorkerSuccess,
   DecryptedNote,
   Note,
+  PendingTx,
   Pool,
   Sent,
   WalletState,
@@ -101,6 +102,7 @@ const lookup = vi.fn(async ({ pool, chunk }: ChunkRequest) => ({
 vi.mock("./chain/indexer", async (actual) => ({
   ...(await actual<typeof import("./chain/indexer")>()),
   fetchTreeSizes: vi.fn(async () => chain.sizes),
+  indexedHeight: vi.fn(async () => chain.tip),
   firstChunkFrom: vi.fn(async () => 0),
   fetchSpent: vi.fn(async (_pool: Pool, nfs: Uint8Array) =>
     nullifiers(nfs).map((nf) => chain.spentAt.get(nf) ?? null),
@@ -150,12 +152,14 @@ const { broadcastTransaction } = await import("./chain/submit");
 
 /** What the keychain hands back to broadcast; the mock broadcasts anything. */
 const proved = { txid: "t", raw: "", expiryHeight: 0 };
-const { cachedTransparent } = await import("./transparent");
+const { cachedTransparent, syncTransparent } = await import("./transparent");
 type TransparentCache = import("./transparent").TransparentCache;
 const { fetchBlock, fetchLatestHeight, fetchTransaction } =
   await import("./chain/lightwalletd");
-const { fetchTreeSizes } = await import("./chain/indexer");
+const { fetchSpent, fetchTreeSizes, indexedHeight } =
+  await import("./chain/indexer");
 const store = await import("./store");
+const { EXPIRY_MARGIN } = await import("./pending");
 const { crawlChunks } = await import("./shielded/crawl");
 
 function block(overrides: Partial<Block> = {}): Block {
@@ -357,9 +361,266 @@ test("holds what a broadcast spends until it's mined or expires", async () => {
   await wallet.sync();
   const released = await wallet.getBalance();
   expect(released.shielded.balance).toBe(5_000n);
+  // And new plans may spend its note again.
+  await wallet.maxSend({ from: "shielded", to: "zs1", amount: 0n });
+  expect(vi.mocked(zcore.max_send).mock.lastCall?.[1].notes).toEqual([
+    expect.objectContaining({ position: 16_387 }),
+  ]);
+  // History keeps it, as Expired.
   expect(
-    (await wallet.getTransactionHistory()).some((tx) => tx.txid === "t1"),
+    (await wallet.getTransactionHistory()).filter((tx) => tx.txid === "t1"),
+  ).toEqual([
+    expect.objectContaining({ status: "Expired", value: -3_000n, timestamp }),
+  ]);
+  expect(saved.state!.pending).toEqual([]);
+  expect(saved.state!.expired).toEqual([
+    { txid: "t1", receipt: expect.objectContaining({ timestamp }) },
+  ]);
+
+  // Expired for good: a later sync and a reload keep it.
+  await wallet.sync();
+  vi.mocked(store.loadState).mockResolvedValueOnce(saved.state);
+  const reloaded = new Wallet({ id: "b" });
+  for (const w of [wallet, reloaded]) {
+    expect(
+      (await w.getTransactionHistory())
+        .filter((tx) => tx.txid === "t1")
+        .map((tx) => tx.status),
+    ).toEqual(["Expired"]);
+  }
+
+  // Mined after all, late: the mined entry replaces it.
+  chain.spentAt.set(nf("bb"), { height: 3_250, tx_index: 2 });
+  chain.blocks.set(3_250, block({ txids: new Map([[2, "t1"]]) }));
+  await wallet.sync();
+  expect(
+    (await wallet.getTransactionHistory())
+      .filter((tx) => tx.txid === "t1")
+      .map((tx) => tx.status),
+  ).toEqual(["Confirmed"]);
+  expect(saved.state!.expired).toEqual([]);
+});
+
+test("sends a migration step again once it expired unmined", async () => {
+  chain.sizes = { sapling: 0, orchard: 2 * 16_384, ironwood: 0 };
+  chain.hits.set("orchard:1", [
+    { ...note("orchard", 16_387, nf("e1")), value: 7_015_000 },
+  ]);
+  const wallet = new Wallet({ id: "e" });
+  await wallet.sync();
+  wallet.startMigration({
+    tip: 3_000,
+    orchard: 7_015_000,
+    preparations: [3_001],
+    transfers: [{ value: 5_000_000, height: 3_600 }],
+    transferFee: 15_000,
+    preparationFee: 80_000,
+    left: 0,
+  });
+  vi.mocked(broadcastTransaction).mockResolvedValue({
+    txid: "p",
+    raw: new Uint8Array(),
+    expiryHeight: 3_240,
+  });
+  vi.mocked(zcore.parse_transaction).mockReturnValue({
+    inputs: [],
+    outputs: [],
+    nullifiers: [nf("e1")],
+    value_balance: 0,
+  });
+  await wallet.submit(
+    proved,
+    { shielded: 0n, transparent: 0n },
+    {
+      tx_type: "Prepared",
+      value: 5_015_000n,
+      fee: 80_000n,
+      from: { pool: "orchard" },
+      to: { pool: "orchard" },
+    },
+  );
+  wallet.migrationStepSent("preparation", 0, "p");
+  expect(wallet.migration()?.next).toEqual({ kind: "mining" });
+
+  chain.tip = 3_300;
+  await wallet.sync();
+  expect(wallet.migration()?.next).toMatchObject({
+    kind: "preparation",
+    index: 0,
+  });
+});
+
+test("sends a migration transfer again once it expired unmined", async () => {
+  chain.sizes = { sapling: 0, orchard: 2 * 16_384, ironwood: 0 };
+  // The note the preparation made for the transfer.
+  chain.hits.set("orchard:1", [
+    { ...note("orchard", 16_387, nf("e3")), value: 5_015_000 },
+  ]);
+  const wallet = new Wallet({ id: "l" });
+  await wallet.sync();
+  wallet.startMigration({
+    tip: 3_000,
+    orchard: 5_095_000,
+    preparations: [3_001],
+    transfers: [{ value: 5_000_000, height: 3_100 }],
+    transferFee: 15_000,
+    preparationFee: 80_000,
+    left: 0,
+  });
+  wallet.migrationStepSent("preparation", 0, "p");
+  expect(wallet.migration()?.next).toMatchObject({
+    kind: "transfer",
+    index: 0,
+  });
+  vi.mocked(broadcastTransaction).mockResolvedValue({
+    txid: "t",
+    raw: new Uint8Array(),
+    expiryHeight: 3_240,
+  });
+  vi.mocked(zcore.parse_transaction).mockReturnValue({
+    inputs: [],
+    outputs: [],
+    nullifiers: [nf("e3")],
+    value_balance: 0,
+  });
+  await wallet.submit(
+    proved,
+    { shielded: 0n, transparent: 0n },
+    {
+      tx_type: "Migrated",
+      value: 5_000_000n,
+      fee: 15_000n,
+      from: { pool: "orchard" },
+      to: { pool: "ironwood" },
+    },
+  );
+  wallet.migrationStepSent("transfer", 0, "t");
+  expect(wallet.migration()?.next).toEqual({ kind: "mining" });
+
+  chain.tip = 3_300;
+  await wallet.sync();
+  expect(wallet.migration()?.next).toMatchObject({
+    kind: "transfer",
+    index: 0,
+  });
+});
+
+test("expires a pending record stored without a receipt off history, and resets its step", async () => {
+  vi.mocked(store.loadState).mockResolvedValueOnce({
+    ...store.emptyState("r"),
+    notes: [
+      {
+        ...note("orchard", 7, nf("e4")),
+        value: 7_015_000,
+        id: "r_orchard_7",
+        spend: { status: "unspent" },
+      },
+    ],
+    pending: [
+      {
+        txid: "old",
+        expiryHeight: 3_240,
+        nullifiers: [nf("e4")],
+        outpoints: [],
+        change: 0,
+      },
+    ],
+    migration: {
+      tip: 3_000,
+      transferFee: 15_000,
+      preparationFee: 80_000,
+      left: 0,
+      preparations: [{ height: 3_001, txid: "old" }],
+      transfers: [{ value: 5_000_000, height: 3_600 }],
+    },
+  });
+  chain.tip = 3_300;
+  const wallet = new Wallet({ id: "r" });
+  await wallet.sync();
+
+  expect(saved.state!.pending).toEqual([]);
+  expect(saved.state!.expired).toEqual([]);
+  expect(
+    (await wallet.getTransactionHistory()).some((tx) => tx.txid === "old"),
   ).toBe(false);
+  expect(wallet.migration()?.next).toMatchObject({
+    kind: "preparation",
+    index: 0,
+  });
+});
+
+test("expires nothing on a sync that couldn't see everything pending", async () => {
+  chain.sizes = { sapling: 0, orchard: 2 * 16_384, ironwood: 0 };
+  chain.hits.set("orchard:1", [
+    { ...note("orchard", 16_387, nf("e2")), value: 7_015_000 },
+  ]);
+  const wallet = new Wallet({ id: "k" });
+  await wallet.sync();
+  wallet.startMigration({
+    tip: 3_000,
+    orchard: 7_015_000,
+    preparations: [3_001],
+    transfers: [{ value: 5_000_000, height: 3_600 }],
+    transferFee: 15_000,
+    preparationFee: 80_000,
+    left: 0,
+  });
+  vi.mocked(broadcastTransaction).mockResolvedValue({
+    txid: "p",
+    raw: new Uint8Array(),
+    expiryHeight: 3_240,
+  });
+  vi.mocked(zcore.parse_transaction).mockReturnValue({
+    inputs: [],
+    outputs: [],
+    nullifiers: [nf("e2")],
+    value_balance: 0,
+  });
+  await wallet.submit(
+    proved,
+    { shielded: 0n, transparent: 0n },
+    {
+      tx_type: "Prepared",
+      value: 5_015_000n,
+      fee: 80_000n,
+      from: { pool: "orchard" },
+      to: { pool: "orchard" },
+    },
+  );
+  wallet.migrationStepSent("preparation", 0, "p");
+
+  // Reopened well past its expiry; each sync below misses one side.
+  chain.tip = 3_300;
+  const stillPending = async () => {
+    expect(saved.state!.pending.map((p) => p.txid)).toEqual(["p"]);
+    expect(saved.state!.expired ?? []).toEqual([]);
+    expect(saved.state!.migration?.preparations[0].txid).toBe("p");
+    expect(
+      (await wallet.getTransactionHistory())
+        .filter((tx) => tx.txid === "p")
+        .map((tx) => tx.status),
+    ).toEqual(["Pending"]);
+  };
+
+  vi.mocked(fetchSpent).mockRejectedValueOnce(new Error("indexer down"));
+  await wallet.sync();
+  await stillPending();
+
+  vi.mocked(syncTransparent).mockRejectedValueOnce(new Error("lwd down"));
+  await wallet.sync();
+  await stillPending();
+
+  // The indexer trails the tip: its spend lookups see only as far as it read.
+  vi.mocked(indexedHeight).mockResolvedValueOnce(3_240 + EXPIRY_MARGIN);
+  await wallet.sync();
+  await stillPending();
+
+  // It had been mined all along: the step stays sent.
+  chain.spentAt.set(nf("e2"), { height: 3_230, tx_index: 2 });
+  await wallet.sync();
+  expect(saved.state!.pending).toEqual([]);
+  expect(saved.state!.expired).toEqual([]);
+  expect(saved.state!.migration?.preparations[0].txid).toBe("p");
 });
 
 test("plans a preparation without the notes made for transfers still to send", async () => {
@@ -518,6 +779,27 @@ test("shows the transparent side as last synced before any sync answers", async 
       }),
     ]),
   );
+});
+
+test("tells the transparent sync whether a pending transaction spends coins", async () => {
+  const pending = (outpoints: string[]): PendingTx => ({
+    txid: "p",
+    expiryHeight: 0,
+    nullifiers: outpoints.length ? [] : [nf("ee")],
+    outpoints,
+    change: 0,
+  });
+  const spending = async (id: string, outpoints: string[]) => {
+    vi.mocked(store.loadState).mockResolvedValueOnce({
+      ...store.emptyState(id),
+      pending: [pending(outpoints)],
+    });
+    await new Wallet({ id }).sync();
+    return vi.mocked(syncTransparent).mock.lastCall?.[4];
+  };
+  expect(await spending("s1", ["prev:0"])).toBe(true);
+  // A shielded spend leaves the transparent coins as they are.
+  expect(await spending("s2", [])).toBe(false);
 });
 
 test("reads history only once storage is loaded", async () => {

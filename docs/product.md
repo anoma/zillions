@@ -243,12 +243,16 @@ Moves shielded funds to one of the account's own transparent addresses.
     usual", with no percent, block count or minutes: the expiry window is
     about 50 minutes, which reads as a wait. The receipt's title says what
     happened by type ("Transaction Sent", "Funds Received", or "Transaction
-    Expired" once it expires), under a check mark.
+    Expired" once it expires), under a check mark (a cross once expired).
     The receipt right after a send, and the detail page opened while the
     transaction is pending, end with the same "Awaiting Zcash confirmation"
     card counting down the time left ("1:25"), which turns to "Transaction
-    completed" once history has it mined. One that
-    expires unmined drops off the list;
+    completed" once history has it mined. Any transaction the wallet sent
+    (send, shield, unshield, swap deposit, payment link funding, migration
+    step) that expires unmined stays in the list for good as "Expired", on
+    its row and its detail page, saying the funds stayed in the wallet:
+    nothing left it, and what it would have spent is spendable again. Should
+    it show up mined after all, the completed entry replaces it;
   - **Time**.
 - A **detail page** per transaction: type, status, amounts broken down (e.g.
   "Sent from Transparent" / "Received in Shielded"), fee, from, to, time,
@@ -374,7 +378,8 @@ due. How it's built is in [migration.md](design/migration.md).
   user sends it.
 - The plan is kept in this browser only. Another browser or device shows
   the Orchard balance and **Migrate**, not the plan. If the notes a step
-  needs were spent elsewhere, the remaining steps are planned again.
+  needs were spent elsewhere, the remaining steps are planned again. A step
+  that expires unmined is due again, to send anew.
 - Every migration starts with a preparation step, even one that moves a
   single transfer.
 - In history (2.6), transfers show as Migrated, Orchard → Ironwood; the

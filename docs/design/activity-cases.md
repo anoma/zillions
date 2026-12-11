@@ -26,12 +26,15 @@ lightwalletd: **by address**, the transparent sync's history of our
 addresses; **by txid**, the whole transaction asked for by its id, for exact
 fees, whom it paid and a transparent sender, which tells lightwalletd the
 transaction is ours. A shielded payment received is never asked for.
+**Wallet** is what this browser recorded at the broadcast: a transaction
+that expired unmined is on chain nowhere.
 
 ## From our Ironwood
 
 | ID&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Zillions | From → To | Data source | Zodl | Zingo | Vizor | Zkool |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `i-xi` | Sent −10,000 · fee 10,000 | Shielded → u1theirs | Indexer + RPC by txid | sent 20,000 · fee 10,000 | sent 10,000 · fee 10,000 | sent 10,000 · fee 10,000 | Sent −20,000 · fee 10,000 |
+| `i-xi-exp` | Sent −10,000 · fee 10,000 · Expired | Shielded → u1theirs | Wallet | Sending failed 10,000 | not checked | not checked | not checked |
 | `i-xi-nc` | Sent −10,000 · fee 10,000 | Shielded → u1theirs | Indexer + RPC by txid | sent 20,000 · fee 10,000 | sent 10,000 · fee 10,000 | sent 10,000 · fee 10,000 | Sent −20,000 · fee 10,000 |
 | `i-xi2` | Sent −15,000 · fee 15,000 | Shielded → u1theirs +1 | Indexer + RPC by txid | sent 30,000 · fee 15,000 | sent 10,000 + sent 5,000 · fee 15,000 | sent 15,000 · fee 15,000 | Sent −30,000 · fee 15,000 |
 | `i-xi-lost` | Sent −10,000 · fee 10,000 | Shielded → Shielded | Indexer + RPC by txid | sent 80,000 · fee 10,000 | not checked | not checked | Sent −20,000 · fee 10,000 |
@@ -40,6 +43,7 @@ transaction is ours. A shielded payment received is never asked for.
 | `i-t` | Unshielded 10,000 · fee 15,000 | Shielded → Transparent | Indexer + RPC by address | sent 15,000 · fee 15,000 | send-to-self 85,000 · fee 15,000 | no row | Unshield −15,000 · fee 15,000 |
 
 - `i-xi` to someone's Ironwood: Ironwood 100,000 → them Ironwood 10,000 · change Ironwood 80,000 · fee 10,000.
+- `i-xi-exp` to someone's Ironwood, expired unmined: Ironwood 100,000 → them Ironwood 10,000 · change Ironwood 80,000 · fee 10,000, never mined. The note it would have spent stays unspent and spendable again.
 - `i-xi-nc` to someone's Ironwood, no change: Ironwood 20,000 → them Ironwood 10,000 · fee 10,000.
 - `i-xi2` to two people's Ironwood: Ironwood 100,000 → them Ironwood 10,000 · another Ironwood 5,000 · change Ironwood 70,000 · fee 15,000. To names the first recipient and counts the rest; the detail page lists each with what it was paid.
 - `i-xi-lost` to someone's Ironwood, outgoing recovery failed: Ironwood 100,000 → them Ironwood 10,000 (not recovered) · change Ironwood 80,000 · fee 10,000. With the transaction by txid, the value balance gives the fee, and what the shielded outputs held beyond our change is the payment recovery missed. With no outgoing note, Zodl takes it for a transfer to itself and shows what came back.
