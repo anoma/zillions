@@ -25,10 +25,11 @@ It installs dependencies, copies each app's `.env.example` to `.env` (keeping
 any `.env` you already have) and builds zcore if it isn't built yet. Run
 `pnpm zcore:build` again after pulling zcore changes.
 
-`.env.example` targets mainnet. For testnet, set `ZCASH_NETWORK=test` in the
+`.env.example` targets testnet. For mainnet, set `ZCASH_NETWORK=main` in the
 repo root `.env` (one setting for the app and the keychain, checked at startup
 against the indexer and lightwalletd: `apps/app/src/lib/wallet/chain/network.ts`)
-and point `VITE_GRPC_URL` and `VITE_INDEXER_URL` at testnet servers.
+and point `VITE_GRPC_URL` and `VITE_INDEXER_URL` at mainnet servers; the
+indexer must serve `/network`.
 
 The app signs through the Zillions Keychain extension. Download the Chrome zip
 from the latest `zillions-keychain` [release](https://github.com/anoma/zillions-frontend/releases),
