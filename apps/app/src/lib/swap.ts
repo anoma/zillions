@@ -197,35 +197,92 @@ export function applySlippage(
   return scaledBigIntDiv(scaledBigIntMul(amount, kept), hundred, decimals);
 }
 
-/** The blockchains the tokens are on, once each, by name. */
-export function tokenBlockchains(tokens: TokenResponse[]) {
-  return [...new Set(tokens.map((t) => t.blockchain))].sort((a, b) =>
-    blockchainName(a).localeCompare(blockchainName(b)),
-  );
+/**
+ * The 20 largest coins by CoinGecko market cap on 2026-12-14, as 1Click asset
+ * ids, largest first. Curated: meme coins, wrapped copies (WBTC, cbBTC,
+ * wstETH, USDT0) and ZEC, the other side of every swap, are left out. One per
+ * coin: on its own chain, else Ethereum's. NEAR is wNEAR, 1Click's NEAR on
+ * NEAR. Hard-coded: ranks shift slowly, and looking them up would tell another
+ * service who runs the wallet.
+ */
+const TOP_TOKEN_ASSET_IDS = [
+  "nep141:btc.omft.near", // BTC
+  "nep141:eth.omft.near", // ETH
+  "nep141:eth-0xdac17f958d2ee523a2206206994597c13d831ec7.omft.near", // USDT
+  "nep141:eth-0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48.omft.near", // USDC
+  "nep141:bnb.omdep.near", // BNB
+  "nep141:xrp.omft.near", // XRP
+  "nep141:sol.omft.near", // SOL
+  "nep141:tron.omft.near", // TRX
+  "nep141:eth-0x514910771af9ca656af840dff83e8264ecf986ca.omft.near", // LINK
+  "nep141:hood-0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34.omft.near", // USDe
+  "nep141:cardano.omft.near", // ADA
+  "nep245:v2_1.omni.hot.tg:1100_111bzQBB5v7AhLyPMDwS8uJgQV24KaAPXtwyVWu2KXbbfQU6NXRCz", // XLM
+  "nep141:eth-0x6b175474e89094c44da98b954eedeac495271d0f.omft.near", // DAI
+  "nep141:bch.omft.near", // BCH
+  "nep141:wrap.near", // wNEAR
+  "nep141:ltc.omft.near", // LTC
+  "nep141:eth-0x68749665ff8d2d112fa859aa293f07a622782f38.omft.near", // XAUT
+  "nep141:avax.omdep.near", // AVAX
+  "nep141:hood-0x5fc5360d0400a0fd4f2af552add042d716f1d168.omft.near", // USDG
+  "nep141:eth-0x1f9840a85d5af5bf1d1762f925bdaddc4201f984.omft.near", // UNI
+];
+
+const TOP_TOKEN_RANK = new Map(TOP_TOKEN_ASSET_IDS.map((id, i) => [id, i]));
+
+/** The top tokens first, largest first; the rest after, in order. */
+function topTokensFirst(tokens: TokenResponse[]) {
+  const rank = (t: TokenResponse) =>
+    TOP_TOKEN_RANK.get(t.assetId) ?? TOP_TOKEN_ASSET_IDS.length;
+  return tokens.toSorted((a, b) => rank(a) - rank(b));
+}
+
+/** How closely `word` matches `text`: 3 equal, 2 a prefix, 1 inside, 0 not at all. */
+function wordScore(text: string, word: string) {
+  if (text === word) return 3;
+  if (text.startsWith(word)) return 2;
+  return text.includes(word) ? 1 : 0;
 }
 
 /**
- * Whether a token is on `blockchain` (any, when undefined) and each word of
- * `query` is in its symbol, blockchain name or blockchain id, ignoring case:
- * "usdc arb" finds USDC on Arbitrum.
+ * The tokens with at least one word of `query` in their symbol, blockchain
+ * name or blockchain id, ignoring case. Tokens that match more words come
+ * first, then closer matches, then symbol matches: "usdc near" lists USDC on
+ * NEAR, then other USDC and NEAR tokens.
+ * An empty query keeps every token, the top tokens first.
  */
-export function matchesToken(
-  token: TokenResponse,
-  query: string,
-  blockchain?: string,
-) {
-  const haystack = [
-    token.symbol,
-    blockchainName(token.blockchain),
-    token.blockchain,
-  ].map((s) => s.toLowerCase());
-  return (
-    (blockchain === undefined || token.blockchain === blockchain) &&
-    query
-      .toLowerCase()
-      .split(/\s+/)
-      .every((word) => haystack.some((s) => s.includes(word)))
-  );
+export function searchTokens(tokens: TokenResponse[], query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return topTokensFirst(tokens);
+
+  return tokens
+    .map((token) => {
+      const symbol = token.symbol.toLowerCase();
+      const chainName = blockchainName(token.blockchain).toLowerCase();
+      let matched = 0;
+      let score = 0;
+      let symbolScore = 0;
+      for (const word of words) {
+        const inSymbol = wordScore(symbol, word);
+        const best = Math.max(
+          inSymbol,
+          wordScore(chainName, word),
+          wordScore(token.blockchain, word),
+        );
+        if (best) matched++;
+        score += best;
+        symbolScore += inSymbol;
+      }
+      return { token, matched, score, symbolScore };
+    })
+    .filter((r) => r.matched)
+    .sort(
+      (a, b) =>
+        b.matched - a.matched ||
+        b.score - a.score ||
+        b.symbolScore - a.symbolScore,
+    )
+    .map((r) => r.token);
 }
 
 /** What to say when the user's refund or recipient address doesn't fit its blockchain. */
