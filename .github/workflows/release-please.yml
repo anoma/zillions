@@ -50,7 +50,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CONTEXT: production
       - run: pnpm keychain:zip
-      - run: gh release upload "$TAG" apps/keychain/.output/*.zip --clobber
+      # zcore-pkg.tar.gz: the zcore it shipped, which ci.yml's keychain-compat
+      # checks new apps against. Artifacts expire; release assets don't.
+      - run: tar -czf zcore-pkg.tar.gz -C packages/zcore pkg
+      - run: gh release upload "$TAG" apps/keychain/.output/*.zip zcore-pkg.tar.gz --clobber
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.keychain_tag_name }}
