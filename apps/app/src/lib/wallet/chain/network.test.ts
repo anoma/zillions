@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-
 import { NETWORK } from "../config";
 
 const load = async () => (await import("./network")).validateNetwork();
@@ -52,6 +51,18 @@ test("stops when the indexer is on the other network", async () => {
     ),
   );
   await expect(load()).rejects.toThrow(`the indexer says ${other}`);
+});
+
+test("names the status when the indexer has no /network", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      url.endsWith("/network")
+        ? new Response("", { status: 404 })
+        : grpc(reply([4, NETWORK])),
+    ),
+  );
+  await expect(load()).rejects.toThrow("/network answered 404");
 });
 
 test("stops when lightwalletd is on the other network", async () => {

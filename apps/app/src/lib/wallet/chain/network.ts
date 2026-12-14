@@ -11,7 +11,10 @@ import { lightdNetwork } from "./lightwalletd";
 
 async function check(): Promise<void> {
   const [indexer, lightd] = await Promise.allSettled([
-    fetchWithRetry(`${INDEXER_URL}/network`).then((res) => res.text()),
+    fetchWithRetry(`${INDEXER_URL}/network`).then((res) => {
+      if (!res.ok) throw new Error(`/network answered ${res.status}`);
+      return res.text();
+    }),
     lightdNetwork(),
   ]);
 
