@@ -11,8 +11,8 @@ export type Keychain = Zillions;
 
 export const KeychainEvent = Events;
 
-// The first that shares only the connected account: `account()`, `switchAccount()`.
-export const MIN_KEYCHAIN_VERSION = "0.15.0";
+// Keychain builds the transaction and must select the NU8 consensus branch.
+export const MIN_KEYCHAIN_VERSION = "0.17.0";
 
 export function keychain(): Keychain {
   invariant(window.zc, "Keychain not installed");

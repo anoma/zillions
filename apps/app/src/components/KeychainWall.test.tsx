@@ -28,7 +28,7 @@ const shielded: ZCashKeychainAccount = {
 
 function stubKeychain(overrides: Partial<Keychain> = {}) {
   const zc = {
-    version: () => "0.15.0",
+    version: () => "0.17.0",
     isConnected: async () => true,
     connect: vi.fn(async () => {}),
     account: async () => ({ transparent, shielded }),
@@ -92,11 +92,15 @@ test("on the claim page the setup sits in the page's flow, with no scroll box of
   expect(scrolls("Connect Keychain")).toBeNull();
 });
 
-test("an outdated keychain asks for a newer one", () => {
-  stubKeychain({ version: () => "0.14.0" });
-  renderWall();
-  expect(screen.getByText("Keychain outdated")).toBeTruthy();
-});
+test.each(["0.14.0", "0.15.0", "0.16.0"])(
+  "the wallet requests an upgrade before connecting to Keychain %s",
+  (version) => {
+    const keychain = stubKeychain({ version: () => version });
+    renderWall();
+    expect(screen.getByText("Keychain outdated")).toBeTruthy();
+    expect(keychain.connect).not.toHaveBeenCalled();
+  },
+);
 
 test("a keychain not yet connected is asked to connect on arrival", async () => {
   let connected = false;
