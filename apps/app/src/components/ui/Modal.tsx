@@ -37,7 +37,8 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={twMerge(
-          "relative flex w-full flex-col overflow-hidden",
+          // Isolated so ActionButton's fill, painted at z-index -1, stays above the surface.
+          "relative isolate flex w-full flex-col overflow-hidden",
           "rounded-[10px] bg-surface shadow-[0_4px_34px_rgb(0_0_0/0.25)]",
           // The dark page is the same surface: lift the modal off it.
           "dark:border dark:border-line-strong dark:bg-card",

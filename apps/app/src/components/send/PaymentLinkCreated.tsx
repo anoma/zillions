@@ -206,6 +206,7 @@ export function LinkShare({
             <ActionButton
               type="button"
               size="sm"
+              className="py-2"
               outlineColor="black"
               onClick={() => {
                 // Closing the share sheet rejects; there's nothing to report.
