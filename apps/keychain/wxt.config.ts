@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import { config as loadDotenv } from "dotenv";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import svgr from "vite-plugin-svgr";
@@ -31,8 +31,13 @@ const buildProcessEnv = (
   // One network setting for both apps, in the repo root `.env`
   // (`.env.example` documents it). No default: an unset or unknown value
   // breaks the build rather than deriving mainnet addresses regardless.
+  // No local `.env` (CI, Netlify, a fresh checkout): the committed example,
+  // which targets mainnet.
   const rootEnv: Record<string, string | undefined> = {};
-  loadDotenv({ path: r("../../.env"), processEnv: rootEnv });
+  loadDotenv({
+    path: r(existsSync(r("../../.env")) ? "../../.env" : "../../.env.example"),
+    processEnv: rootEnv,
+  });
   const network = process.env.ZCASH_NETWORK ?? rootEnv.ZCASH_NETWORK;
   if (network !== "main" && network !== "test") {
     throw new Error(

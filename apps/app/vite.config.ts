@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { version } from "./package.json";
@@ -102,12 +103,18 @@ export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, process.cwd());
   // The network is one setting for both apps, in the repo root `.env`
   // (`.env.example` documents it): see apps/app/src/lib/wallet/chain/network.ts.
-  // A real build has no default; offline tests always run as mainnet, whatever
-  // the root .env builds for (some tests assert mainnet heights).
+  // Offline tests always run as mainnet, whatever the root .env builds for
+  // (some tests assert mainnet heights). A real build with no root `.env`
+  // (CI, Netlify, a fresh checkout) takes the committed example: mainnet.
+  const root = resolve(process.cwd(), "../..");
   const network =
     mode === "test"
       ? "main"
-      : loadEnv(mode, resolve(process.cwd(), "../.."), "").ZCASH_NETWORK;
+      : (process.env.ZCASH_NETWORK ??
+        loadEnv(mode, root, "").ZCASH_NETWORK ??
+        readFileSync(resolve(root, ".env.example"), "utf-8").match(
+          /^ZCASH_NETWORK=(.*)$/m,
+        )?.[1]);
   if (network !== "main" && network !== "test") {
     throw new Error(
       `Set ZCASH_NETWORK=main or test in the repo root .env (got ${
