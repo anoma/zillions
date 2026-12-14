@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 pnpm install
 
-for example in apps/*/.env.example; do
+for example in .env.example apps/*/.env.example; do
     env="${example%.example}"
     if [ -e "$env" ]; then
         echo "keep    $env"

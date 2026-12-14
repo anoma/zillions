@@ -64,6 +64,9 @@ function lightwalletd(res: ServerResponse, method: string, body: Buffer) {
   switch (method) {
     case "GetLatestBlock":
       return reply(field(1, TIP));
+    // validateNetwork reads the chain name out of the reply's string fields.
+    case "GetLightdInfo":
+      return reply(field(1, Buffer.from("main")));
     case "GetTaddressTransactions":
       return reply();
     case "GetAddressUtxos": {
@@ -95,6 +98,10 @@ createServer((req, res) => {
     const url = new URL(req.url!, "http://localhost");
     const lwd = /^\/lwd\/[\w.]+\/(\w+)$/.exec(url.pathname);
     if (lwd) return lightwalletd(res, lwd[1], Buffer.concat(chunks));
+    if (/^\/indexer\/network$/.test(url.pathname)) {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end("main\n");
+    }
     if (/^\/indexer\/\w+\/tip$/.test(url.pathname)) {
       res.writeHead(302, { location: `${url.pathname}/0` });
       return res.end();

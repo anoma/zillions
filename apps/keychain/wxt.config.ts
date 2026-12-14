@@ -28,6 +28,19 @@ const buildProcessEnv = (
 ): Record<string, string | undefined> => {
   const fileEnv: Record<string, string | undefined> = {};
   loadDotenv({ path: r(".env"), processEnv: fileEnv });
+  // One network setting for both apps, in the repo root `.env`
+  // (`.env.example` documents it). No default: an unset or unknown value
+  // breaks the build rather than deriving mainnet addresses regardless.
+  const rootEnv: Record<string, string | undefined> = {};
+  loadDotenv({ path: r("../../.env"), processEnv: rootEnv });
+  const network = process.env.ZCASH_NETWORK ?? rootEnv.ZCASH_NETWORK;
+  if (network !== "main" && network !== "test") {
+    throw new Error(
+      `Set ZCASH_NETWORK=main or test in the repo root .env (got ${
+        network ? JSON.stringify(network) : "nothing"
+      })`,
+    );
+  }
 
   const env: Record<string, string | undefined> = {
     ...fileEnv,
@@ -41,6 +54,7 @@ const buildProcessEnv = (
   for (const [key, value] of Object.entries(env)) {
     if (key.startsWith("Z_INTERFACE_")) result[key] = value;
   }
+  result.ZCASH_NETWORK = network;
   for (const key of ["TARGET", "NODE_ENV", "npm_package_version"]) {
     result[key] = env[key];
   }
@@ -62,7 +76,6 @@ const zillionsAliases = (): { find: RegExp; replacement: string }[] => {
       },
     ],
   );
-
 
   // nodePolyfills injects shim imports into every module that touches
   // `global`/`Buffer`, including workspace-linked ones like @zillions/zcore.
@@ -178,9 +191,9 @@ export default defineConfig({
     ...(browser === "firefox"
       ? {}
       : {
-        cross_origin_embedder_policy: { value: "require-corp" },
-        cross_origin_opener_policy: { value: "same-origin" },
-      }),
+          cross_origin_embedder_policy: { value: "require-corp" },
+          cross_origin_opener_policy: { value: "same-origin" },
+        }),
     // WebAssembly (@zillions/zcore) compiles in the
     // service worker and extension pages, which the default MV3 CSP
     // (`script-src 'self'`) forbids. `'wasm-unsafe-eval'` is the only addition
@@ -207,65 +220,88 @@ export default defineConfig({
     },
     ...(browser === "firefox"
       ? {
-        browser_specific_settings: {
-          gecko: {
-            // Firefox keys storage and IndexedDB by this ID; without it every
-            // reinstall gets a fresh ID and an empty vault.
-            id: "keychain@zillions.heliax.dev",
-            // MV3 content scripts need their host permission granted; 127+
-            // grants it at install instead of leaving it opt-in. Passkeys
-            // need 150+; older versions get an error at the ceremony.
-            strict_min_version: "128.0",
-            data_collection_permissions: { required: ["none"] },
+          browser_specific_settings: {
+            gecko: {
+              // Firefox keys storage and IndexedDB by this ID; without it every
+              // reinstall gets a fresh ID and an empty vault.
+              id: "keychain@zillions.heliax.dev",
+              // MV3 content scripts need their host permission granted; 127+
+              // grants it at install instead of leaving it opt-in. Passkeys
+              // need 150+; older versions get an error at the ceremony.
+              strict_min_version: "128.0",
+              data_collection_permissions: { required: ["none"] },
+            },
           },
-        },
-      }
+        }
       : {}),
   }),
 
-  vite: ({ browser, mode }) => ({
-    define: {
-      "process.env": JSON.stringify(buildProcessEnv(browser, mode)),
-      // The Keystone UR libraries branch on the Node version; in the browser
-      // there is none.
-      "process.version": JSON.stringify(""),
-    },
-    plugins: [
-      tailwindcss(),
-      svgr({
-        svgrOptions: {
-          prettier: false,
-          svgo: false,
-          titleProp: true,
-          ref: true,
-        },
-        include: "**/*.svg",
-      }),
-      nodePolyfills({
-        globals: { Buffer: true, global: true, process: true },
-        protocolImports: true,
-        exclude: ["vm"],
-      }),
-      {
-        name: "zillions-alias",
-        config() {
-          return { resolve: { alias: zillionsAliases() } };
-        },
+  vite: ({ browser, mode }) => {
+    const processEnv = buildProcessEnv(browser, mode);
+    return {
+      define: {
+        "process.env": JSON.stringify(processEnv),
+        // The Keystone UR libraries branch on the Node version; in the browser
+        // there is none.
+        "process.version": JSON.stringify(""),
       },
-      {
-        // Vite inlines wasm-bindgen's default `new URL(..., import.meta.url)`
-        // even though we always pass `module_or_path`; see `hooks` above.
-        name: "zcore-no-default-wasm-url",
-        enforce: "pre",
-        transform(code: string, id: string) {
-          if (!/\/zcore\/pkg\/(mt\/)?zcore\.js$/.test(id)) return;
-          const fallback = "new URL('zcore_bg.wasm', import.meta.url)";
-          if (!code.includes(fallback)) {
-            this.error(`zcore.js no longer contains ${fallback}`);
-          }
-          return code.replace(fallback, "undefined");
+      plugins: [
+        tailwindcss(),
+        svgr({
+          svgrOptions: {
+            prettier: false,
+            svgo: false,
+            titleProp: true,
+            ref: true,
+          },
+          include: "**/*.svg",
+        }),
+        nodePolyfills({
+          globals: { Buffer: true, global: true, process: true },
+          protocolImports: true,
+          exclude: ["vm"],
+        }),
+        {
+          name: "zillions-alias",
+          config() {
+            return { resolve: { alias: zillionsAliases() } };
+          },
         },
-      },
-    ],
-  }),
+        {
+          // Vite inlines wasm-bindgen's default `new URL(..., import.meta.url)`
+          // even though we always pass `module_or_path`; see `hooks` above.
+          name: "zcore-no-default-wasm-url",
+          enforce: "pre",
+          transform(code: string, id: string) {
+            if (!/\/zcore\/pkg\/(mt\/)?zcore\.js$/.test(id)) return;
+            const fallback = "new URL('zcore_bg.wasm', import.meta.url)";
+            if (!code.includes(fallback)) {
+              this.error(`zcore.js no longer contains ${fallback}`);
+            }
+            return code.replace(fallback, "undefined");
+          },
+        },
+        {
+          // Vite applies `define` only when bundling: in dev, extension pages
+          // load their modules straight from the dev server, where
+          // `process.env.ZCASH_NETWORK` would stay unreplaced and read the node
+          // polyfill's empty `process` (Vite itself dev-replaces only
+          // `process.env.NODE_ENV`). Serve the same values a build inlines.
+          name: "zillions-process-env-dev",
+          apply: "serve",
+          transform(code: string, id: string) {
+            if (!/\.[jt]sx?$/.test(id.split("?")[0]!)) return;
+            if (!code.includes("process.env")) return;
+            return code.replace(
+              /\bprocess\.env\.(\w+)\b/g,
+              (read, key: string) =>
+                key in processEnv
+                  ? (JSON.stringify(processEnv[key]) ?? "undefined")
+                  : read,
+            );
+          },
+        },
+      ],
+    };
+  },
 });

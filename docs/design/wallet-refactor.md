@@ -58,8 +58,9 @@ after the indexer (`zcrawler`), not after what the app sees. Payment links
   yet.
 - **Pending transactions** left `SyncStatus` and are a list of their own in
   the wallet state.
-- **One config module** reads `VITE_ZCASH_NETWORK`, `VITE_INDEXER_URL` and
-  `VITE_GRPC_URL`. Seven files read them before.
+- **One config module** reads `VITE_INDEXER_URL` and `VITE_GRPC_URL`. Seven
+  files read them before. The network is one repo root `.env` setting
+  (`ZCASH_NETWORK`) for both apps, validated at startup against both servers.
 
 ## Layout
 

@@ -25,7 +25,9 @@ It installs dependencies, copies each app's `.env.example` to `.env` (keeping
 any `.env` you already have) and builds zcore if it isn't built yet. Run
 `pnpm zcore:build` again after pulling zcore changes.
 
-`.env.example` targets mainnet. For testnet, set `VITE_ZCASH_NETWORK=test`
+`.env.example` targets mainnet. For testnet, set `ZCASH_NETWORK=test` in the
+repo root `.env` (one setting for the app and the keychain, checked at startup
+against the indexer and lightwalletd: `apps/app/src/lib/wallet/chain/network.ts`)
 and point `VITE_GRPC_URL` and `VITE_INDEXER_URL` at testnet servers.
 
 The app signs through the Zillions Keychain extension. Download the Chrome zip
@@ -60,7 +62,8 @@ Netlify builds `production` (app.zillions.money), `main` and PR previews with
 instead of compiling Rust ([how](../../docs/design/wasm-ci-build.md)). Netlify's
 env vars:
 
-- `VITE_GRPC_URL`, `VITE_INDEXER_URL`, `VITE_ZCASH_NETWORK`: as in `.env.example`.
+- `ZCASH_NETWORK`: `main` or `test`, as in the repo root `.env.example`.
+- `VITE_GRPC_URL`, `VITE_INDEXER_URL`: as in `.env.example`.
 - `ZCORE_GITHUB_TOKEN`: a fine-grained GitHub token for `anoma/zillions-frontend`
   with only Actions: read, approved by the `anoma` org. When it expires, every
   deploy fails in `fetch-zcore.mjs` with a 401 or 404: create a new one and

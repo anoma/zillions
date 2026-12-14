@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
+import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { version } from "./package.json";
 import { voteServers, votingConfigUrls } from "./src/lib/vote";
@@ -99,9 +100,25 @@ function netlifyHeaders(env: Record<string, string>): Plugin {
 // https://vite.dev/config/
 export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, process.cwd());
+  // The network is one setting for both apps, in the repo root `.env`
+  // (`.env.example` documents it): see apps/app/src/lib/wallet/chain/network.ts.
+  // A real build has no default; offline tests always run as mainnet, whatever
+  // the root .env builds for (some tests assert mainnet heights).
+  const network =
+    mode === "test"
+      ? "main"
+      : loadEnv(mode, resolve(process.cwd(), "../.."), "").ZCASH_NETWORK;
+  if (network !== "main" && network !== "test") {
+    throw new Error(
+      `Set ZCASH_NETWORK=main or test in the repo root .env (got ${
+        network ? JSON.stringify(network) : "nothing"
+      })`,
+    );
+  }
   return {
     define: {
       __APP_VERSION__: JSON.stringify(version),
+      __ZCASH_NETWORK__: JSON.stringify(network),
       // Tests run offline.
       __SETUP_CHUNKS__: JSON.stringify(
         mode === "test"

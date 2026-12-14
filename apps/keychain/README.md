@@ -53,7 +53,8 @@ pnpm --filter zillions-keychain exec wxt build -b firefox
 ```
 
 The extension is written to `apps/keychain/.output/firefox-mv3`. No
-environment variables are needed.
+environment variables of its own are needed: the network comes from the repo
+root `.env` (`ZCASH_NETWORK`), the one setting shared with the app.
 
 The WebAssembly ships prebuilt: `packages/zcore/pkg` is CI's build of
 `packages/zcore` (`.github/workflows/build-wasm.yml`); `packages/zcore/build.sh`

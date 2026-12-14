@@ -333,3 +333,29 @@ export async function sendTransaction(raw: Uint8Array) {
     throw new Error(`Broadcast rejected: ${text(response, 2)}`);
   }
 }
+
+/**
+ * The chain name lightwalletd reports, "main" or "test". Servers disagree on
+ * where `chain_name` sits in `LightdInfo` (Zebra's is field 4, the canonical
+ * proto's is 6), so every string field is read and one that names a network
+ * is the answer.
+ */
+export async function lightdNetwork(): Promise<string> {
+  const [info] = await call("GetLightdInfo", new Uint8Array());
+  if (!info) {
+    throw new Error("lightwalletd answered GetLightdInfo with nothing");
+  }
+  const strings = [...fields(info).values()]
+    .flat()
+    .filter((value): value is Uint8Array => value instanceof Uint8Array)
+    .map((value) => new TextDecoder().decode(value).trim().toLowerCase());
+  const named = strings.find((value) => value === "main" || value === "test");
+  if (!named) {
+    throw new Error(
+      `lightwalletd reports no chain name (its fields say: ${strings
+        .map((value) => JSON.stringify(value))
+        .join(", ")})`,
+    );
+  }
+  return named;
+}
