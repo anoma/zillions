@@ -1,6 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useContext, useEffect } from "react";
-import { LuMoon, LuSun } from "react-icons/lu";
+import { LuArrowLeftRight, LuMoon, LuSun } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import { SetNavEnabledContext } from "../context/nav";
 import { useDarkMode } from "../hooks/useDarkMode";
@@ -18,6 +18,7 @@ const navItems = [
   { label: "Wallet", to: "/", icon: HouseIcon },
   { label: "Send", to: "/send", icon: ArrowUpIcon },
   { label: "Receive", to: "/receive", icon: ArrowDownIcon },
+  { label: "Swap", to: "/swap", icon: LuArrowLeftRight },
   { label: "Transactions", to: "/transactions", icon: RotateCcwIcon },
 ] as const;
 
@@ -155,7 +156,7 @@ export function BottomNav({ enabled }: { enabled: boolean }) {
   const current = enabled ? sectionOf(pathname) : undefined;
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-10 grid grid-cols-4 border-t border-line bg-surface">
+    <nav className="fixed bottom-0 inset-x-0 z-10 grid grid-cols-5 border-t border-line bg-surface">
       {navItems.map((item) => (
         <Link
           key={item.to}
