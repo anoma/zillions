@@ -201,8 +201,8 @@ export function applySlippage(
  * The 20 largest coins by CoinGecko market cap on 2026-12-14, as 1Click asset
  * ids, largest first. Curated: meme coins, wrapped copies (WBTC, cbBTC,
  * wstETH, USDT0) and ZEC, the other side of every swap, are left out. One per
- * coin: on its own chain, else Ethereum's. NEAR is wNEAR, 1Click's NEAR on
- * NEAR. Hard-coded: ranks shift slowly, and looking them up would tell another
+ * coin: on its own chain, else Ethereum's, else the only chain 1Click lists
+ * it on (USDe, USDG). NEAR is wNEAR, 1Click's NEAR on NEAR. Hard-coded: ranks shift slowly, and looking them up would tell another
  * service who runs the wallet.
  */
 const TOP_TOKEN_ASSET_IDS = [
@@ -247,15 +247,15 @@ function wordScore(text: string, word: string) {
 /**
  * The tokens with at least one word of `query` in their symbol, blockchain
  * name or blockchain id, ignoring case. Tokens that match more words come
- * first, then closer matches, then symbol matches: "usdc near" lists USDC on
- * NEAR, then other USDC and NEAR tokens.
- * An empty query keeps every token, the top tokens first.
+ * first, then closer matches, then symbol matches, then the top tokens:
+ * "usdc near" lists USDC on NEAR, then other USDC and NEAR tokens. An empty
+ * query keeps every token, the top tokens first.
  */
 export function searchTokens(tokens: TokenResponse[], query: string) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return topTokensFirst(tokens);
 
-  return tokens
+  return topTokensFirst(tokens)
     .map((token) => {
       const symbol = token.symbol.toLowerCase();
       const chainName = blockchainName(token.blockchain).toLowerCase();

@@ -74,6 +74,14 @@ describe("token picking", () => {
     expect(searchTokens(tokens, "eth sol")).toEqual([tokens[1], tokens[0]]);
   });
 
+  it("breaks ties by the top tokens", () => {
+    const eth = [
+      { symbol: "ETH", blockchain: "near", assetId: "nep141:eth.bridge.near" },
+      { symbol: "ETH", blockchain: "eth", assetId: "nep141:eth.omft.near" },
+    ] as TokenResponse[];
+    expect(searchTokens(eth, "eth")).toEqual([eth[1], eth[0]]);
+  });
+
   it("puts closer matches first, symbols before blockchains", () => {
     const more = [
       token("USDC", "eth"),
