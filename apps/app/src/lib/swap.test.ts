@@ -4,11 +4,10 @@ import {
   applySlippage,
   formatChange,
   isSlippage,
-  matchesToken,
   priceImpact,
   quoteErrorMessage,
+  searchTokens,
   slippageLabel,
-  tokenBlockchains,
 } from "./swap";
 
 describe("isSlippage", () => {
@@ -46,26 +45,50 @@ describe("token picking", () => {
     token("USDT", "arb"),
   ];
 
-  it("lists each blockchain once, by name", () => {
-    expect(tokenBlockchains(tokens)).toEqual(["arb", "sol"]);
-  });
-
-  it("matches symbol or blockchain name, within a blockchain", () => {
-    expect(tokens.filter((t) => matchesToken(t, "usd"))).toHaveLength(2);
-    expect(tokens.filter((t) => matchesToken(t, "arbit"))).toHaveLength(2);
-    expect(tokens.filter((t) => matchesToken(t, "usd", "arb"))).toEqual([
-      tokens[2],
+  it("keeps every token for an empty query, the top tokens first", () => {
+    expect(searchTokens(tokens, "  ")).toEqual(tokens);
+    const withTop = [
+      ...tokens,
+      { symbol: "ETH", blockchain: "eth", assetId: "nep141:eth.omft.near" },
+      { symbol: "BTC", blockchain: "btc", assetId: "nep141:btc.omft.near" },
+    ] as TokenResponse[];
+    expect(searchTokens(withTop, "")).toEqual([
+      withTop[4],
+      withTop[3],
+      ...tokens,
     ]);
   });
 
-  it("matches each word against symbol or network", () => {
-    expect(tokens.filter((t) => matchesToken(t, "usd arbitrum"))).toEqual([
+  it("matches symbol or blockchain name", () => {
+    expect(searchTokens(tokens, "usd")).toHaveLength(2);
+    expect(searchTokens(tokens, "arbit")).toHaveLength(2);
+    expect(searchTokens(tokens, "doge")).toEqual([]);
+  });
+
+  it("lists tokens matching every word first, then some words", () => {
+    expect(searchTokens(tokens, "usdt arbitrum")).toEqual([
       tokens[2],
+      tokens[1],
     ]);
-    expect(tokens.filter((t) => matchesToken(t, " sol usdc "))).toEqual([
-      tokens[0],
-    ]);
-    expect(tokens.filter((t) => matchesToken(t, "eth sol"))).toEqual([]);
+    expect(searchTokens(tokens, " sol usdc ")).toEqual([tokens[0]]);
+    expect(searchTokens(tokens, "eth sol")).toEqual([tokens[1], tokens[0]]);
+  });
+
+  it("breaks ties by the top tokens", () => {
+    const eth = [
+      { symbol: "ETH", blockchain: "near", assetId: "nep141:eth.bridge.near" },
+      { symbol: "ETH", blockchain: "eth", assetId: "nep141:eth.omft.near" },
+    ] as TokenResponse[];
+    expect(searchTokens(eth, "eth")).toEqual([eth[1], eth[0]]);
+  });
+
+  it("puts closer matches first, symbols before blockchains", () => {
+    const more = [
+      token("USDC", "eth"),
+      token("WETH", "arb"),
+      token("ETH", "op"),
+    ];
+    expect(searchTokens(more, "eth")).toEqual([more[2], more[0], more[1]]);
   });
 });
 

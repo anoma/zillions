@@ -1,12 +1,11 @@
 import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { twMerge } from "tailwind-merge";
-import { matchesToken, tokenBlockchains } from "../../lib/swap";
+import { searchTokens } from "../../lib/swap";
 import { Modal } from "../ui/Modal";
-import { ChainFilter } from "./ChainFilter";
 import { TokenOption } from "./TokenOption";
 
-/** Pick a token to swap, searching by symbol or blockchain, filtering by blockchain. */
+/** Pick a token to swap, searching by symbol or blockchain. */
 export function TokenPickerModal({
   title,
   sectionLabel,
@@ -24,22 +23,25 @@ export function TokenPickerModal({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [blockchain, setBlockchain] = useState<string>();
+  // The list re-renders after the keystroke paints, so typing never waits on it.
+  const deferredQuery = useDeferredValue(query);
 
-  const blockchains = tokenBlockchains(tokens);
-  const shown = tokens.filter((t) => matchesToken(t, query, blockchain));
+  const shown = useMemo(
+    () => searchTokens(tokens, deferredQuery),
+    [tokens, deferredQuery],
+  );
 
   return (
     <Modal
       title={title}
       onClose={onClose}
-      className="h-[min(42rem,calc(100dvh-2rem))] max-w-140"
+      className="h-[min(42rem,calc(100dvh-2rem))] max-w-102"
     >
       <div className="px-7 pt-6 pb-5">
         <input
           type="search"
           aria-label="Search assets"
-          placeholder="Search"
+          placeholder="Search by asset or chain"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           autoFocus={matchMedia("(pointer: fine)").matches}
@@ -54,36 +56,31 @@ export function TokenPickerModal({
           )}
         />
       </div>
-      <div className="flex min-h-0 flex-1 border-t border-line">
-        <ChainFilter
-          blockchains={blockchains}
-          value={blockchain}
-          onChange={setBlockchain}
-        />
-        <div className="min-w-0 flex-1 overflow-y-auto px-4 pt-3 pb-6">
-          {sectionLabel && (
-            <h3 className="px-3 pt-1 pb-3 text-xs font-medium">
-              {sectionLabel}
-            </h3>
-          )}
-          {shown.length ? (
-            <ul className="flex flex-col gap-1">
-              {shown.map((token) => (
-                <li key={token.assetId}>
-                  <TokenOption
-                    token={token}
-                    selected={token.assetId === selected.assetId}
-                    onSelect={() => onSelect(token)}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-2 py-6 text-center text-sm text-gray-500">
-              No assets match.
-            </p>
-          )}
-        </div>
+      <div className="min-h-0 flex-1 overflow-y-auto border-t border-line px-4 pt-3 pb-6">
+        {sectionLabel && (
+          <h3 className="px-3 pt-1 pb-3 text-xs font-medium">{sectionLabel}</h3>
+        )}
+        {shown.length ? (
+          <ul className="flex flex-col gap-1">
+            {shown.map((token) => (
+              // Rows out of view skip layout and paint until scrolled to.
+              <li
+                key={token.assetId}
+                className="[contain-intrinsic-size:auto_4rem] [content-visibility:auto]"
+              >
+                <TokenOption
+                  token={token}
+                  selected={token.assetId === selected.assetId}
+                  onSelect={onSelect}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-2 py-6 text-center text-sm text-gray-500">
+            No assets match.
+          </p>
+        )}
       </div>
     </Modal>
   );

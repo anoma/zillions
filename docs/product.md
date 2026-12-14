@@ -533,6 +533,47 @@ takes effect only through a network upgrade or the grant program.
   - Not yet on Ledger or Keystone accounts: their keys never leave the
     device (3.4 device signing).
 
+### 2.12 Swap — Built
+
+Swaps ZEC for other assets on other chains, and other assets for ZEC, through
+NEAR Intents' 1Click. "Swap" in the sidebar, between Receive and Transactions.
+One side of every swap is always ZEC.
+
+- **Direction**: into ZEC (inbound) or out of ZEC (outbound), switched with
+  one button that swaps the two sides and carries the amount over.
+- **Asset picker**: one list of every asset 1Click offers, each with its logo
+  and chain. A single search box matches asset and chain names: "usdc near"
+  lists USDC on NEAR first, then other USDC and NEAR assets. With no search,
+  20 major assets come first, by market cap, without meme coins or wrapped
+  copies.
+- **Amount** in the from asset. Outbound, it shows the available ZEC, and
+  tapping it fills the maximum. The other side shows the estimated amount, with
+  US dollar values.
+- **Address**: inbound, a refund address on the from asset's chain, for a
+  swap that fails; the ZEC lands in this wallet, shielded. Outbound, the
+  recipient address on the to asset's chain; refunds come back to this wallet.
+  The address is checked against its chain before quoting.
+- **Slippage**: Auto (0.5%) or 0.5%, 1%, 2%, or a custom percent.
+- **Privacy notice**: "This swap is shielded" inbound; "partly shielded"
+  outbound, as the ZEC goes to a transparent deposit address.
+- **Review**: a fresh quote with exchange rate, max slippage, the least the
+  user receives, price impact, fees, and the address. A quote left unconfirmed
+  for 5 minutes expires and must be asked for again.
+- **Inbound deposit**: the exact amount to send and the deposit address, as a
+  QR code and copyable text, then "I've sent the funds". The deposit must
+  arrive within an hour (3 hours from Bitcoin and Bitcoin Cash), or 1Click
+  refunds it.
+- **Outbound send**: confirming sends the ZEC to the deposit address, approved
+  in the Keychain like any send, and shows the receipt.
+- **Tracking**: each swap shows in Transactions in place of its own
+  transactions, with its status (awaiting deposit, in progress, completed,
+  incomplete deposit, refunded, failed), checked while unfinished. A swap the
+  wallet stopped checking says so instead of a stale status. Its receipt shows
+  amounts, fees, addresses and a link to the NEAR Intents explorer.
+- **Privacy**: tokens, quotes and statuses come from 1Click, which learns the
+  swap and the addresses in it. Only the swap page and the history of a wallet
+  that has swapped contact 1Click.
+
 ## 3. Keychain (browser extension)
 
 Holds the user's secrets. Secrets never leave it; it approves and signs on the
