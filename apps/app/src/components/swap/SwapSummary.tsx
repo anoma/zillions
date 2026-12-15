@@ -1,5 +1,6 @@
 import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import { formatAmount } from "../../lib/utils";
+import { ReceiveRow } from "./ReceiveRow";
 import { SlippageControl } from "./SlippageControl";
 import { SummaryRow } from "./SummaryRow";
 
@@ -26,9 +27,9 @@ export function SwapSummary({
           ? `${formatAmount(amounts.from)} ${fromToken.symbol} ≈ ${formatAmount(amounts.to)} ${toToken.symbol}`
           : "—"}
       </SummaryRow>
-      <SummaryRow label="Receive at least" muted={!amounts}>
+      <ReceiveRow slippage={slippage} muted={!amounts}>
         {amounts ? `${formatAmount(amounts.minTo)} ${toToken.symbol}` : "—"}
-      </SummaryRow>
+      </ReceiveRow>
     </dl>
   );
 }
