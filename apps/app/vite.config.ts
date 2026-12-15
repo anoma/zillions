@@ -1,8 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { version } from "./package.json";
 import { voteServers, votingConfigUrls } from "./src/lib/vote";
