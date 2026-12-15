@@ -49,4 +49,8 @@ async function check(): Promise<void> {
 let checked: Promise<void> | undefined;
 
 /** Throws when the build's network disagrees with the indexer or lightwalletd. */
-export const validateNetwork = (): Promise<void> => (checked ??= check());
+export const validateNetwork = (): Promise<void> =>
+  (checked ??= check().catch((err) => {
+    checked = undefined;
+    throw err;
+  }));

@@ -91,6 +91,26 @@ test("stops when lightwalletd names no chain", async () => {
   await expect(load()).rejects.toThrow("reports no chain name");
 });
 
+test("rechecks after a failed check, instead of caching the failure", async () => {
+  const fetchMock = vi.fn(async (url: string) =>
+    url.endsWith("/network")
+      ? new Response(`${NETWORK}\n`)
+      : grpc(reply([4, NETWORK])),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  // The first answer is a refusal (not retried), then the indexer recovers.
+  fetchMock.mockImplementationOnce(async (url: string) =>
+    url.endsWith("/network")
+      ? new Response("", { status: 404 })
+      : grpc(reply([4, NETWORK])),
+  );
+  await expect(load()).rejects.toThrow("/network answered 404");
+  await load();
+  expect(
+    fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/network")),
+  ).toHaveLength(2);
+});
+
 test("stops when the indexer is unreachable, after its retries", async () => {
   vi.useFakeTimers();
   vi.stubGlobal(
