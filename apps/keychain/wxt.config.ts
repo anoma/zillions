@@ -120,6 +120,8 @@ export default defineConfig({
     // This forces the dev browser to reuse the same profile directory
     // keeping cookies, localStorage, and IndexedDB safe between sessions.
     chromiumArgs: ["--user-data-dir=./.wxt/dev-profile"],
+    // The app's dev server (`pnpm --filter zillions-app dev`).
+    startUrls: ["http://localhost:5173/"],
   },
 
   // The background is bundled as a single file, where Vite inlines every
