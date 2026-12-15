@@ -5,5 +5,6 @@ import { useAddressKind } from "./useAddresses";
 export function usePartyPool(party: Party) {
   const address = "address" in party ? party.address : undefined;
   const kind = useAddressKind(address);
-  return "pool" in party ? party.pool : kind;
+  if ("pool" in party) return party.pool;
+  return kind === "pq" ? "transparent" : kind;
 }

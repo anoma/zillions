@@ -13,7 +13,13 @@ vi.mock("../hooks/useAccount", () => ({
 }));
 vi.mock("../hooks/useAddresses", () => ({
   useAddressKind: (to: string) =>
-    to ? (to.startsWith("t1") ? "transparent" : "shielded") : undefined,
+    to
+      ? to.startsWith("t1")
+        ? "transparent"
+        : to.startsWith("tu1")
+          ? "pq"
+          : "shielded"
+      : undefined,
   useFreshAddress: () => "u1own",
   useTransparentReceiver: () => false,
 }));
@@ -105,5 +111,14 @@ test("the warning stays while the plan reloads, and goes once it settles without
 
   plan = { isFetching: false };
   rerender(<SendRoute />);
+  expect(screen.queryByText("This payment draws on Orchard")).toBeNull();
+});
+
+test("a post-quantum recipient is refused at the field", () => {
+  render(<SendRoute />);
+  payTo("tu1theirs");
+  expect(
+    screen.getAllByText("Post-quantum addresses aren't supported yet.").length,
+  ).toBeGreaterThan(0);
   expect(screen.queryByText("This payment draws on Orchard")).toBeNull();
 });

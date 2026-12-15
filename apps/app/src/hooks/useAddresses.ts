@@ -43,14 +43,15 @@ function addressKind(address: string | undefined) {
     queryFn: async () => {
       await initZcore();
       return (address_kind(NETWORK, address!) ?? null) as
-        "shielded" | "transparent" | null;
+        "shielded" | "transparent" | "pq" | null;
     },
   });
 }
 
 /**
  * Where a payment to `address` lands, as zcore reads it: `"shielded"`,
- * `"transparent"`, or null when it isn't a valid address on this network.
+ * `"transparent"`, `"pq"` for a post-quantum transparent one, or null when
+ * it isn't a valid address on this network.
  * Undefined while that's worked out or with no address.
  */
 export const useAddressKind = (address: string | undefined) =>

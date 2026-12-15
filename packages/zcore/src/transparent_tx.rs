@@ -10,6 +10,7 @@ use transparent::keys::{IncomingViewingKey, NonHardenedChildIndex};
 use wasm_bindgen::prelude::*;
 use zcash_keys::address::Address;
 use zcash_keys::keys::UnifiedFullViewingKey;
+use zcash_primitives::transaction::v7::pq_output_index;
 use zcash_primitives::transaction::Transaction;
 use zcash_protocol::consensus::{BlockHeight, BranchId, Network};
 
@@ -105,7 +106,7 @@ pub fn script_address_js(network: &str, script: &[u8]) -> Result<Option<String>,
 struct Input {
     txid: String,
     index: u32,
-    /// `None` unless the input spends a P2PKH output.
+    /// `None` unless the input spends a P2PKH output: PQ inputs too.
     address: Option<String>,
 }
 
@@ -129,7 +130,7 @@ fn spender(network: &Network, script_sig: &zcash_script::script::Code) -> Option
 struct Output {
     index: u32,
     value: u64,
-    /// `None` for a script that pays no single address.
+    /// `None` for a script that pays no single address, and for PQ outputs.
     address: Option<String>,
 }
 
@@ -152,7 +153,7 @@ struct TransparentTx {
 fn parse(network: &Network, height: u32, data: &[u8]) -> Result<TransparentTx, String> {
     let branch = BranchId::for_height(network, BlockHeight::from(height));
     let tx = Transaction::read(data, branch).map_err(|e| e.to_string())?;
-    let (inputs, outputs) = match tx.transparent_bundle() {
+    let (mut inputs, mut outputs): (Vec<_>, Vec<_>) = match tx.transparent_bundle() {
         None => (Vec::new(), Vec::new()),
         Some(bundle) => (
             bundle
@@ -178,6 +179,22 @@ fn parse(network: &Network, height: u32, data: &[u8]) -> Result<TransparentTx, S
                 .collect(),
         ),
     };
+    if let Some(pq) = tx.pq_parts() {
+        // A PQ coin's address needs expiry fields the chain doesn't carry.
+        inputs.extend(pq.inputs().iter().map(|input| Input {
+            txid: input.prevout().txid().to_string(),
+            index: input.prevout().n(),
+            address: None,
+        }));
+        let legacy = outputs.len();
+        for (j, output) in pq.outputs().iter().enumerate() {
+            outputs.push(Output {
+                index: pq_output_index(legacy, j).ok_or("too many outputs")?,
+                value: output.value().into_u64(),
+                address: None,
+            });
+        }
+    }
     let sapling = tx
         .sapling_bundle()
         .into_iter()
@@ -265,6 +282,108 @@ mod tests {
         assert!(tx.outputs.is_empty());
         assert_eq!(tx.value_balance, -16_000);
         assert_eq!(tx.expiry_height, 3_519_134);
+    }
+
+    // A v7 transaction spending a PQ coin into a P2PKH output and a PQ one:
+    // its PQ input and output count like any other, and the PQ output takes
+    // the outpoint index after the legacy outputs.
+    #[test]
+    fn reads_the_post_quantum_inputs_and_outputs_of_a_v7_transaction() {
+        use std::convert::Infallible;
+        use transparent::builder::TransparentSigningSet;
+        use transparent::bundle::OutPoint;
+        use transparent::pq::{bonsai, single_key, ParameterSet};
+        use zcash_primitives::transaction::builder::{BuildConfig, Builder, BundlePadding};
+        use zcash_primitives::transaction::v7::PqTxOut;
+        use zcash_primitives::transaction::TxVersion;
+        use zcash_protocol::consensus::{NetworkUpgrade, Parameters};
+        use zcash_protocol::value::Zatoshis;
+
+        let network = Network::TestNetwork;
+        let nu8 = network.activation_height(NetworkUpgrade::Nu8).unwrap();
+        let key = bonsai::SigningKey::from_seed(bonsai::KeyMode::Regular, &[3; bonsai::SEED_BYTES]);
+        let commitment = single_key::commitment(ParameterSet::Bonsai, &key.public_key()).unwrap();
+        let coin = PqTxOut::new(
+            Zatoshis::const_from_u64(1_000_000),
+            ParameterSet::Bonsai,
+            commitment,
+        );
+        let to = TransparentAddress::PublicKeyHash([7; 20]);
+
+        let mut builder = Builder::new(
+            network,
+            nu8,
+            BuildConfig::Standard {
+                sapling_anchor: None,
+                orchard_anchor: None,
+                ironwood_anchor: None,
+                orchard_padding: BundlePadding::DEFAULT,
+                ironwood_padding: BundlePadding::DEFAULT,
+            },
+        );
+        builder
+            .add_transparent_pq_input::<Infallible>(key, OutPoint::new([2; 32], 5), coin)
+            .unwrap();
+        builder
+            .add_transparent_output(&to, Zatoshis::const_from_u64(300_000))
+            .unwrap();
+        let fee_rule = zcash_client_backend::fees::StandardFeeRule::Zip317;
+        let fee = builder.get_fee(&fee_rule).unwrap().into_u64();
+        builder
+            .add_transparent_pq_output::<Infallible>(
+                ParameterSet::Bonsai,
+                &commitment,
+                Zatoshis::const_from_u64(700_000 - fee),
+            )
+            .unwrap();
+        // No Sapling part, so these are never used: `build` only asks for them.
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../sapling-params");
+        let spend = std::fs::read(format!("{dir}/sapling-spend.params")).unwrap();
+        let output = std::fs::read(format!("{dir}/sapling-output.params")).unwrap();
+        let spend = sapling::circuit::SpendParameters::read(&spend[..], false).unwrap();
+        let output = sapling::circuit::OutputParameters::read(&output[..], false).unwrap();
+        let built = builder
+            .build(
+                &TransparentSigningSet::new(),
+                &[],
+                &[],
+                crate::rng(),
+                &spend,
+                &output,
+                &fee_rule,
+            )
+            .unwrap();
+        let mut raw = Vec::new();
+        built.transaction().write(&mut raw).unwrap();
+        assert_eq!(built.transaction().version(), TxVersion::V7);
+
+        let tx = parse(&network, u32::from(nu8), &raw).expect("parses");
+        let inputs: Vec<_> = tx
+            .inputs
+            .iter()
+            .map(|i| (i.txid.as_str(), i.index, i.address.as_deref()))
+            .collect();
+        assert_eq!(
+            inputs,
+            [(
+                "0202020202020202020202020202020202020202020202020202020202020202",
+                5,
+                None
+            )]
+        );
+        let outputs: Vec<_> = tx
+            .outputs
+            .iter()
+            .map(|o| (o.index, o.value, o.address.clone()))
+            .collect();
+        assert_eq!(
+            outputs,
+            [
+                (0, 300_000, Some(Address::Transparent(to).encode(&network))),
+                (1, 700_000 - fee, None),
+            ]
+        );
+        assert_eq!(tx.value_balance, 0);
     }
 
     #[test]

@@ -96,7 +96,7 @@ function SendRoute() {
   const recipient = (max: boolean) =>
     planRecipient({
       to,
-      valid: Boolean(toKind),
+      valid: Boolean(toKind) && toKind !== "pq",
       isMax: max,
       isPaymentLink,
       standIn: (isPaymentLink && link?.address) || standInTo,
@@ -158,11 +158,17 @@ function SendRoute() {
   // the device's firmware signs transparent bundles alone, so a payment
   // link — which pays a shielded one-time address — and a recipient with no
   // transparent receiver can't go. Blocked at the button, so no ceremony
-  // runs into the signing refusal.
+  // runs into the signing refusal. Paying a post-quantum address needs a v7
+  // transaction this wallet doesn't build yet.
+  const pqTo = !isPaymentLink && toKind === "pq";
   const blocked =
-    transparentOnly === true &&
-    (isPaymentLink || (toKind === "shielded" && transparentReceiver === false));
-  const blockedMessage = "Trezor devices can only pay transparent addresses.";
+    pqTo ||
+    (transparentOnly === true &&
+      (isPaymentLink ||
+        (toKind === "shielded" && transparentReceiver === false)));
+  const blockedMessage = pqTo
+    ? "Post-quantum addresses aren't supported yet."
+    : "Trezor devices can only pay transparent addresses.";
 
   const onSubmit = () => {
     if (blocked) {
@@ -251,7 +257,7 @@ function SendRoute() {
     : reloading
       ? orchardSettled
       : orchardNow;
-  const recipientSet = isPaymentLink || Boolean(toKind);
+  const recipientSet = isPaymentLink || (Boolean(toKind) && !pqTo);
 
   return (
     <FormPage title="Send" onSubmit={onSubmit}>

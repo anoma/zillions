@@ -215,12 +215,18 @@ fn kind(network: &Network, address: &str) -> Option<&'static str> {
     let shielded = [ShieldedPool::Sapling, ShieldedPool::Orchard]
         .into_iter()
         .any(|pool| address.can_receive_as(PoolType::Shielded(pool)));
-    Some(if shielded { "shielded" } else { "transparent" })
+    let pq = matches!(&address, Address::Unified(ua) if ua.has_pq_transparent());
+    Some(match (shielded, pq) {
+        (true, _) => "shielded",
+        (false, true) => "pq",
+        (false, false) => "transparent",
+    })
 }
 
 /// Where a payment to `address` lands: `"shielded"` when it has a shielded
-/// receiver, else `"transparent"` (TEX addresses too). `undefined` when it
-/// isn't a valid address on `network`.
+/// receiver, `"pq"` when only a post-quantum transparent one, else
+/// `"transparent"` (TEX addresses too). `undefined` when it isn't a valid
+/// address on `network`.
 #[wasm_bindgen]
 pub fn address_kind(network: &str, address: &str) -> Result<Option<String>, JsError> {
     let network = parse_network(network).map_err(|e| JsError::new(&e))?;
@@ -281,6 +287,32 @@ mod tests {
         assert_eq!(kind(&network, &tex), Some("transparent"));
         assert_eq!(kind(&Network::TestNetwork, &account.unified), None);
         assert_eq!(kind(&network, "t1notanaddress"), None);
+    }
+
+    #[test]
+    fn tells_a_post_quantum_address_apart() {
+        use zcash_address::unified::PqScheme;
+        use zcash_keys::address::UnifiedAddress;
+
+        let network = Network::MainNetwork;
+        let pq_only =
+            UnifiedAddress::from_pq_transparent_receiver(PqScheme::Bonsai, [0x2a; 32], None, None);
+        assert_eq!(kind(&network, &pq_only.encode(&network)), Some("pq"));
+
+        // Beside an Orchard receiver, the payment goes to Orchard.
+        let unified = account(&network, &[7u8; 32], 0).unwrap().unified;
+        let Some(Address::Unified(ua)) = Address::decode(&network, &unified) else {
+            panic!("a unified address");
+        };
+        let with_orchard =
+            UnifiedAddress::from_receivers(ua.orchard().copied(), None, None, None, None)
+                .unwrap()
+                .with_pq_transparent_receiver(PqScheme::Bonsai, [0x2a; 32])
+                .unwrap();
+        assert_eq!(
+            kind(&network, &with_orchard.encode(&network)),
+            Some("shielded")
+        );
     }
 
     #[test]
