@@ -30,6 +30,7 @@ export type TransactionReceiptCardProps = {
     | "to"
     | "self"
     | "link"
+    | "links"
   > &
     Partial<Pick<Activity, "confirmations">> & {
       memo?: string;
@@ -51,6 +52,7 @@ const TITLE = {
 
 function titleOf(tx: TransactionReceiptCardProps["tx"]) {
   if (tx.status === "Expired") return "Transaction Expired";
+  if (tx.links) return `${tx.links} Payment Links Created`;
   return tx.link ? "Payment Link Created" : TITLE[tx.tx_type];
 }
 
@@ -194,12 +196,19 @@ export function TransactionReceiptCard({
   // +2 for the half-size " ZEC" suffix.
   const valueChars = zatoshiToZec(value).length + 2;
   // The last row is what the whole transaction comes to.
+  const links = BigInt(tx.links ?? 1);
+  const claimFees = CLAIM_FEE * links;
   const rows = tx.link
     ? ([
-        ["Link amount", -tx.value],
-        ["Claim fee", CLAIM_FEE],
+        [
+          tx.links
+            ? `Links (${tx.links} × ${zatoshiToZec(-tx.value / links)} ZEC)`
+            : "Link amount",
+          -tx.value,
+        ],
+        [tx.links ? "Claim fees" : "Claim fee", claimFees],
         ["Transaction fee", tx.fee],
-        ["Total spent", -tx.value + CLAIM_FEE + tx.fee],
+        ["Total spent", -tx.value + claimFees + tx.fee],
       ] as const)
     : (
         {

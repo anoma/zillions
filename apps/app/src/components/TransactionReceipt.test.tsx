@@ -85,6 +85,31 @@ test("a payment link's receipt lists the claim fee apart from what the claimer r
   expect(text).toContain("Total spent0.0004");
 });
 
+test("a round of links' receipt counts a claim fee per link", () => {
+  render(
+    <TransactionReceipt
+      tx={{
+        txid: "t5",
+        tx_type: "Sent",
+        link: true,
+        links: 2,
+        status: "Confirmed",
+        value: -20_000n,
+        fee: 15_000n,
+        timestamp: 1,
+        from: { pool: "shielded" },
+        to: { address: "u1link" },
+      }}
+    />,
+    { wrapper },
+  );
+  const text = document.body.textContent;
+  expect(text).toContain("2 Payment Links Created");
+  expect(text).toContain("Links (2 × 0.0001 ZEC)0.0002");
+  expect(text).toContain("Claim fees0.0002");
+  expect(text).toContain("Total spent0.00055");
+});
+
 const pendingSend = {
   txid: "t4",
   tx_type: "Sent" as const,
