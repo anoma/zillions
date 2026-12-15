@@ -103,9 +103,9 @@ pub fn script_address_js(network: &str, script: &[u8]) -> Result<Option<String>,
 /// An output a transaction spends: the transaction that created it, which of
 /// its outputs it was, and the address it paid.
 #[derive(Serialize)]
-struct Input {
-    txid: String,
-    index: u32,
+pub(crate) struct Input {
+    pub(crate) txid: String,
+    pub(crate) index: u32,
     /// `None` unless the input spends a P2PKH output: PQ inputs too.
     address: Option<String>,
 }
@@ -127,9 +127,9 @@ fn spender(network: &Network, script_sig: &zcash_script::script::Code) -> Option
 }
 
 #[derive(Serialize)]
-struct Output {
-    index: u32,
-    value: u64,
+pub(crate) struct Output {
+    pub(crate) index: u32,
+    pub(crate) value: u64,
     /// `None` for a script that pays no single address, and for PQ outputs.
     address: Option<String>,
 }
@@ -137,12 +137,12 @@ struct Output {
 /// A transaction's transparent side, and what it reveals of its shielded one.
 /// Txids are in the byte order explorers show them in.
 #[derive(Serialize)]
-struct TransparentTx {
+pub(crate) struct TransparentTx {
     txid: String,
-    inputs: Vec<Input>,
-    outputs: Vec<Output>,
+    pub(crate) inputs: Vec<Input>,
+    pub(crate) outputs: Vec<Output>,
     /// Every Sapling, Orchard and Ironwood nullifier it spends (hex).
-    nullifiers: Vec<String>,
+    pub(crate) nullifiers: Vec<String>,
     /// What leaves the shielded pools, net of what enters them: the fee is
     /// this plus the transparent inputs' value less the outputs'.
     value_balance: i64,
@@ -150,7 +150,7 @@ struct TransparentTx {
     expiry_height: u32,
 }
 
-fn parse(network: &Network, height: u32, data: &[u8]) -> Result<TransparentTx, String> {
+pub(crate) fn parse(network: &Network, height: u32, data: &[u8]) -> Result<TransparentTx, String> {
     let branch = BranchId::for_height(network, BlockHeight::from(height));
     let tx = Transaction::read(data, branch).map_err(|e| e.to_string())?;
     let (mut inputs, mut outputs): (Vec<_>, Vec<_>) = match tx.transparent_bundle() {

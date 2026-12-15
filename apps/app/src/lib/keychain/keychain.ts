@@ -29,6 +29,17 @@ export function isKeychainVersionSupported(): boolean {
   return compareVersions(version, MIN_KEYCHAIN_VERSION) >= 0;
 }
 
+// The first that builds, signs and proves payments to post-quantum addresses.
+export const PQ_KEYCHAIN_VERSION = "0.19.0";
+
+/** Whether the installed Keychain can pay a post-quantum address. */
+export function supportsPqPayments(): boolean {
+  const version = isKeychainAvailable() ? keychain().version() : undefined;
+  return (
+    Boolean(version) && compareVersions(version!, PQ_KEYCHAIN_VERSION) >= 0
+  );
+}
+
 /** Locked, for this site; an older Keychain can't say, so false. */
 export async function isKeychainLocked(): Promise<boolean> {
   const zc: Partial<Keychain> = keychain();

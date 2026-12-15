@@ -146,6 +146,10 @@ holds only what the device supports (3.6).
 - **To**: paste any Zcash address (transparent, Sapling or unified). The field
   shows at a glance whether the recipient is transparent or shielded. Without
   an address, the user can send a payment link instead (2.10). — _Planned_
+- **Post-quantum addresses** (`tu…`, from NU8): paid from Ironwood or
+  transparent funds only; with too little in Ironwood, the form says to move
+  funds there first. Shown as a transparent recipient: public, no message.
+  Needs a Keychain that can pay one; Keystone can't yet. — _Built_
 - **Message** (memo): optional, for shielded recipients only, behind an
   "Add a message" link under To so the form stays short. Up to 512 bytes, with
   a counter. Only the recipient can read it. A message typed before the

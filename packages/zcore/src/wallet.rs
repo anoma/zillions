@@ -530,6 +530,41 @@ impl Wallet {
             .collect()
     }
 
+    /// The Ironwood notes a transaction at `target` can spend, oldest first.
+    pub(crate) fn spendable_ironwood(
+        &self,
+        target: TargetHeight,
+    ) -> Vec<ReceivedNote<u32, orchard::Note>> {
+        select(
+            &self.ironwood,
+            orchard_value,
+            ShieldedPool::Ironwood,
+            TargetValue::AllFunds(zcash_client_backend::data_api::MaxSpendMode::MaxSpendable),
+            target,
+            ConfirmationsPolicy::MIN,
+            &[],
+        )
+    }
+
+    /// The UTXOs a transaction at `target` can spend, largest first, with
+    /// their key's scope and index: dust never counts.
+    pub(crate) fn spendable_coins(
+        &self,
+        target: TargetHeight,
+    ) -> Vec<&(WalletTransparentOutput<u32>, TransparentKeyScope, u32)> {
+        let spendable: Vec<_> = self
+            .spendable_utxos(target, ConfirmationsPolicy::MIN)
+            .collect();
+        let mut coins: Vec<_> = self
+            .utxos
+            .iter()
+            .filter(|(o, _, _)| above_dust(u64::from(o.value())))
+            .filter(|(o, _, _)| spendable.iter().any(|s| s.outpoint() == o.outpoint()))
+            .collect();
+        coins.sort_by_key(|(o, _, _)| std::cmp::Reverse(u64::from(o.value())));
+        coins
+    }
+
     pub(crate) fn spendable_orchard(&self) -> Vec<u64> {
         select(
             &self.orchard,

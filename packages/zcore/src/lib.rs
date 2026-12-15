@@ -20,6 +20,7 @@ mod ledger;
 mod link;
 mod migration;
 mod notes;
+mod pq_pay;
 mod roles;
 mod send;
 #[cfg(feature = "threads")]

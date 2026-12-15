@@ -144,12 +144,27 @@ export type SendTxProps = {
   signer: string;
   /** The id of the shielded account whose notes `wallet` holds; the site's own when omitted. */
   account?: string;
-  /** zcore's plan (a send, a shield or a migration step), in zcash_client_backend's protobuf form, base64. */
+  /** zcore's plan (a send, a shield or a migration step), in zcash_client_backend's protobuf form, base64. Unused with `pq`. */
   proposal: string;
+  /**
+   * A payment to a post-quantum address instead of `proposal`: the Keychain
+   * picks the inputs from `wallet` as the site's quote did.
+   */
+  pq?: PqSendRequest;
   wallet: WalletSnapshot;
   trees: TxTrees;
   /** The unused internal address index transparent change goes to. */
   changeIndex?: number;
+};
+
+/** A payment to a post-quantum (`tu`) address, from one kind of funds. */
+export type PqSendRequest = {
+  to: string;
+  /** Zatoshis; ignored with `max`. */
+  amount: number;
+  max?: boolean;
+  /** Ironwood notes (`"shielded"`) or transparent coins. */
+  from: "shielded" | "transparent";
 };
 
 /** A payment link's note, claimed into the site's account. */

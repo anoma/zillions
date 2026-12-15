@@ -695,7 +695,11 @@ const CIRCUIT: OrchardCircuitVersion = OrchardCircuitVersion::PostNu6_3;
 static PROVING_KEY: OnceLock<ProvingKey> = OnceLock::new();
 static VERIFYING_KEY: OnceLock<VerifyingKey> = OnceLock::new();
 
-fn proving_key() -> &'static ProvingKey {
+pub(crate) fn proving_key_ready() -> bool {
+    PROVING_KEY.get().is_some()
+}
+
+pub(crate) fn proving_key() -> &'static ProvingKey {
     PROVING_KEY.get_or_init(|| {
         let pk = ProvingKey::build(CIRCUIT).expect("PostNu6_3 can prove");
         // Tables every later proof commits through: about 29 MiB kept, and
@@ -706,7 +710,7 @@ fn proving_key() -> &'static ProvingKey {
 }
 
 /// The proving key's own copy: building one apart repeats key generation.
-fn verifying_key() -> &'static VerifyingKey {
+pub(crate) fn verifying_key() -> &'static VerifyingKey {
     VERIFYING_KEY.get_or_init(|| proving_key().verifying_key())
 }
 

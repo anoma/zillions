@@ -12,12 +12,16 @@ import initZcore, {
   derive_transparent,
   fresh_address,
   gap_limits,
+  is_pq_pczt,
   link_info,
   open_link_key,
   pczt_keystone_fw_version,
   pczt_ledger_transaction,
   pczt_summary,
   pczt_trezor_transaction,
+  pq_payment_pczt,
+  pq_pczt_summary,
+  pq_sign_pczt,
   proposal_pczt,
   seal_link_key,
   seed_fingerprint,
@@ -197,8 +201,17 @@ export const signPczt = (
   pczt: string,
   seed: Uint8Array,
   hdIndex: number
-): string =>
-  bytesToBase64(sign_pczt(getNetwork(), base64ToBytes(pczt), seed, hdIndex));
+): string => {
+  const bytes = base64ToBytes(pczt);
+  const sign = is_pq_pczt(bytes) ? pq_sign_pczt : sign_pczt;
+  return bytesToBase64(sign(getNetwork(), bytes, seed, hdIndex));
+};
+
+/** Whether `pczt` (base64) pays a post-quantum address: a v3 PCZT no device reads yet. */
+export const isPqPczt = async (pczt: string): Promise<boolean> => {
+  await initZillionsSdk();
+  return is_pq_pczt(base64ToBytes(pczt));
+};
 
 /**
  * What a PCZT (base64) moves, for the approval screen. Shielded inputs are
@@ -210,7 +223,9 @@ export const buildPcztSummary = async (
   ufvk: string
 ): Promise<PcztSummary> => {
   await initZillionsSdk();
-  const summary = pczt_summary(getNetwork(), base64ToBytes(pczt), ufvk);
+  const bytes = base64ToBytes(pczt);
+  const summarize = is_pq_pczt(bytes) ? pq_pczt_summary : pczt_summary;
+  const summary = summarize(getNetwork(), bytes, ufvk);
   return { ...summary, raw: summary };
 };
 
@@ -410,6 +425,18 @@ export const buildPczt = async (
   hdIndex: number
 ): Promise<string> => {
   await initZillionsSdk();
+  if (props.pq) {
+    return bytesToBase64(
+      pq_payment_pczt(
+        getNetwork(),
+        ufvk,
+        props.wallet,
+        props.pq,
+        zcoreTrees(props.trees),
+        props.changeIndex
+      )
+    );
+  }
   return bytesToBase64(
     proposal_pczt(
       getNetwork(),
