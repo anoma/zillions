@@ -401,7 +401,7 @@ pub(crate) fn pczt<N>(
         }
     }
 
-    let account = ufvk.transparent();
+    let account = ufvk.p2pkh();
     let mut transparent_inputs = Vec::new();
     for input in step.transparent_inputs() {
         let (_, scope, index) = wallet
@@ -490,7 +490,7 @@ pub(crate) fn pczt<N>(
             }
             (Address::Sapling(to), _) => {
                 builder
-                    .add_sapling_output::<Infallible>(ovk.map(Into::into), to, amount, memo)
+                    .add_sapling_output::<Infallible>(ovk.map(Into::into), *to, amount, memo)
                     .map_err(|e| format!("{e:?}"))?;
                 sapling_outputs.push(encoded);
             }
@@ -1113,17 +1113,21 @@ pub(crate) mod tests {
         );
     }
 
-    /// The branch and default expiry follow the target height across NU7.
+    /// The branch and default expiry follow the target height across NU7 and
+    /// NU8.
     #[test]
     fn builds_for_the_upgrade_at_its_target_height_end_to_end() {
         use zcash_primitives::transaction::{Transaction, TxVersion};
         use zcash_protocol::consensus::{BranchId, NetworkUpgrade, Parameters};
 
         let network = Network::MainNetwork;
-        let activation = u32::from(network.activation_height(NetworkUpgrade::Nu7).unwrap());
+        let nu7 = u32::from(network.activation_height(NetworkUpgrade::Nu7).unwrap());
+        let nu8 = u32::from(network.activation_height(NetworkUpgrade::Nu8).unwrap());
         for (tip, branch, delta) in [
-            (activation - 2, BranchId::Nu6_3, 40),
-            (activation - 1, BranchId::Nu7, 120),
+            (nu7 - 2, BranchId::Nu6_3, 40),
+            (nu7 - 1, BranchId::Nu7, 120),
+            (nu8 - 2, BranchId::Nu7, 120),
+            (nu8 - 1, BranchId::Nu8, 120),
         ] {
             let (mut wallet, trees, _) = wallet_and_trees("ironwood", 200_000);
             wallet.tip = BlockHeight::from(tip);

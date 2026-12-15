@@ -237,16 +237,16 @@ pub(crate) fn payee(
 ) -> Result<String, String> {
     let Some(claimed) = user_address else {
         return Ok(match to {
-            Receiver::Orchard(r) => UnifiedAddress::from_receivers(Some(r), None, None)
+            Receiver::Orchard(r) => UnifiedAddress::from_receivers(Some(r), None, None, None, None)
                 .ok_or("an Orchard receiver makes no address")?
                 .encode(network),
-            Receiver::Sapling(r) => Address::Sapling(r).encode(network),
+            Receiver::Sapling(r) => Address::Sapling(Box::new(r)).encode(network),
         });
     };
     let holds = match (Address::decode(network, claimed), to) {
         (Some(Address::Unified(ua)), Receiver::Orchard(r)) => ua.orchard() == Some(&r),
         (Some(Address::Unified(ua)), Receiver::Sapling(r)) => ua.sapling() == Some(&r),
-        (Some(Address::Sapling(pa)), Receiver::Sapling(r)) => pa == r,
+        (Some(Address::Sapling(pa)), Receiver::Sapling(r)) => *pa == r,
         _ => false,
     };
     if holds {
@@ -494,7 +494,7 @@ fn transparent_outputs(
         .map_err(to_pczt_error)?;
     let coin = network.network_type().coin_type();
     let ours = |paths: &[([u8; 33], Vec<bip32::ChildNumber>)]| -> Option<(String, ChangePath)> {
-        let account = ufvk.transparent()?;
+        let account = ufvk.p2pkh()?;
         paths.iter().find_map(|(pubkey, path)| {
             let [purpose, coin_type, account_index, scope, index] = path[..] else {
                 return None;

@@ -1,3 +1,5 @@
 node_modules
 .DS_Store
 .claude/
+# Local env copied from .env.example
+.env

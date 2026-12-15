@@ -4,13 +4,13 @@
 //! xpub stands for. Plus fresh shielded addresses from the viewing key, for
 //! both, and what kind an address is. Offline key math.
 
-use base58::{FromBase58, ToBase58};
+use base58::FromBase58;
 use rand_core::Rng;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use transparent::keys::{AccountPubKey, NonHardenedChildIndex};
 use wasm_bindgen::prelude::*;
-use zcash_address::unified::{Encoding, Fvk, Ufvk};
+use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
 use zcash_keys::address::Address;
 use zcash_keys::encoding::{encode_extended_spending_key, AddressCodec};
 use zcash_keys::keys::{
@@ -58,7 +58,7 @@ fn account_from_ufvk(network: &Network, ufvk: &UnifiedFullViewingKey) -> Result<
         (all.clone(), index)
     };
     Ok(Account {
-        ufvk: ufvk.encode(network),
+        ufvk: ufvk.encode(network).map_err(|e| e.to_string())?,
         transparent: all.transparent().map(|addr| addr.encode(network)),
         transparent_index: all
             .transparent()
@@ -117,7 +117,7 @@ fn ufvk_from_transparent_xpub_inner(network: &Network, xpub: &str) -> Result<Str
         AccountPubKey::deserialize(decoded[13..78].try_into().map_err(|_| "bad key payload")?)
             .map_err(|e| e.to_string())?;
     let item = Fvk::P2pkh(key.serialize().try_into().map_err(|_| "bad key payload")?);
-    Ok(Ufvk::try_from_items(vec![item])
+    Ok(Ufvk::try_from_items(Revision::R2, vec![Uitem::Data(item)])
         .map_err(|e| format!("{e:?}"))?
         .encode(&network.network_type()))
 }
@@ -267,6 +267,7 @@ pub fn spending_keys(network: &str, seed: Vec<u8>, hd_index: u32) -> Result<JsVa
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base58::ToBase58;
     use zcash_protocol::consensus::Parameters;
 
     #[test]
@@ -284,7 +285,7 @@ mod tests {
 
     #[test]
     fn pools_are_the_ones_the_viewing_key_has_a_key_for() {
-        use zcash_address::unified::{Container, Encoding, Fvk, Ufvk};
+        use zcash_address::unified::{Container, Encoding, Fvk, Revision, Ufvk, Uitem};
 
         let network = Network::MainNetwork;
         let full = account(&network, &[7u8; 32], 0).unwrap().ufvk;
@@ -294,13 +295,16 @@ mod tests {
         );
 
         // A Ledger's: Orchard and transparent only.
-        let (net, ufvk) = Ufvk::decode(&full).unwrap();
+        let (net, _, ufvk) = Ufvk::decode(&full).unwrap();
         let items = ufvk
             .items()
             .into_iter()
             .filter(|item| !matches!(item, Fvk::Sapling(_)))
+            .map(Uitem::Data)
             .collect();
-        let ledger = Ufvk::try_from_items(items).unwrap().encode(&net);
+        let ledger = Ufvk::try_from_items(Revision::R0, items)
+            .unwrap()
+            .encode(&net);
         assert_eq!(pools(&network, &ledger).unwrap(), ["ironwood", "orchard"]);
     }
 
@@ -394,7 +398,7 @@ mod tests {
 
     #[test]
     fn fresh_addresses_without_sapling() {
-        use zcash_address::unified::{Encoding, Fvk, Ufvk};
+        use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
         use zcash_keys::address::Address;
 
         let network = Network::MainNetwork;
@@ -402,10 +406,15 @@ mod tests {
             .unwrap()
             .to_unified_full_viewing_key();
         // What a Ledger exports: Orchard and transparent, no Sapling.
-        let ledger = Ufvk::try_from_items(vec![
-            Fvk::Orchard(full.orchard().unwrap().to_bytes()),
-            Fvk::P2pkh(full.transparent().unwrap().serialize().try_into().unwrap()),
-        ])
+        let ledger = Ufvk::try_from_items(
+            Revision::R0,
+            vec![
+                Uitem::Data(Fvk::Orchard(full.orchard().unwrap().to_bytes())),
+                Uitem::Data(Fvk::P2pkh(
+                    full.p2pkh().unwrap().serialize().try_into().unwrap(),
+                )),
+            ],
+        )
         .unwrap()
         .encode(&network.network_type());
 
@@ -428,7 +437,7 @@ mod tests {
         let payload = spending_key(&Network::MainNetwork, &[7u8; 32], 0)
             .unwrap()
             .to_unified_full_viewing_key()
-            .transparent()
+            .p2pkh()
             .unwrap()
             .serialize();
         // Version bytes for a mainnet extended public key, depth 3, a

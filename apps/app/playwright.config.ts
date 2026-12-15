@@ -29,7 +29,7 @@ export default defineConfig({
       env: {
         VITE_INDEXER_URL: `${CHAIN}/indexer`,
         VITE_GRPC_URL: `${CHAIN}/lwd`,
-        VITE_ZCASH_NETWORK: "main",
+        ZCASH_NETWORK: "main",
         VITE_DRY_RUN: "true",
       },
     },

@@ -16,7 +16,8 @@ for patch in patches/*.patch; do
     rm -rf "$dir"
     mkdir -p patched
     tmp=$(mktemp -d)
-    curl -sSfL -o "$tmp/$crate.crate" "https://static.crates.io/crates/${crate%-*}/$crate.crate"
+    name=$(sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+.*$//' <<<"$crate")
+    curl -sSfL -o "$tmp/$crate.crate" "https://static.crates.io/crates/$name/$crate.crate"
     # Check that the downloaded crate has the checksum listed in patches/SHA256SUMS.
     grep " $crate.crate\$" patches/SHA256SUMS | (cd "$tmp" && shasum -a 256 -c - >/dev/null)
     tar -xzf "$tmp/$crate.crate" -C patched

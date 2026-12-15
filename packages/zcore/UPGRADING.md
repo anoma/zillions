@@ -13,14 +13,16 @@ cross-checks the result. If Zakura's cryptography or consensus rules were
 wrong, nothing in this repo would catch it — the upstream librustzcash crates
 are the reference to re-read against, but they never execute.
 
-Current line: `zakura-client-backend` 0.1.0-rc9.8 (fork of
-`zcash_client_backend` 0.25.0), `zakura-primitives` 5.4.0 (`zcash_primitives`
-0.31), `zakura-keys` 5.4.0 (`zcash_keys` 0.17), `zakura-protocol` 5.4.0
-(`zcash_protocol` 0.11), `zakura-transparent` 5.4.0 (`zcash_transparent`
-0.11), `zakura-orchard` 5.4.0 (`orchard` 0.16), `zakura-sapling-crypto` 5.4.0
-(`sapling-crypto` 0.9), `zakura-pczt` 0.1.0-rc9.1 (`pczt` 0.10),
-`zakura-address` 5.4.0 (`zcash_address` 0.14), `incrementalmerkletree` 0.8,
-`zip32` 0.2. Mirrored storage: `zcash_client_sqlite` 0.23.
+Current line: `zakura-client-backend` 0.2.0-rc.3 (fork of
+`zcash_client_backend` 0.25.0), `zakura-primitives` 7.0.0
+(`zcash_primitives` 0.31), `zakura-keys` 7.0.0 (`zcash_keys` 0.17),
+`zakura-protocol` 7.0.0 (`zcash_protocol` 0.11), `zakura-transparent`
+7.0.0 (`zcash_transparent` 0.11), `zakura-orchard` 7.0.0 (`orchard`
+0.16), `zakura-sapling-crypto` 7.0.0 (`sapling-crypto` 0.9),
+`zakura-pczt` 0.2.0-rc.3 (`pczt` 0.10), `zakura-address` 7.0.0
+(`zcash_address` 0.14), `zakura-zcash-script` 0.0.4,
+`incrementalmerkletree` 0.8, `zip32` 0.2. Mirrored storage:
+`zcash_client_sqlite` 0.23.
 
 ## 1. Bump together
 
@@ -28,10 +30,17 @@ Move the whole family to one release line at once; mixed lines don't compile
 or, worse, disagree on consensus rules. Rust version: `rust-version` in
 `Cargo.toml`.
 
+`zakura-client-backend` 0.2.0-rc.3 pins `zakura-pq-keys` 0.2.0-rc.3.
+Both `zakura-pq-keys` and `zakura-transparent` 7.0.0 now use
+`zpq-blake2-160` 0.4.0. Check these pins together at each upgrade.
+
 If the family moves to new `zakura-pasta-curves` or `zakura-bls12-381`
 versions, the patches in `patches/` stop applying (Cargo only warns that a
 patch is unused): redo them for the new versions, or drop them if the crates
-have the change (`patches/README.md`).
+have the change (`patches/README.md`); `SHA256SUMS` takes the new checksums
+from the crates.io index. Stage or commit deletions of patch files before
+`build.sh`: `source-hash.mjs` hashes every git-tracked file
+and fails with `ENOENT` on a deleted-but-unstaged one.
 
 ## 2. Re-compare what zcore ports or mirrors
 
@@ -56,6 +65,17 @@ have the change (`patches/README.md`).
   `check_block_limits` in `send.rs`.
 - A new block time or a height with one: `chain/blockTime.ts` in the app, and
   anything counted in blocks that stands for a time (`docs/design/migration.md`).
+- The NU8 bump (2026-12-11): the
+  branch id is `Nu8` (`0x42E13092`) while v5/v6 stay valid, so
+  parsing and building need the right branch id, not a new format. Early
+  7.0.0 prereleases lag the network — `7.0.0-alpha.2` knows `Nu8` but has no
+  activation height, so `BranchId::for_height` keeps returning `Nu7`; check
+  both heights (mainnet 3,685,000, testnet 4,726,000) at every bump. The
+  default expiry delta moved mid-line (`150` in alpha.2, `120` by rc.1) —
+  re-check the ZIP 318 expiry grid (`crosses_on_the_nu7_grid` in `build.rs`).
+  From NU8, a transaction with Sapling outputs may spend only Sapling funds:
+  shield-to-Sapling stops, and the backend reports it as
+  `SaplingOutputWithExternalInput`.
 
 ## 4. Verify
 
