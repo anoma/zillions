@@ -66,6 +66,8 @@ export type PcztSummary = {
   ironwoodOutputs: PcztShieldedIo[];
   /** Fee in zatoshis, derived from the PCZT's bundle balances. */
   fee: string;
+  /** The consensus branch id the transaction is built for. */
+  branchId?: number;
   /**
    * Its one payment funds a payment link this Keychain sealed: the amount
    * includes the claim fee.

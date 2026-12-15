@@ -195,6 +195,9 @@ pub(crate) struct Summary {
     ironwood_inputs: Vec<Flow>,
     ironwood_outputs: Vec<Flow>,
     fee: String,
+    /// Read from the encoded PCZT, which `summarize` doesn't have.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    branch_id: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -651,6 +654,7 @@ pub(crate) fn summarize(
         ironwood_inputs: total(ironwood_in),
         ironwood_outputs: flows(ironwood_outputs),
         fee: fee.to_string(),
+        branch_id: None,
     })
 }
 
@@ -808,7 +812,7 @@ pub fn pczt_keystone_fw_version(pczt: &[u8]) -> Result<Option<String>, JsError> 
     }))
 }
 
-/// What a PCZT moves: `{ network, fee }` and inputs and outputs per pool
+/// What a PCZT moves: `{ network, fee, branchId }` and inputs and outputs per pool
 /// (`transparent`, `sapling`, `orchard`, `ironwood`), values in zatoshis as
 /// strings. Each output says whether it's `mine`, by the signing account's
 /// `ufvk`; throws if an output's note or label doesn't match what's signed.
@@ -817,7 +821,12 @@ pub fn pczt_summary(network: &str, pczt: &[u8], ufvk: &str) -> Result<JsValue, J
     let network = parse_network(network).map_err(|e| JsError::new(&e))?;
     let ufvk =
         UnifiedFullViewingKey::decode(&network, ufvk).map_err(|e| JsError::new(&e.to_string()))?;
-    let summary = summarize(&network, &parse(pczt)?, &ufvk).map_err(|e| JsError::new(&e))?;
+    let mut summary = summarize(&network, &parse(pczt)?, &ufvk).map_err(|e| JsError::new(&e))?;
+    summary.branch_id = Some(
+        crate::ledger::Global::decode(pczt)
+            .map_err(|e| JsError::new(&e))?
+            .consensus_branch_id,
+    );
     serde_wasm_bindgen::to_value(&summary).map_err(|e| JsError::new(&e.to_string()))
 }
 

@@ -1140,6 +1140,14 @@ pub(crate) mod tests {
                 .remove(0);
             let proposal = crate::send::tests::plan(&wallet, &to, 50_000);
             let unsigned = pczt(&wallet, &ufvk, fingerprint, 0, &proposal, &trees, None).unwrap();
+            // The branch the Keychain's approval reads to tell a device it can't sign.
+            let encoded = unsigned.clone().serialize().unwrap();
+            assert_eq!(
+                crate::ledger::Global::decode(&encoded)
+                    .unwrap()
+                    .consensus_branch_id,
+                u32::from(branch)
+            );
             let signed = crate::roles::sign(&network, unsigned, &SEED, 0).unwrap();
             let (_, raw) = crate::roles::prove(signed, None).unwrap();
             let tx = Transaction::read(&raw[..], branch).unwrap();
