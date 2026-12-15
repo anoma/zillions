@@ -48,8 +48,8 @@ export const Route = createFileRoute("/send")({
 type SendProblem = Problem<"amount" | "to">;
 type Planned = ReturnType<typeof useSendPlan>;
 
-/** The form a "Create more" round starts from: the last round's links settings. */
-type Round = { amount: string; description: string; count: number };
+/** The form a "Create more" round starts from. Back to one link: a round is never repeated by mistake. */
+type Round = { amount: string; description: string };
 
 /** Each "Create more" mounts a fresh form, so its links get fresh keys. */
 function SendRoute() {
@@ -68,7 +68,7 @@ function SendForm({
   onCreateMore,
 }: {
   round?: Round;
-  onCreateMore: (from: Round) => void;
+  onCreateMore: (from?: Round) => void;
 }) {
   const balance = useGetBalance();
   const transparentOnly = useTransparentOnly();
@@ -77,7 +77,7 @@ function SendForm({
   const transparentFrom = transparentOnly === true || preferTransparentFrom;
   const amountField = useAmountField(round?.amount);
   const [isPaymentLink, setIsPaymentLink] = useState(Boolean(round));
-  const [count, setCount] = useState(round?.count ?? 1);
+  const [count, setCount] = useState(1);
   const [to, setTo] = useState("");
   const [memoOpen, setMemoOpen] = useState(Boolean(round?.description));
   // With a payment link, the message is the link's description.
@@ -258,9 +258,9 @@ function SendForm({
           onCreateMore({
             amount: zatoshiToZec(amount),
             description: memoText,
-            count,
           })
         }
+        onTryAgain={() => onCreateMore()}
       />
     );
   }
@@ -354,6 +354,8 @@ function SendForm({
               active={isPaymentLink}
               onChange={(value) => {
                 setIsPaymentLink(value);
+                // The count's field closes with the note: never keep a hidden count.
+                setCount(1);
                 clear();
               }}
             />

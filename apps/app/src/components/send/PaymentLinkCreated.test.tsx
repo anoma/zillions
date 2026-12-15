@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Activity } from "../../lib/wallet/types";
 import { PaymentLinkCreated } from "./PaymentLinkCreated";
@@ -85,10 +91,13 @@ test("a failed or expired funding hides the link", () => {
   cleanup();
 
   history = [];
-  renderLink({ error: new Error("Proof failed") });
+  const onTryAgain = vi.fn();
+  renderLink({ error: new Error("Proof failed"), onTryAgain });
   expect(screen.getByText("Proof failed")).toBeTruthy();
   expect(document.body.innerHTML).not.toContain("secret");
   expect(leaveWarned()).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(onTryAgain).toHaveBeenCalled();
 });
 
 test("navigating away before the broadcast explains the proof and lets the user stay", () => {

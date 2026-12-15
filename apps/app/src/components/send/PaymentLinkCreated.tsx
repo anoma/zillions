@@ -25,8 +25,10 @@ type Props = {
   tx?: PendingTx;
   /** Why the funding failed before it was broadcast. */
   error?: Error | null;
-  /** Back to the form for another round, keeping its amount, description and count. */
+  /** Back to the form for another round, keeping its amount and description. */
   onCreateMore?: () => void;
+  /** Back to an empty form, once the funding failed. */
+  onTryAgain?: () => void;
 };
 
 /**
@@ -41,6 +43,7 @@ export function PaymentLinkCreated({
   description,
   error,
   onCreateMore,
+  onTryAgain,
 }: Props) {
   const many = urls.length > 1;
   // The history entry moves from Pending to Confirmed, or Expired, as sync runs.
@@ -75,6 +78,17 @@ export function PaymentLinkCreated({
             {error && <p className="text-xs text-gray-600">{error.message}</p>}
           </div>
         </div>
+        {onTryAgain && (
+          <ActionButton
+            type="button"
+            size="sm"
+            outlineColor="black"
+            className="self-center"
+            onClick={onTryAgain}
+          >
+            Try again
+          </ActionButton>
+        )}
       </FormPage>
     );
   }
@@ -333,7 +347,10 @@ function LinkList({
 
 function Note({ children }: { children: ReactNode }) {
   return (
-    <p role="note" className="px-2 text-center text-xs text-neutral-500">
+    <p
+      role="note"
+      className="px-2 text-center text-xs text-neutral-500 text-balance"
+    >
       {children}
     </p>
   );

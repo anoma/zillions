@@ -110,6 +110,7 @@ test("a round of payment links is one transaction for the keychain", async ({
   await page.goto("/send");
   await page.getByRole("radio", { name: "Transparent" }).click();
   await page.getByLabel("Payment link", { exact: true }).click();
+  await page.getByRole("button", { name: "Need more than one link?" }).click();
   await page.getByRole("spinbutton", { name: /Number of links/ }).fill("3");
   await page.getByRole("textbox", { name: "Amount in ZEC" }).fill("0.001");
   await expect(page.getByText("Links (3 × 0.001 ZEC)")).toBeVisible();
