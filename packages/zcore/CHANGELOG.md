@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/anoma/zillions/compare/zcore-v0.2.1...zcore-v0.3.0) (2026-12-15)
+
+
+### Features
+
+* support the NU8 consensus branch ([#313](https://github.com/anoma/zillions/issues/313)) ([4d6222f](https://github.com/anoma/zillions/commit/4d6222fd2d1f163636766cbb3b585c9c557695b6))
+
 ## [0.2.1](https://github.com/anoma/zillions/compare/zcore-v0.2.0...zcore-v0.2.1) (2026-12-14)
 
 

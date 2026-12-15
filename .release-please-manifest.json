@@ -1,5 +1,5 @@
 {
-  "apps/app": "1.23.0",
-  "apps/keychain": "0.17.0",
-  "packages/zcore": "0.2.1"
+  "apps/app": "1.24.0",
+  "apps/keychain": "0.18.0",
+  "packages/zcore": "0.3.0"
 }

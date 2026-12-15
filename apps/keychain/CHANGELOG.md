@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.18.0](https://github.com/anoma/zillions/compare/zillions-keychain-v0.17.0...zillions-keychain-v0.18.0) (2026-12-15)
+
+
+### Features
+
+* support the NU8 consensus branch ([#313](https://github.com/anoma/zillions/issues/313)) ([4d6222f](https://github.com/anoma/zillions/commit/4d6222fd2d1f163636766cbb3b585c9c557695b6))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zillions/zcore bumped to 0.3.0
+
 ## [0.17.0](https://github.com/anoma/zillions/compare/zillions-keychain-v0.16.0...zillions-keychain-v0.17.0) (2026-12-14)
 
 
