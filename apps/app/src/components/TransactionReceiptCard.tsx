@@ -8,7 +8,7 @@ import { fitFontSize, transactionValue, zatoshiToZec } from "../lib/utils";
 import type { PublicActivity } from "../lib/wallet/activity";
 import { explorerUrl } from "../lib/wallet/explorer";
 import type { Activity, Party } from "../lib/wallet/types";
-import { AddressBadge } from "./AddressBadge";
+import { AddressBadge, DestinationBadge } from "./AddressBadge";
 import { CopyToClipboardControl } from "./CopyToClipboardControl";
 import { FormPage } from "./FormPage";
 import { FeeRow } from "./PlannedFee";
@@ -102,7 +102,7 @@ function PartyList({ label, party }: { label: string; party: Party }) {
 function TimeAndParties({
   tx,
 }: {
-  tx: Pick<Activity, "timestamp" | "from" | "to">;
+  tx: Pick<Activity, "timestamp" | "from" | "to" | "link" | "links">;
 }) {
   return (
     <>
@@ -124,7 +124,7 @@ function TimeAndParties({
             aria-hidden="true"
             className="size-4 mx-auto text-black/40 @max-md:rotate-90"
           />
-          <AddressBadge party={tx.to} copyable pill />
+          <DestinationBadge tx={tx} pill />
         </div>
       </div>
     </>
@@ -285,7 +285,7 @@ export function TransactionReceiptCard({
 
       <div className="-mt-3.5 flex flex-col gap-6 pt-7 border-t border-line-strong">
         <PartyList label="Senders" party={tx.from} />
-        <PartyList label="Recipients" party={tx.to} />
+        {!tx.link && <PartyList label="Recipients" party={tx.to} />}
         {tx.memo && (
           <CopyField
             label="Message"

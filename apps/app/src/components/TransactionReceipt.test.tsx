@@ -83,6 +83,10 @@ test("a payment link's receipt lists the claim fee apart from what the claimer r
   expect(text).toContain("Claim fee0.0001");
   expect(text).toContain("Transaction fee0.0001");
   expect(text).toContain("Total spent0.0004");
+  // The link's own address means nothing to its sender.
+  expect(text).toContain("Payment link");
+  expect(text).not.toContain("u1link");
+  expect(text).not.toContain("Recipients");
 });
 
 test("a round of links' receipt counts a claim fee per link", () => {
@@ -108,6 +112,8 @@ test("a round of links' receipt counts a claim fee per link", () => {
   expect(text).toContain("Links (2 × 0.0001 ZEC)0.0002");
   expect(text).toContain("Claim fees0.0002");
   expect(text).toContain("Total spent0.00055");
+  expect(text).toContain("2 payment links");
+  expect(text).not.toContain("Recipients");
 });
 
 const pendingSend = {
