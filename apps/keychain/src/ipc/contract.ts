@@ -479,6 +479,11 @@ export type IpcContract = {
     req: { sealed: string; nk: string };
     res: string;
   };
+  /** `dapp/openLinkKey` for many links, behind one approval; keys in order. */
+  "dapp/openLinkKeys": {
+    req: { links: { sealed: string; nk: string }[] };
+    res: string[];
+  };
   /**
    * Trial-decrypt a chunk the site fetched with its shielded account's key,
    * which never leaves the Keychain. Requires connection and an unlocked vault.

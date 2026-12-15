@@ -24,6 +24,8 @@ export const ApproveOpenLinkKey = () => {
   const msgId = params.get("msgId") ?? "";
   const origin = params.get("origin") ?? "";
   const signer = params.get("signer") ?? "";
+  const count = Number(params.get("count") ?? 1);
+  const many = count > 1;
   const { accounts } = useWallets();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
@@ -40,12 +42,13 @@ export const ApproveOpenLinkKey = () => {
 
   return (
     <>
-      <ScreenHeader title="Show payment link" />
+      <ScreenHeader title={many ? `Show ${count} payment links` : "Show payment link"} />
       <RequestCard origin={origin} accountLabel="Link from" account={walletFor(accounts, signer)} />
-      <Notice tone="gold" title="The link is cash" className="mt-4">
-        {siteHost(origin)} will get this link&apos;s key, and anyone who has it
-        can claim the money. Approve only if you are showing it to yourself
-        here.
+      <Notice tone="gold" title={many ? "Each link is cash" : "The link is cash"} className="mt-4">
+        {many
+          ? `${siteHost(origin)} will get these ${count} links' keys, and anyone who has one can claim its money.`
+          : `${siteHost(origin)} will get this link's key, and anyone who has it can claim the money.`}{" "}
+        Approve only if you are showing {many ? "them" : "it"} to yourself here.
       </Notice>
       <div className="mt-4">
         <PasswordField
@@ -59,7 +62,7 @@ export const ApproveOpenLinkKey = () => {
         />
       </div>
       <DecisionBar
-        approveLabel="Show link"
+        approveLabel={many ? "Show links" : "Show link"}
         approveDisabled={!password || !msgId}
         onApprove={show}
         onReject={closeCurrentTab}

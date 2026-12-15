@@ -22,6 +22,7 @@ const NEEDS_USER: ReadonlySet<ProxyMethod> = new Set([
   "switchAccount",
   "sign",
   "openLinkKey",
+  "openLinkKeys",
   "sendTransaction",
   "claimLink",
   "castVote",
@@ -82,6 +83,15 @@ const relayMethod = async (
         throw new Error("zc.openLinkKey: invalid arguments");
       }
       return client.send("dapp/openLinkKey", { sealed, nk });
+    }
+    case "openLinkKeys": {
+      if (!Array.isArray(args)) {
+        throw new Error("zc.openLinkKeys: invalid arguments");
+      }
+      // The background checks each entry.
+      return client.send("dapp/openLinkKeys", {
+        links: args as { sealed: string; nk: string }[],
+      });
     }
     // The background checks these payloads' shapes in full.
     case "decryptCompact":
