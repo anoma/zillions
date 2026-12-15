@@ -65,7 +65,7 @@ and fails with `ENOENT` on a deleted-but-unstaged one.
   `check_block_limits` in `send.rs`.
 - A new block time or a height with one: `chain/blockTime.ts` in the app, and
   anything counted in blocks that stands for a time (`docs/design/migration.md`).
-- The NU8 bump (2026-12-11; `NU8.md` at the repo root has the detail): the
+- The NU8 bump (2026-12-11): the
   branch id is `Nu8` (`0x42E13092`) while v5/v6 stay valid, so
   parsing and building need the right branch id, not a new format. Early
   7.0.0 prereleases lag the network — `7.0.0-alpha.2` knows `Nu8` but has no
