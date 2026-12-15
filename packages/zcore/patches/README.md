@@ -1,7 +1,7 @@
 # Patched crates
 
-`../patch-crates.sh` unpacks `zakura-pasta-curves` 7.0.0-rc.1 and
-`zakura-bls12-381` 7.0.0-rc.1 from crates.io into `../patched/`, checks them
+`../patch-crates.sh` unpacks `zakura-pasta-curves` 7.0.0 and
+`zakura-bls12-381` 7.0.0 from crates.io into `../patched/`, checks them
 against `SHA256SUMS` (the same checksums Cargo.lock had for them), and applies
 the patch named after each. `[patch.crates-io]` in `../Cargo.toml` points
 there.
