@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
 import { usePartyPool } from "../hooks/usePartyPool";
 import { ArrowRightIcon } from "../icons/ArrowRightIcon";
@@ -140,10 +140,12 @@ export function CopyField({
   label,
   value,
   valueClassName = "tracking-tight",
+  style,
 }: {
   label: string;
   value: string;
   valueClassName?: string;
+  style?: CSSProperties;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -153,8 +155,12 @@ export function CopyField({
         className="justify-between gap-4 px-4 py-3 rounded-[10px] border border-line-strong transition-colors duration-300 hover:border-black/40"
         iconClassName="size-4"
       >
-        <span className={twMerge("text-xs wrap-anywhere", valueClassName)}>
-          {value}
+        <span className="@container min-w-0 flex-1" style={style}>
+          <span
+            className={twMerge("block text-xs wrap-anywhere", valueClassName)}
+          >
+            {value}
+          </span>
         </span>
       </CopyToClipboardControl>
     </div>
@@ -180,7 +186,14 @@ export function ExplorerLink({ href }: { href: string }) {
 function TxHash({ txid, onExplorer }: { txid: string; onExplorer: boolean }) {
   return (
     <div className="flex flex-col gap-2">
-      <CopyField label="Transaction hash" value={txid} />
+      <CopyField
+        label="Transaction hash"
+        value={txid}
+        // One line from tablet width up, shrunk to fit; a phone wraps it, as
+        // one line there would be too small to read.
+        valueClassName="tracking-tight sm:whitespace-nowrap sm:text-(length:--fit)"
+        style={{ "--fit": fitFontSize(txid.length, "12px") } as CSSProperties}
+      />
       {onExplorer && <ExplorerLink href={explorerUrl(txid)} />}
     </div>
   );
