@@ -1,0 +1,26 @@
+import type { ComponentProps } from "react";
+
+// Intellex (ITLX) logo, from NEAR Tokens
+// (https://github.com/codingshot/neartokens),
+// public/intellex.jpg, scaled to 128px and clipped to a circle.
+// No vector original is available, so the bitmap is embedded in the SVG.
+const INTELLEX_LOGO =
+  "data:image/jpeg;base64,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";
+
+export function IntellexIcon(props: ComponentProps<"svg">) {
+  return (
+    <svg viewBox="0 0 24 24" width="64" height="64" fill="none" {...props}>
+      <defs>
+        <clipPath id="intellex-clip">
+          <circle cx="12" cy="12" r="12" />
+        </clipPath>
+      </defs>
+      <image
+        href={INTELLEX_LOGO}
+        width="24"
+        height="24"
+        clipPath="url(#intellex-clip)"
+      />
+    </svg>
+  );
+}
