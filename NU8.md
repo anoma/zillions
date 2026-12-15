@@ -5,8 +5,8 @@ before mainnet, so nothing here is final.
 
 ## Blockers
 
-- **PQ spend.** The published wallet crates
-  (`0.2.0-rc.1`) carry the PQ code; the wallet has not wired it up yet.
+- **PQ spend.** The wallet does not yet use the PQ code in
+  wallet-libraries `0.2.0-rc.3`.
 - **Hardware wallets.** Blocked until upstream firmware releases: Trezor
   rejects v6 transactions by version (the NU8 branch id itself is accepted);
   Ledger and Keystone reject v5 and v6 at NU8. Verdicts from source, untested
@@ -18,15 +18,10 @@ before mainnet, so nothing here is final.
 
 ## Dependency line
 
-crates.io since 2026-12-14: crypto `7.0.0-rc.1`, `zakura-zcash-script`
-`0.0.4-rc.1`, `zakura-pczt`/`zakura-client-backend` `0.2.0-rc.1` — the same
-set wallet-libraries main resolves. It carries mainnet 3,685,000, testnet
-4,726,000 and expiry delta 120.
-
-Plain `7.0.0` (published the same day) doesn't resolve yet:
-`zakura-transparent` 7.0.0 pins `zpq-blake2-160 =0.4.0`, while
-`zakura-pq-keys` 0.2.0-rc.1 (pinned exactly by `zakura-client-backend`) pins
-`=0.4.0-rc.3`. Move to 7.0.0 with the first wallet release built against it.
+zcore pins Common `7.0.0`, `zakura-zcash-script` `0.0.4` and both
+`zakura-pczt` and `zakura-client-backend` at `0.2.0-rc.3`. Common activates
+NU8 at mainnet block 3,685,000 and testnet block 4,726,000. The default
+expiry delta remains 120 blocks.
 
 At every bump, re-verify both NU8 heights, `NU8_DEFAULT_TX_EXPIRY_DELTA` and
 the ZIP 318 expiry grid (`packages/zcore/UPGRADING.md`).
@@ -38,8 +33,10 @@ the ZIP 318 expiry grid (`packages/zcore/UPGRADING.md`).
 - The NU8 default expiry delta moved between releases (150 → 120); re-check
   it and the ZIP 318 expiry grid at every bump. Addresses with an expiry
   are rejected in proposals.
-- The PQ envelope wire format moved (v3 → v4) between Zakura source trees:
-  app and keychain must run the same build.
+- zcore uses ZIP 374 v1 and v2 for ordinary sends. Both keep their wire
+  format in rc.3. The builder now requires witnesses for Sapling spends.
+  The experimental v4 migration only concerns wallets that saved those
+  requests.
 - PQ typecode `0x04` is not assigned through the ZIP process, so PQ addresses
   issued now may not be durable. Testnet and regtest share PQ keys.
 - The PQ viewing key exposes no receiver accessor; the wallet tracks PQ

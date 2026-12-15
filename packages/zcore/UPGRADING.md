@@ -13,14 +13,14 @@ cross-checks the result. If Zakura's cryptography or consensus rules were
 wrong, nothing in this repo would catch it — the upstream librustzcash crates
 are the reference to re-read against, but they never execute.
 
-Current line: `zakura-client-backend` 0.2.0-rc.1 (fork of
-`zcash_client_backend` 0.25.0), `zakura-primitives` 7.0.0-rc.1
-(`zcash_primitives` 0.31), `zakura-keys` 7.0.0-rc.1 (`zcash_keys` 0.17),
-`zakura-protocol` 7.0.0-rc.1 (`zcash_protocol` 0.11), `zakura-transparent`
-7.0.0-rc.1 (`zcash_transparent` 0.11), `zakura-orchard` 7.0.0-rc.1 (`orchard`
-0.16), `zakura-sapling-crypto` 7.0.0-rc.1 (`sapling-crypto` 0.9),
-`zakura-pczt` 0.2.0-rc.1 (`pczt` 0.10), `zakura-address` 7.0.0-rc.1
-(`zcash_address` 0.14), `zakura-zcash-script` 0.0.4-rc.1,
+Current line: `zakura-client-backend` 0.2.0-rc.3 (fork of
+`zcash_client_backend` 0.25.0), `zakura-primitives` 7.0.0
+(`zcash_primitives` 0.31), `zakura-keys` 7.0.0 (`zcash_keys` 0.17),
+`zakura-protocol` 7.0.0 (`zcash_protocol` 0.11), `zakura-transparent`
+7.0.0 (`zcash_transparent` 0.11), `zakura-orchard` 7.0.0 (`orchard`
+0.16), `zakura-sapling-crypto` 7.0.0 (`sapling-crypto` 0.9),
+`zakura-pczt` 0.2.0-rc.3 (`pczt` 0.10), `zakura-address` 7.0.0
+(`zcash_address` 0.14), `zakura-zcash-script` 0.0.4,
 `incrementalmerkletree` 0.8, `zip32` 0.2. Mirrored storage:
 `zcash_client_sqlite` 0.23.
 
@@ -30,12 +30,9 @@ Move the whole family to one release line at once; mixed lines don't compile
 or, worse, disagree on consensus rules. Rust version: `rust-version` in
 `Cargo.toml`.
 
-`zakura-pczt` and `zakura-client-backend` compile only against the crypto
-line they name, so the crypto crates cannot lead them. Their exact pins reach
-further: `zakura-client-backend` 0.2.0-rc.1 pins `zakura-pq-keys` 0.2.0-rc.1,
-which pins `zpq-blake2-160 =0.4.0-rc.3`, while crypto 7.0.0 pins `=0.4.0` — so
-7.0.0 waits for a wallet release built against it. `cargo check` names such a
-conflict.
+`zakura-client-backend` 0.2.0-rc.3 pins `zakura-pq-keys` 0.2.0-rc.3.
+Both `zakura-pq-keys` and `zakura-transparent` 7.0.0 now use
+`zpq-blake2-160` 0.4.0. Check these pins together at each upgrade.
 
 If the family moves to new `zakura-pasta-curves` or `zakura-bls12-381`
 versions, the patches in `patches/` stop applying (Cargo only warns that a
