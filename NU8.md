@@ -54,8 +54,9 @@ the ZIP 318 expiry grid (`packages/zcore/UPGRADING.md`).
 - A PQ input is ~7.9 kB and costs at least 10,000 zats. PQ change is paid
   back to the just-spent key, spending its signature budget again and linking
   the two transactions.
-- Bonsai testnet resets: read activation heights live (`getblockchaininfo`),
-  not hardcoded (`apps/app/src/lib/wallet/chain/blockTime.ts`). Live testing
+- Bonsai testnet resets: recheck the hardcoded activation heights
+  (`apps/app/src/lib/wallet/chain/blockTime.ts`) against live data
+  (`getblockchaininfo`) before testing on it. Live testing
   runs on public testnet over gRPC `https://testnet.fastz.cash:443`
   (fallback `https://use.testnet.fastz.cash:443`); faucet
   `https://faucet.testnet.valargroup.dev` (0.125 TAZ/day), no public

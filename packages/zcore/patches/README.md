@@ -35,7 +35,8 @@ field multiplication from each crate, in wasm, crates.io → patched:
 bench/build.sh && node bench/bench.mjs
 ```
 
-On an M1 (Node 24), against the 7.0.0-rc.1 crates: `mac` −26%; pasta `Fp` and
+On an M1 (Node 24), against the 7.0.0-rc.1 crates (the numbers predate the
+move to 7.0.0; re-measure when touching this): `mac` −26%; pasta `Fp` and
 `Fq` and bls12_381 `Scalar` multiplication −33%.
 
 To run it on GitHub's x86-64 Linux and Windows runners (and optionally macOS),
