@@ -75,9 +75,9 @@ function TransactionRoute() {
   throw notFound();
 }
 
-/** Shows the link a send funded again, behind a Keychain approval. */
+/** Shows the links a send funded again, behind one Keychain approval. */
 function PaymentLink({ tx }: { tx: Activity }) {
-  const { isLink, description, reveal } = useShowLink(
+  const { isLink, links, amount, description, reveal } = useShowLink(
     tx,
     Boolean(tx.link) && tx.status !== "Expired",
   );
@@ -97,11 +97,13 @@ function PaymentLink({ tx }: { tx: Activity }) {
           if (!reveal.data && !reveal.isPending) reveal.mutate();
         }}
       >
-        Show payment link
+        {links > 1 ? "Show payment links" : "Show payment link"}
       </ActionButton>
       {open && (
         <ShowLinkModal
           reveal={reveal}
+          links={links}
+          amount={amount}
           description={description}
           onClose={() => setOpen(false)}
         />

@@ -150,13 +150,16 @@ a round, is built; history detail, status and cancel for a round are not.
       form with the same amount and description, back at one link. A
       failed round has Try again, back to an empty form.
 - [ ] **6.4 App: history for a round.** Done: one row, "3 payment links",
-      its amount what the claimers receive. Not done: `wallet.linkOf`
-      returns the first link only, so the detail page's Show again shows
-      one link of the round; it should list every link with its status,
-      Show again and Cancel. Needs 5.1 and 5.2.
+      its amount what the claimers receive; the receipt counts a claim fee
+      per link; Show payment links opens every link of the round behind
+      one approval (`zc.openLinkKeys`, new in the Keychain: an older one
+      shows a round's links only after an update) and lists them as the
+      result page does. Not done: each link's status and Cancel. Needs 5.1
+      and 5.2.
 - [ ] **6.5 Cancel all unclaimed.** Not started: needs single-link cancel,
-      `openLinkKeys` in the Keychain (many sealed keys, one approval), and
-      `build::claim` generalised to K link notes.
+      5.2 to know which links are unclaimed, and `build::claim` generalised
+      to K link notes. `openLinkKeys` (many sealed keys, one approval) is
+      built.
 
 Pending, found while building the happy path:
 

@@ -795,15 +795,17 @@ export class Wallet {
     );
   };
 
-  /** The payment link transaction `txid` funded, if it funded one. */
-  linkOf = async (txid: string): Promise<SentOutput | undefined> => {
+  /** The payment links transaction `txid` funded, by position; none if it funded none. */
+  linksOf = async (txid: string): Promise<SentOutput[]> => {
     const { sent, blocks } = this.#state;
-    return sent.find(
-      (s) =>
-        s.link &&
-        s.pool === "ironwood" &&
-        blocks.get(s.height)?.txids.get(s.tx_index) === txid,
-    );
+    return sent
+      .filter(
+        (s) =>
+          s.link &&
+          s.pool === "ironwood" &&
+          blocks.get(s.height)?.txids.get(s.tx_index) === txid,
+      )
+      .sort((a, b) => a.position - b.position);
   };
 
   /** The account's notes that vote in a poll with snapshot `height`. */

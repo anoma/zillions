@@ -275,7 +275,7 @@ export function LinkShare({
  * A round of links: Copy all (one per line) and a CSV download, then the list.
  * ponytail: no QR codes per link; a printable sheet when an event needs one.
  */
-function LinkList({
+export function LinkList({
   urls,
   amount,
   description,

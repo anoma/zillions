@@ -268,8 +268,10 @@ test("finds the payment link a send funded", async () => {
   const wallet = new Wallet({ id: "a" });
   await wallet.sync();
 
-  expect(await wallet.linkOf("tx1")).toBeUndefined();
-  expect(await wallet.linkOf("tx2")).toEqual(expect.objectContaining(funding));
+  expect(await wallet.linksOf("tx1")).toEqual([]);
+  expect(await wallet.linksOf("tx2")).toEqual([
+    expect.objectContaining(funding),
+  ]);
 });
 
 test("never reads a pool the viewing key has no key for, and still finishes", async () => {

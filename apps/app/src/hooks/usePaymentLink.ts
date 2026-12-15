@@ -147,9 +147,9 @@ export function useCreateLink(send: ReturnType<typeof useSend>) {
 }
 
 /**
- * The payment link transaction `txid` funded, and `reveal`, which asks the
- * Keychain to open it. The link stays in memory only: gone once the user
- * leaves the page.
+ * The payment links transaction `txid` funded, and `reveal`, which asks the
+ * Keychain to open them all in one approval. The links stay in memory only:
+ * gone once the user leaves the page.
  */
 export function useShowLink(
   {
@@ -160,11 +160,11 @@ export function useShowLink(
   enabled: boolean,
 ) {
   const wallet = useWallet();
-  const funding = useQuery(
+  const fundings = useQuery(
     queryOptions({
-      // By status: sync only knows the link once its funding is mined.
-      queryKey: ["linkOf", wallet.id, txid, status],
-      queryFn: async () => (await wallet.linkOf(txid)) ?? null,
+      // By status: sync only knows the links once their funding is mined.
+      queryKey: ["linksOf", wallet.id, txid, status],
+      queryFn: () => wallet.linksOf(txid),
       enabled,
       staleTime: Infinity,
       retry: false,
@@ -173,32 +173,50 @@ export function useShowLink(
 
   const reveal = useMutation({
     mutationFn: async () => {
-      const link = funding?.link;
-      if (!funding || !link) throw new Error("Not a payment link");
+      if (!fundings?.length) throw new Error("Not a payment link");
+      const links = fundings.map(({ link }) => link!);
       const zc = keychain();
       if (typeof zc.openLinkKey !== "function") {
         throw new Error("Update the Keychain to show payment links again");
       }
-      const key = base64ToBytes(await zc.openLinkKey(link));
-      await initZcore();
-      const { address } = link_info(NETWORK, key) as { address: string };
-      // A key that doesn't hold the funded note would be a link to nothing.
-      if (address !== funding.recipient) {
-        throw new Error("This link doesn't match the payment it came from");
+      // One link keeps the call every Keychain with links has.
+      const keys =
+        links.length === 1
+          ? [await zc.openLinkKey(links[0])]
+          : typeof zc.openLinkKeys === "function"
+            ? await zc.openLinkKeys(links)
+            : undefined;
+      if (keys?.length !== links.length) {
+        throw new Error("Update the Keychain to show these links again");
       }
-      return linkUrl({
-        base: appBase(),
-        key,
-        amount: BigInt(funding.value) - CLAIM_FEE,
-        treeSize: funding.position,
-        network: NETWORK,
-        description: funding.memo ?? "",
-        createdAt: timestamp ?? Math.floor(Date.now() / 1000),
+      await initZcore();
+      return fundings.map((funding, i) => {
+        const key = base64ToBytes(keys[i]);
+        const { address } = link_info(NETWORK, key) as { address: string };
+        // A key that doesn't hold the funded note would be a link to nothing.
+        if (address !== funding.recipient) {
+          throw new Error("This link doesn't match the payment it came from");
+        }
+        return linkUrl({
+          base: appBase(),
+          key,
+          amount: BigInt(funding.value) - CLAIM_FEE,
+          treeSize: funding.position,
+          network: NETWORK,
+          description: funding.memo ?? "",
+          createdAt: timestamp ?? Math.floor(Date.now() / 1000),
+        });
       });
     },
   });
 
-  return { isLink: Boolean(funding?.link), description: funding?.memo, reveal };
+  return {
+    isLink: Boolean(fundings?.length),
+    links: fundings?.length ?? 0,
+    amount: fundings?.length ? BigInt(fundings[0].value) - CLAIM_FEE : 0n,
+    description: fundings?.[0]?.memo,
+    reveal,
+  };
 }
 
 const linkStatusOf = (link: ClaimLink) =>
