@@ -525,8 +525,10 @@ takes effect only through a network upgrade or the grant program.
     proposals have a vote in. "Show my votes" asks for the password every
     time, then shows each proposal's vote in the poll's list until hidden or
     reloaded, without keeping it.
-  - **While a vote is prepared**, leaving asks first: closing the tab before
-    it's sent loses the vote, and its proposals can't be voted on again.
+  - **While a vote is prepared**, leaving asks first. The Keychain keeps a
+    cast vote until the site has queued it to send, so closing the tab only
+    delays it: it's queued the next time Zillions opens with the Keychain
+    unlocked, while voting is still open.
   - **Delivery**: after a vote is cast, the site sends its shares to the
     helper servers at random times before voting ends, retrying on other
     servers, and picks up after a reload; the poll shows what's left.

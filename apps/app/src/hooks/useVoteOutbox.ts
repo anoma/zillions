@@ -1,6 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { deliver, outbox, subscribe } from "../lib/voteOutbox";
+import { keychain, retryUnlessLocked } from "../lib/keychain/keychain";
+import { deliver, enqueue, outbox, subscribe } from "../lib/voteOutbox";
 import { VOTING } from "../lib/voting";
+import { keychainUnsent } from "./useBallot";
+import { useWallet } from "./useWallet";
 
 const EVERY_MS = 30_000;
 
@@ -28,6 +32,34 @@ export function useDeliverVotes() {
       unsubscribe();
     };
   }, []);
+}
+
+/**
+ * Queues the casts the Keychain still holds for this site: ones whose tab
+ * closed before it queued them. Runs again on focus, so an unlock picks them up.
+ */
+export function useRecoverVotes() {
+  const wallet = useWallet();
+  useQuery({
+    queryKey: ["unsentVotes", wallet.id],
+    enabled: VOTING && keychainUnsent(),
+    queryFn: async () => {
+      const unsent = await keychain().unsentVotes({ account: wallet.id });
+      for (const { poll, cast } of unsent) {
+        // When it opened isn't kept: share times spread from now instead.
+        const time = { startsAt: Date.now(), endsAt: poll.endTime * 1000 };
+        if (enqueue(wallet.id, poll.id, time, cast)) {
+          await keychain().voteQueued({
+            account: wallet.id,
+            poll: poll.id,
+            id: cast.id,
+          });
+        }
+      }
+      return unsent.length;
+    },
+    retry: retryUnlessLocked,
+  });
 }
 
 export function useOutbox() {

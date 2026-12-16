@@ -48,6 +48,7 @@ describe("snapshotNotes", () => {
 describe("the outbox", () => {
   let outbox: typeof import("./voteOutbox");
   const cast = (proposals: number[]) => ({
+    id: `cast-${proposals.join("-")}`,
     voted: proposals,
     weight: "100",
     submission: `sub-${proposals.join("-")}`,
@@ -58,6 +59,23 @@ describe("the outbox", () => {
     localStorage.clear();
     vi.resetModules();
     outbox = await import("./voteOutbox");
+  });
+
+  test("queues a cast once, however often it's handed back", () => {
+    const time = { startsAt: NOW, endsAt: NOW + 10 * HOUR };
+    expect(outbox.enqueue("acct", "poll", time, cast([1, 2]), NOW)).toBe(true);
+    expect(outbox.enqueue("acct", "poll", time, cast([1, 2]), NOW)).toBe(true);
+    expect(outbox.outbox().submissions).toHaveLength(1);
+    expect(outbox.outbox().shares).toHaveLength(2);
+  });
+
+  test("says when a cast couldn't be kept, so the Keychain holds on to it", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    const time = { startsAt: NOW, endsAt: NOW + 10 * HOUR };
+    expect(outbox.enqueue("acct", "poll", time, cast([1]), NOW)).toBe(false);
+    vi.restoreAllMocks();
   });
 
   test("sends a share at a random time, but at once near the end", () => {

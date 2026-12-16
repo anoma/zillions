@@ -433,6 +433,16 @@ describe("a vote the site asks for", () => {
     expect(popups).toHaveLength(0);
   });
 
+  it("keeps the cast until the site confirms it queued it", async () => {
+    const result = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
+    await approve();
+    const { id } = await result;
+    expect(await svc.unsentVotes(SITE, {})).toEqual([{ poll, cast: await result }]);
+
+    await svc.voteQueued(SITE, { poll: "aa", id });
+    expect(await svc.unsentVotes(SITE, {})).toEqual([]);
+  });
+
   it("tells the site which proposals have a vote in, never how", async () => {
     const result = svc.approveVote(SITE, { poll, choices, notes }, () => {}, TAB);
     await approve();

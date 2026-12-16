@@ -43,7 +43,6 @@ export function ProposalPage({
   );
   const leader = leadingOption(byStance(results));
   const counted = round.status === "Closed" && total > 0n;
-  const position = round.proposals.indexOf(proposal) + 1;
 
   return (
     <article className="p-10 pt-8 max-sm:px-6">
@@ -67,7 +66,7 @@ export function ProposalPage({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
             <RoundStatusLabel round={round} now={now} />
             <span className="text-gray-500">
-              Proposal {position} of {round.proposals.length}
+              Proposal {proposal.id} of {round.proposals.length}
             </span>
           </div>
           <h1 className="mt-4 max-w-200 text-2xl font-semibold tracking-tight text-balance">
@@ -157,7 +156,11 @@ export function ProposalPage({
 
           <section
             aria-labelledby="details-title"
-            className="min-w-0 lg:col-start-1 pt-8 border-t border-line"
+            className={twMerge(
+              "min-w-0 lg:col-start-1 pt-8 border-t border-line",
+              // Without an About section, Details opens the grid, which already has a top border.
+              !proposal.description && "lg:pt-0 lg:border-t-0",
+            )}
           >
             <h2 id="details-title" className={sectionLabelClassName}>
               Details

@@ -11,6 +11,7 @@ import { AppLoader } from "../components/AppLoader";
 import { KeychainWall } from "../components/KeychainWall";
 import { EnableNav } from "../components/MainNav";
 import { NotFound } from "../components/NotFound";
+import { RecoverVotes } from "../components/vote/RecoverVotes";
 import { WalletProvider } from "../components/WalletProvider";
 import { useDeliverVotes } from "../hooks/useVoteOutbox";
 import { queryClient } from "../lib/queryClient";
@@ -38,6 +39,7 @@ function RootLayout() {
                 <WalletProvider>
                   <AccountHeader />
                   <EnableNav />
+                  <RecoverVotes />
                   <Outlet />
                 </WalletProvider>
               </KeychainWall>

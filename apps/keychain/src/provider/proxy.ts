@@ -92,7 +92,9 @@ const relayMethod = async (
     case "castVote":
     case "voteStatus":
     case "saveVoteDraft":
-    case "revealVotes": {
+    case "revealVotes":
+    case "unsentVotes":
+    case "voteQueued": {
       if (!isObject(args)) {
         throw new Error(`zc.${method}: invalid arguments`);
       }

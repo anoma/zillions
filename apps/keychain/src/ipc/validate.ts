@@ -158,6 +158,7 @@ export const validateResponse = <K extends IpcKind>(
     case "approvals/submitOpenLinkKey":
     case "approvals/submitVote":
     case "dapp/saveVoteDraft":
+    case "dapp/voteQueued":
     case "approvals/resolveConnection":
     case "approvals/resolveDisconnection":
     case "approvals/revokeConnection":
@@ -244,6 +245,7 @@ export const validateResponse = <K extends IpcKind>(
     case "dapp/castVote":
       if (
         !isRecord(value) ||
+        typeof value.id !== "string" ||
         !Array.isArray(value.voted) ||
         typeof value.weight !== "string" ||
         typeof value.submission !== "string" ||
@@ -260,6 +262,11 @@ export const validateResponse = <K extends IpcKind>(
     case "dapp/revealVotes":
       if (!Array.isArray(value))
         throw new ResponseShapeError(kind, "expected VoteRecord");
+      return value as IpcResponse<K>;
+
+    case "dapp/unsentVotes":
+      if (!Array.isArray(value))
+        throw new ResponseShapeError(kind, "expected UnsentVote[]");
       return value as IpcResponse<K>;
 
     case "approvals/queryVote":

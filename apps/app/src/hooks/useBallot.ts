@@ -14,6 +14,10 @@ export type { VotePicks };
 /** A Keychain from before voting has none of its calls. */
 export const keychainVotes = () => typeof keychain().castVote === "function";
 
+/** A Keychain from before it kept casts until the site queued them. */
+export const keychainUnsent = () =>
+  typeof keychain().unsentVotes === "function";
+
 export const voteStatusQuery = (
   account: string,
   poll: string,

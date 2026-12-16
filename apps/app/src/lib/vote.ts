@@ -65,7 +65,7 @@ export type ChainOption = {
 };
 
 type ChainProposal = {
-  id: number;
+  id?: number;
   title: string;
   description?: string;
   options: ChainOption[];
@@ -263,7 +263,8 @@ export function toRound(
     endTime: chain.vote_end_time,
     createdTime: chain.created_at_time,
     proposals: (chain.proposals ?? []).map((p) => ({
-      id: p.id,
+      // Omitted when zero, as option indexes are.
+      id: p.id ?? 0,
       title: p.title,
       description: p.description ?? "",
       options: toOptions(p.options),

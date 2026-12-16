@@ -17,7 +17,10 @@ import type {
   CastVote,
   CastVoteProps,
   SaveVoteDraftProps,
+  UnsentVote,
+  UnsentVotesProps,
   VotePollProps,
+  VoteQueuedProps,
   VoteRecord,
   VoteStage,
   VoteStatus,
@@ -119,6 +122,13 @@ export interface Zillions {
   saveVoteDraft(props: SaveVoteDraftProps): Promise<void>;
   /** How the account voted in a poll, after the user enters the password. */
   revealVotes(props: VotePollProps): Promise<VoteRecord>;
+  /**
+   * Casts this site hasn't confirmed it queued: the Keychain keeps each one
+   * until `voteQueued`, so a tab closed mid-cast doesn't lose it.
+   */
+  unsentVotes(props: UnsentVotesProps): Promise<UnsentVote[]>;
+  /** The site has the cast in its outbox; the Keychain lets it go. */
+  voteQueued(props: VoteQueuedProps): Promise<void>;
   genDisposableKeypair(): Promise<GenDisposableSignerResponse | undefined>;
   persistDisposableKeypair(props: PersistDisposableSignerProps): Promise<void>;
   clearDisposableKeypair(props: ClearDisposableSignerProps): Promise<void>;

@@ -28,11 +28,14 @@ import {
   type ProveStage,
   type ProvedTx,
   type SaveVoteDraftProps,
+  type UnsentVote,
+  type UnsentVotesProps,
   type SendTxProps,
   type SignProps,
   type SiteAccount,
   type TransparentAddressesProps,
   type VotePollProps,
+  type VoteQueuedProps,
   type VoteRecord,
   type VoteStage,
   type VoteStatus,
@@ -194,6 +197,20 @@ export class InjectedZillions implements IZillions {
   public async revealVotes(props: VotePollProps): Promise<VoteRecord> {
     return await InjectedProxy.requestMethod<VotePollProps, VoteRecord>(
       "revealVotes",
+      props,
+    );
+  }
+
+  public async unsentVotes(props: UnsentVotesProps): Promise<UnsentVote[]> {
+    return await InjectedProxy.requestMethod<UnsentVotesProps, UnsentVote[]>(
+      "unsentVotes",
+      props,
+    );
+  }
+
+  public async voteQueued(props: VoteQueuedProps): Promise<void> {
+    return await InjectedProxy.requestMethod<VoteQueuedProps, void>(
+      "voteQueued",
       props,
     );
   }

@@ -122,7 +122,7 @@ export function BallotPage({
 
         <header className="mt-12">
           <p className="text-xs font-medium text-gray-500 tabular-nums">
-            Proposal {index + 1} of {count}
+            Proposal {proposal.id} of {count}
           </p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-balance">
             {proposal.title}

@@ -1,13 +1,9 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { fetchRounds, fetchTally, type Round } from "../lib/vote";
-import { mockRound, VOTE_POLL_MOCK } from "../lib/votePollMock";
 
 const voteRounds = queryOptions({
   queryKey: ["voteRounds"],
-  queryFn: async ({ signal }) => {
-    const rounds = await fetchRounds(signal);
-    return VOTE_POLL_MOCK ? [mockRound(), ...rounds] : rounds;
-  },
+  queryFn: ({ signal }) => fetchRounds(signal),
   staleTime: 60_000,
   // fetchRounds already falls back across servers; a retry would ask them all again.
   retry: false,

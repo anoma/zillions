@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LuLock } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import {
+  keychainUnsent,
   keychainVotes,
   useBallot,
   voteStatusQuery,
@@ -31,14 +32,13 @@ import { BallotSummary } from "./BallotSummary";
 import { NoWeight } from "./NoWeight";
 import { Voted } from "./Voted";
 
-type Stage = "approval" | VoteStage | "sending";
+type Stage = "approval" | VoteStage;
 
 const stageText: Record<Stage, string> = {
   approval: "Approve in your Keychain",
   "voting-key": "Preparing your voting key",
   "delegation-proof": "Proving your voting weight",
   "vote-proofs": "Encrypting your votes",
-  sending: "Sending your votes",
 };
 
 const plural = (n: number, one: string, many: string) =>
@@ -60,8 +60,8 @@ export function ReviewPage({ round }: { round: Round }) {
   // What was just cast, shown once; only the Keychain keeps it.
   const [cast, setCast] = useState<{ voted: number[]; picks: VotePicks }>();
   const [error, setError] = useState<string>();
-  // The Keychain marks the votes cast before this page has them to send:
-  // closing the tab while it prepares them loses them for good.
+  // Closing the tab mid-cast only delays the vote: the Keychain keeps it until
+  // this site has it queued, and hands it back the next time Zillions opens.
   const leaving = useLeaveGuard(stage !== undefined);
 
   if (status.isPending || notes.isPending) {
@@ -115,7 +115,7 @@ export function ReviewPage({ round }: { round: Round }) {
         setStage,
       );
       // Queued first: if sending fails, the outbox tries again on its own.
-      enqueue(
+      const queued = enqueue(
         wallet.id,
         round.id,
         {
@@ -125,7 +125,12 @@ export function ReviewPage({ round }: { round: Round }) {
         },
         result,
       );
-      setStage("sending");
+      if (queued && keychainUnsent()) {
+        // Not confirmed, the Keychain hands it back on the next load to queue again.
+        void keychain()
+          .voteQueued({ account: wallet.id, poll: round.id, id: result.id })
+          .catch(console.warn);
+      }
       setCast({ voted: result.voted, picks });
       void queryClient.invalidateQueries({
         queryKey: voteStatusQuery(wallet.id, round.id).queryKey,
@@ -247,9 +252,9 @@ export function ReviewPage({ round }: { round: Round }) {
         {leaving.status === "blocked" && (
           <LeaveDialog onStay={leaving.reset} onLeave={leaving.proceed}>
             Your Keychain is still preparing your vote, which can take a little
-            while. It goes on if you leave this page, but keep Zillions open in
-            this tab until it's sent: closing it now loses the vote, and its
-            proposals can't be voted on again.
+            while. It goes on if you leave this page. If you close Zillions now,
+            your vote is sent the next time you open it, as long as voting
+            hasn't ended.
           </LeaveDialog>
         )}
       </div>

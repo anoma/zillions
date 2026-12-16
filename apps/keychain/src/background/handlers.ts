@@ -550,6 +550,23 @@ export const handlers: HandlerMap = {
     await approvals.saveVoteDraft(requireOrigin(ctx), payload);
   },
 
+  "dapp/unsentVotes": async (payload, ctx) => {
+    if (!isOptionalString((payload as Record<string, unknown>).account)) {
+      throw new Error("zc.unsentVotes: invalid arguments");
+    }
+    const { approvals } = await getServices();
+    return approvals.unsentVotes(requireOrigin(ctx), payload);
+  },
+
+  "dapp/voteQueued": async (payload, ctx) => {
+    const p = payload as Record<string, unknown>;
+    if (!isPollRef(p) || !isShortString(p.id, 64)) {
+      throw new Error("zc.voteQueued: invalid arguments");
+    }
+    const { approvals } = await getServices();
+    await approvals.voteQueued(requireOrigin(ctx), payload);
+  },
+
   "dapp/revealVotes": async (payload, ctx) => {
     if (!isPollRef(payload as Record<string, unknown>)) {
       throw new Error("zc.revealVotes: invalid arguments");
