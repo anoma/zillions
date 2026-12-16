@@ -173,6 +173,12 @@ export interface ShieldedScan {
 export interface StoredSwap {
   /** The swap's deposit address. */
   depositAddress: string;
+  /**
+   * The memo that goes with the deposit address on chains that share one
+   * address between swaps (`depositMode` `MEMO`): it names the swap to 1Click,
+   * so status queries send it too. Absent for an address of its own.
+   */
+  depositMemo?: string;
   /** Whether the swap is sending funds from the wallet or receiving. */
   outbound: boolean;
   /** Transactions we know to be associated with this swap. */

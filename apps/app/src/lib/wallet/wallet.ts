@@ -122,9 +122,15 @@ const SWAP_STATUS_TIMEOUT_MS = 10_000;
 /** Maximum number of status queries that can be done for a quote. */
 const MAX_STATUS_QUERIES = 360;
 
-/** 1Click's status for the swap at `depositAddress`, cancelled if it's slow. */
-async function askSwapStatus(depositAddress: string) {
-  const request = OneClickService.getExecutionStatus(depositAddress);
+/**
+ * 1Click's status for the swap at `depositAddress` (and `depositMemo`, where
+ * the address is shared), cancelled if it's slow.
+ */
+async function askSwapStatus(depositAddress: string, depositMemo?: string) {
+  const request = OneClickService.getExecutionStatus(
+    depositAddress,
+    depositMemo,
+  );
   const timer = setTimeout(() => request.cancel(), SWAP_STATUS_TIMEOUT_MS);
   try {
     return await request;
@@ -516,22 +522,32 @@ export class Wallet {
     this.#history = undefined;
   };
 
-  /** Records a swap for history to follow; once per deposit address. */
+  /**
+   * Records a swap for history to follow; once per deposit address and memo.
+   * `depositMemo` is the quote's, for chains that share a deposit address.
+   */
   pushSwap = async (
     depositAddress: string,
     outbound: boolean,
     originChainTxHashes: TransactionDetails[],
+    depositMemo?: string,
   ) => {
     // Stored swaps load with the rest of the state; one pushed before then
     // would be dropped when the stored state replaces it.
     await this.#seed();
     const swaps = (this.#state.swaps ??= []);
-    // A deposit address is one swap: confirming its quote again (after Back,
-    // or a double click) keeps the one entry, adding any hashes it lacked.
-    const known = swaps.find((swap) => swap.depositAddress === depositAddress);
+    // A deposit address and memo are one swap: confirming its quote again
+    // (after Back, or a double click) keeps the one entry, adding any hashes
+    // it lacked. Swaps sharing an address differ by memo.
+    const known = swaps.find(
+      (swap) =>
+        swap.depositAddress === depositAddress &&
+        swap.depositMemo === depositMemo,
+    );
     if (!known) {
       swaps.push({
         depositAddress,
+        ...(depositMemo !== undefined && { depositMemo }),
         outbound,
         queries: 0,
         originChainTxHashes: [...originChainTxHashes],
@@ -749,7 +765,10 @@ export class Wallet {
           const before = swap.status?.status;
           try {
             // Query the swap status
-            swap.status = await askSwapStatus(swap.depositAddress);
+            swap.status = await askSwapStatus(
+              swap.depositAddress,
+              swap.depositMemo,
+            );
           } catch (error) {
             console.warn(`[swap] no status for ${swap.depositAddress}`, error);
           }

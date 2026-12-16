@@ -1,5 +1,6 @@
 import {
   GetExecutionStatusResponse,
+  QuoteRequest,
   TokenResponse,
   type Quote,
   type TransactionDetails,
@@ -97,6 +98,22 @@ const DEFAULT_DEPOSIT_WINDOW_MS = HOUR_MS;
 export function depositDeadline(blockchain: TokenResponse.blockchain) {
   const span = DEPOSIT_WINDOW_MS[blockchain] ?? DEFAULT_DEPOSIT_WINDOW_MS;
   return new Date(Date.now() + span);
+}
+
+/**
+ * Origin chains whose deposits 1Click tells apart by a memo, not by address:
+ * many swaps share one deposit address there, and a deposit sent without its
+ * memo isn't credited to the swap. The ones 1Click's SDK names.
+ */
+const MEMO_DEPOSIT_BLOCKCHAINS = new Set<string>([
+  TokenResponse.blockchain.STELLAR,
+]);
+
+/** The deposit mode to quote a swap paid on the given blockchain with. */
+export function depositModeFor(blockchain: string) {
+  return MEMO_DEPOSIT_BLOCKCHAINS.has(blockchain)
+    ? QuoteRequest.depositMode.MEMO
+    : QuoteRequest.depositMode.SIMPLE;
 }
 
 // Check if the given token has a valid price to prevent divide-by-zeros

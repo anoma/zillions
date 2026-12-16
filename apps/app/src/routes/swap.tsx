@@ -111,9 +111,12 @@ function SwapRoute() {
       // transaction history.
       // Asked about once stored, so the new swap's row appears straight away.
       void wallet
-        .pushSwap(quote?.depositAddress, isOutbound, [
-          { hash: sendData.txid, explorerUrl: "" },
-        ])
+        .pushSwap(
+          quote.depositAddress,
+          isOutbound,
+          [{ hash: sendData.txid, explorerUrl: "" }],
+          quote.depositMemo,
+        )
         .then(() => queryClient.invalidateQueries(getSwaps(wallet)));
       // Move to the SendAmount screen.
       setStage(Stage.SendAmount);
@@ -125,10 +128,10 @@ function SwapRoute() {
           "onConfirm has been triggered when the quote has not yet been prepared",
         );
       }
-      // Record the swap address so that this wallet can monitor it in the background
-      // and provide status updates
+      // Record the swap address, and its memo on chains that need one, so that
+      // this wallet can monitor it in the background and provide status updates
       void wallet
-        .pushSwap(quote?.depositAddress, isOutbound, [])
+        .pushSwap(quote.depositAddress, isOutbound, [], quote.depositMemo)
         .then(() => queryClient.invalidateQueries(getSwaps(wallet)));
       if (!isOutbound) {
         // The review modal turns into the deposit instructions.

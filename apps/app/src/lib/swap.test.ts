@@ -1,7 +1,11 @@
-import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
+import {
+  QuoteRequest,
+  type TokenResponse,
+} from "@defuse-protocol/one-click-sdk-typescript";
 import { describe, expect, it } from "vitest";
 import {
   applySlippage,
+  depositModeFor,
   formatChange,
   isSlippage,
   priceImpact,
@@ -123,5 +127,17 @@ describe("priceImpact", () => {
   it("formats with a sign", () => {
     expect(formatChange(0.0234)).toBe("+0.02%");
     expect(formatChange(-1.3)).toBe("-1.30%");
+  });
+});
+
+describe("depositModeFor", () => {
+  it("asks for a memo on chains that share deposit addresses", () => {
+    for (const chain of ["stellar", "xrp", "ton"])
+      expect(depositModeFor(chain)).toBe(QuoteRequest.depositMode.MEMO);
+  });
+
+  it("asks for a plain address everywhere else", () => {
+    for (const chain of ["btc", "eth", "sol", "zec"])
+      expect(depositModeFor(chain)).toBe(QuoteRequest.depositMode.SIMPLE);
   });
 });
