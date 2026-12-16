@@ -22,7 +22,7 @@ function ReviewRoute() {
     return <PageError>{String(rounds.error)}</PageError>;
   }
 
-  if (!VOTING || !round) {
+  if (!VOTING || !round || round.status !== "Open") {
     throw notFound();
   }
 

@@ -554,6 +554,9 @@ export class ApprovalsService {
     if (await this.vaultService.isLocked()) {
       throw new Error("Keychain is locked");
     }
+    if (props.poll.endTime * 1000 <= Date.now()) {
+      throw new Error("Voting on this poll has ended");
+    }
     const shielded = await this.siteShielded(origin, props.account);
     const device = await this.keyring.signingDevice(shielded.address);
     // Only a passkey re-derives the seed here; other devices keep their keys.
