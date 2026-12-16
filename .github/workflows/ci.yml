@@ -42,7 +42,8 @@ jobs:
           zcore: ${{ needs.wasm.outputs.artifact }}
       - run: pnpm keychain:build
 
-  # This app's zcore against the last released Keychain's (scripts/keychain-compat.mjs).
+  # This app's zcore against every Keychain release it accepts
+  # (scripts/keychain-compat.mjs): the oldest is the likeliest to break.
   keychain-compat:
     needs: wasm
     runs-on: ubuntu-latest
@@ -52,25 +53,29 @@ jobs:
         with:
           name: ${{ needs.wasm.outputs.artifact }}
           path: packages/zcore/pkg
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - id: release
-        run: |
-          tag=$(gh release list --limit 100 --json tagName -q '[.[].tagName | select(startswith("zillions-keychain-v"))][0]')
-          echo "version=${tag#zillions-keychain-v}" >> "$GITHUB_OUTPUT"
-          # Releases from before release-please.yml attached it have none.
-          if ! gh release view "$tag" --json assets -q '.assets[].name' | grep -qx zcore-pkg.tar.gz; then
-            echo "::warning::$tag has no zcore-pkg.tar.gz: not checked against it"
-            exit 0
-          fi
-          echo "found=true" >> "$GITHUB_OUTPUT"
-          gh release download "$tag" -p zcore-pkg.tar.gz -D "$RUNNER_TEMP"
-          tar -xzf "$RUNNER_TEMP/zcore-pkg.tar.gz" -C "$RUNNER_TEMP"
+      - run: |
+          min=$(grep -oP 'MIN_KEYCHAIN_VERSION = "\K[^"]+' apps/app/src/lib/keychain/keychain.ts)
+          : "${min:?no MIN_KEYCHAIN_VERSION in keychain.ts}"
+          status=0
+          for tag in $(gh release list --limit 100 --json tagName -q '.[].tagName | select(startswith("zillions-keychain-v"))'); do
+            v=${tag#zillions-keychain-v}
+            [ "$(printf '%s\n' "$min" "$v" | sort -V | head -1)" = "$min" ] || continue
+            # Releases from before release-please.yml attached it have none.
+            if ! gh release view "$tag" --json assets -q '.assets[].name' | grep -qx zcore-pkg.tar.gz; then
+              echo "::warning::$tag has no zcore-pkg.tar.gz: not checked against it"
+              continue
+            fi
+            echo "== Keychain $v"
+            mkdir -p "$RUNNER_TEMP/$v"
+            gh release download "$tag" -p zcore-pkg.tar.gz -O - | tar -xz -C "$RUNNER_TEMP/$v"
+            node scripts/keychain-compat.mjs "$RUNNER_TEMP/$v/pkg" || status=1
+          done
+          exit $status
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: steps.release.outputs.found
-        run: node scripts/keychain-compat.mjs "$RUNNER_TEMP/pkg" "${{ steps.release.outputs.version }}"
 
   e2e:
     needs: wasm

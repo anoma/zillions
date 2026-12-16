@@ -1,42 +1,25 @@
-// Checks this app's zcore against the released Keychain's: the app plans,
-// the released Keychain builds, signs and proves, as across `window.zc`.
+// Checks this app's zcore against a released Keychain's: this app's zcore
+// plans, the Keychain's builds, signs and proves.
 //
-//   node scripts/keychain-compat.mjs <released pkg/> <released version>
+//   node scripts/keychain-compat.mjs <released pkg/>
 //
-// <released pkg/> is the zcore build the Keychain's release shipped; this
-// app's is packages/zcore/pkg. An app whose MIN_KEYCHAIN_VERSION is past the
-// released version refuses that Keychain anyway, so it isn't checked.
+// <released pkg/> is the zcore build a Keychain release shipped; this app's is
+// packages/zcore/pkg. ci.yml runs it for every release from
+// MIN_KEYCHAIN_VERSION up.
 //
-// Covers transparent sends, shielding and payment link keys. Shielded notes,
-// claims and votes aren't covered yet: they need chain fixtures.
+// Covers transparent sends, shielding and payment link keys. Not covered:
+// - shielded notes, claims and votes, which need chain fixtures;
+// - the TypeScript side of `window.zc`: the wallet and request below are
+//   written by hand, not built the way the app builds them, so only zcore
+//   differences are caught.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [released, version] = process.argv.slice(2);
-if (!released || !version) {
-  console.error(
-    "usage: node scripts/keychain-compat.mjs <released pkg/> <released version>",
-  );
+const released = process.argv[2];
+if (!released) {
+  console.error("usage: node scripts/keychain-compat.mjs <released pkg/>");
   process.exit(2);
-}
-
-const min = readFileSync(
-  new URL("../apps/app/src/lib/keychain/keychain.ts", import.meta.url),
-  "utf8",
-).match(/MIN_KEYCHAIN_VERSION = "(.+?)"/)?.[1];
-if (!min) throw new Error("no MIN_KEYCHAIN_VERSION in keychain.ts");
-const parts = (v) => v.split(".").map(Number);
-const newer = (a, b) => {
-  const [x, y] = [parts(a), parts(b)];
-  const i = x.findIndex((n, i) => n !== y[i]);
-  return i >= 0 && x[i] > y[i];
-};
-if (newer(min, version)) {
-  console.log(
-    `skipped: the app needs Keychain ${min}, past the released ${version}`,
-  );
-  process.exit(0);
 }
 
 const load = async (dir) => {
@@ -165,7 +148,7 @@ await check("payment link key", () => {
 
 if (failed) {
   console.log(
-    "\nThis app doesn't work with the released Keychain: release the Keychain and raise MIN_KEYCHAIN_VERSION (apps/app/src/lib/keychain/keychain.ts).",
+    "\nThis app doesn't work with this Keychain release: raise MIN_KEYCHAIN_VERSION (apps/app/src/lib/keychain/keychain.ts) past it, releasing the Keychain if none is.",
   );
   process.exit(1);
 }
