@@ -376,7 +376,9 @@ function SwapReceipt({
           {swap.depositMemo !== undefined && (
             <CopyField label="Deposit memo" value={swap.depositMemo} />
           )}
-          <ExplorerLink href={swapExplorerUrl(swap.depositAddress)} />
+          <ExplorerLink
+            href={swapExplorerUrl(swap.depositAddress, swap.depositMemo)}
+          />
         </FormCard>
       </FormPage>
     </>
@@ -402,7 +404,7 @@ function UnreportedSwap({
         {depositMemo !== undefined && (
           <CopyField label="Deposit memo" value={depositMemo} />
         )}
-        <ExplorerLink href={swapExplorerUrl(depositAddress)} />
+        <ExplorerLink href={swapExplorerUrl(depositAddress, depositMemo)} />
       </FormCard>
     </FormPage>
   );

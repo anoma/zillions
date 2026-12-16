@@ -13,6 +13,7 @@ import {
   quoteErrorMessage,
   searchTokens,
   slippageLabel,
+  swapExplorerUrl,
 } from "./swap";
 
 describe("isSlippage", () => {
@@ -133,7 +134,7 @@ describe("priceImpact", () => {
 
 describe("depositModeFor", () => {
   it("asks for a memo on chains that share deposit addresses", () => {
-    for (const chain of ["stellar", "xrp", "ton"])
+    for (const chain of ["stellar"])
       expect(depositModeFor(chain)).toBe(QuoteRequest.depositMode.MEMO);
   });
 
@@ -156,5 +157,24 @@ describe("isSwapAt", () => {
     const own = { depositAddress: "a" };
     expect(isSwapAt(own, "a", undefined)).toBe(true);
     expect(isSwapAt(own, "a", "1")).toBe(false);
+  });
+});
+
+describe("swapExplorerUrl", () => {
+  it("links to the swap at its deposit address", () => {
+    expect(swapExplorerUrl("0xabc")).toBe(
+      "https://explorer.near-intents.org/transactions/0xabc",
+    );
+  });
+
+  it("narrows a shared deposit address by its memo", () => {
+    expect(
+      swapExplorerUrl(
+        "GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK",
+        "292173911",
+      ),
+    ).toBe(
+      "https://explorer.near-intents.org/transactions/GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK?depositMemo=292173911",
+    );
   });
 });

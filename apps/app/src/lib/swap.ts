@@ -57,9 +57,18 @@ export function isSwapAt(
   );
 }
 
-/** Where NEAR Intents' explorer shows the swap at `depositAddress`. */
-export const swapExplorerUrl = (depositAddress: string) =>
-  `https://explorer.near-intents.org/transactions/${depositAddress}`;
+/**
+ * Where NEAR Intents' explorer shows the swap at `depositAddress`, narrowed
+ * by `depositMemo` on chains that share a deposit address between swaps.
+ */
+export function swapExplorerUrl(depositAddress: string, depositMemo?: string) {
+  const url = new URL(
+    `https://explorer.near-intents.org/transactions/${encodeURIComponent(depositAddress)}`,
+  );
+  if (depositMemo !== undefined)
+    url.searchParams.set("depositMemo", depositMemo);
+  return url.href;
+}
 
 /**
  * The transactions in `activities` whose txid is among `hashes`. History
