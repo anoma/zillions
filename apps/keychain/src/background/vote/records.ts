@@ -108,9 +108,20 @@ export class VoteRecords {
     return next;
   }
 
+  /**
+   * Records sealed under a key the vault no longer has (a lost vault made
+   * again over a surviving IndexedDB) read as none, so voting and password
+   * changes keep working. Their voting keys are gone with that key anyway.
+   */
   private async all(): Promise<Records> {
     const sealed = await this.store.get(RECORDS_KEY);
-    return (await this.vaultService.reveal<Records>(sealed)) ?? {};
+    try {
+      return (await this.vaultService.reveal<Records>(sealed)) ?? {};
+    } catch (e) {
+      if (await this.vaultService.isLocked()) throw e;
+      console.warn("Vote records unreadable; starting empty", e);
+      return {};
+    }
   }
 
   private update(
