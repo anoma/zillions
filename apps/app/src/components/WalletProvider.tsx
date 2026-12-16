@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { WalletContext } from "../context/wallet";
 import { useAccount } from "../hooks/useAccount";
 import { KeychainEvent } from "../lib/keychain/keychain";
+import { validateNetwork } from "../lib/wallet/chain/network";
 import { Wallet } from "../lib/wallet/wallet";
 import { PageError } from "./PageError";
 import { PageLoader } from "./PageLoader";
@@ -35,6 +36,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     (async () => {
       try {
+        await validateNetwork();
         const instance = new Wallet({
           id: account.shielded.id,
           birthday: account.shielded.birthday,

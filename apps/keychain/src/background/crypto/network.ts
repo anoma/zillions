@@ -1,8 +1,14 @@
 /**
- * Resolve the network string ("main" | "test") from the build env
- * (`Z_INTERFACE_ZCASH_CHAIN_ID` like "zcash.testnet"), defaulting to mainnet.
+ * The network ("main" | "test") both apps build against, from the repo root
+ * `.env` (`ZCASH_NETWORK`), injected at build time (wxt.config.ts) and checked
+ * by the app against the indexer and lightwalletd at startup.
  */
 export const getNetwork = (): "main" | "test" => {
-  const chainId = process.env.Z_INTERFACE_ZCASH_CHAIN_ID ?? "";
-  return chainId.toLowerCase().includes("test") ? "test" : "main";
+  const network = process.env.ZCASH_NETWORK;
+  if (network !== "main" && network !== "test") {
+    throw new Error(
+      `unknown network ${network ? JSON.stringify(network) : "(unset)"}`,
+    );
+  }
+  return network;
 };

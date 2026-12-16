@@ -1,9 +1,10 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound, useParams } from "@tanstack/react-router";
+import { useState } from "react";
 import { BackButton } from "../components/BackButton";
 import { PageError } from "../components/PageError";
 import { PageLoader } from "../components/PageLoader";
-import { LinkShare } from "../components/send/PaymentLinkCreated";
+import { ShowLinkModal } from "../components/send/ShowLinkModal";
 import { TransactionReceipt } from "../components/TransactionReceipt";
 import { PublicReceiptCard } from "../components/TransactionReceiptCard";
 import { ActionButton } from "../components/ui/ActionButton";
@@ -80,35 +81,31 @@ function PaymentLink({ tx }: { tx: Activity }) {
     tx,
     Boolean(tx.link) && tx.status !== "Expired",
   );
+  const [open, setOpen] = useState(false);
   if (!isLink) return null;
 
   return (
-    <div className="px-10 max-sm:px-6 pb-10">
-      <div className="isolate max-w-120 mx-auto flex flex-col gap-4">
-        {reveal.data ? (
-          <LinkShare url={reveal.data} description={description} />
-        ) : (
-          <div className="flex flex-col items-center gap-2">
-            <ActionButton
-              type="button"
-              size="sm"
-              className="rounded-[10px] before:rounded-[10px]"
-              outlineColor="black"
-              disabled={reveal.isPending}
-              onClick={() => reveal.mutate()}
-            >
-              {reveal.isPending
-                ? "Waiting for the Keychain..."
-                : "Show payment link"}
-            </ActionButton>
-            {reveal.error && (
-              <p role="alert" className="text-sm text-red-700 text-center">
-                {reveal.error.message}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+    <div className="isolate px-10 max-sm:px-6 pb-10 flex justify-center">
+      <ActionButton
+        type="button"
+        size="sm"
+        className="rounded-[10px] before:rounded-[10px]"
+        outlineColor="black"
+        onClick={() => {
+          setOpen(true);
+          // Already approved, or a window already up: don't ask again.
+          if (!reveal.data && !reveal.isPending) reveal.mutate();
+        }}
+      >
+        Show payment link
+      </ActionButton>
+      {open && (
+        <ShowLinkModal
+          reveal={reveal}
+          description={description}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </div>
   );
 }

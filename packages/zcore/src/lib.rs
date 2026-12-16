@@ -211,12 +211,12 @@ pub(crate) fn parse_network(network: &str) -> Result<Network, String> {
 /// receiver wrapped in a unified address. Falls back to raw bytes if the
 /// unified encoding refuses them, so a note is never lost to a display detail.
 fn encode_sapling(network: &Network, addr: &sapling::PaymentAddress) -> String {
-    Address::Sapling(*addr).encode(network)
+    Address::Sapling(Box::new(*addr)).encode(network)
 }
 
 fn encode_orchard(network: &Network, addr: &orchard::Address) -> String {
-    UnifiedAddress::from_receivers(Some(*addr), None, None)
-        .map(|ua| Address::Unified(ua).encode(network))
+    UnifiedAddress::from_receivers(Some(*addr), None, None, None, None)
+        .map(|ua| Address::Unified(Box::new(ua)).encode(network))
         .unwrap_or_else(|| hex::encode(addr.to_raw_address_bytes()))
 }
 
@@ -997,7 +997,8 @@ mod tests {
         .expect("usk");
         let ufvk = usk
             .to_unified_full_viewing_key()
-            .encode(&Network::MainNetwork);
+            .encode(&Network::MainNetwork)
+            .unwrap();
 
         let sapling = ciphertexts(
             3_342_508,
@@ -1172,7 +1173,7 @@ mod tests {
         record.extend(rho_bytes);
         let body = ciphertexts(3_430_000, &[&hex::encode(&record)]);
 
-        let ufvk = ufvk.encode(&Network::MainNetwork);
+        let ufvk = ufvk.encode(&Network::MainNetwork).unwrap();
         let compact =
             decrypt_orchard::<IronwoodVersion>("main", &ufvk, "ironwood", &body, (0, &[]), None)
                 .expect("runs");
@@ -1392,7 +1393,7 @@ mod tests {
             ],
         );
 
-        let ufvk = ufvk.encode(&Network::MainNetwork);
+        let ufvk = ufvk.encode(&Network::MainNetwork).unwrap();
         let hits = |c: Compact| {
             c.hits
                 .iter()
@@ -1505,7 +1506,8 @@ mod tests {
         .expect("usk");
         let ufvk = usk
             .to_unified_full_viewing_key()
-            .encode(&Network::MainNetwork);
+            .encode(&Network::MainNetwork)
+            .unwrap();
 
         let sapling = [fixture(SAPLING_FULL)];
         let orchard = [fixture(ORCHARD_FULL)];
@@ -1535,7 +1537,7 @@ mod tests {
         .to_unified_full_viewing_key();
         let ovks = candidate_ovks(&ufvk);
         assert_eq!(ovks.len(), 6);
-        let encoded = ufvk.encode(&Network::MainNetwork);
+        let encoded = ufvk.encode(&Network::MainNetwork).unwrap();
         (ufvk, ovks, encoded)
     }
 
@@ -1599,7 +1601,7 @@ mod tests {
             // Encoded as a wallet shows it, not as raw diversified bytes.
             assert_eq!(
                 chunk.sent[0].recipient,
-                Address::Sapling(theirs).encode(&Network::MainNetwork)
+                Address::Sapling(Box::new(theirs)).encode(&Network::MainNetwork)
             );
             assert!(chunk.sent[0].recipient.starts_with("zs1"));
             assert_eq!(chunk.sent[0].memo.as_deref(), Some("paid"));

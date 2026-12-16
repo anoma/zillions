@@ -13,7 +13,7 @@ use zcash_client_backend::data_api::wallet::input_selection::{
 use zcash_client_backend::data_api::wallet::{ConfirmationsPolicy, TargetHeight};
 use zcash_client_backend::fees::zip317::SingleOutputChangeStrategy;
 use zcash_client_backend::fees::{DustOutputPolicy, StandardFeeRule, TransparentChangePolicy};
-use zcash_client_backend::proposal::Proposal;
+use zcash_client_backend::proposal::{Proposal, ProposalError};
 use zcash_client_backend::zip321::{Payment, TransactionRequest};
 use zcash_keys::address::Address;
 use zcash_keys::encoding::AddressCodec;
@@ -262,7 +262,24 @@ fn propose(
                 &spend_policy,
                 None,
             )
-            .map_err(|e| e.to_string())?,
+            .map_err(|e| {
+                let sapling_nu8 = params.is_nu_active(NetworkUpgrade::Nu8, target_height.into())
+                    && pays_sapling(&params, send);
+                match e {
+                    // A policy that rules out Sapling (a transparent send) can't pay it at all.
+                    InputSelectorError::Proposal(ProposalError::SaplingOutputWithExternalInput)
+                        if sapling_nu8 =>
+                    {
+                        SAPLING_NOT_FROM_TRANSPARENT.to_string()
+                    }
+                    // Upstream narrows a Sapling payment to Sapling funds and
+                    // reports the shortfall as if the wallet held nothing else.
+                    InputSelectorError::InsufficientFunds { .. } if sapling_nu8 => {
+                        SAPLING_FUNDS_ONLY.to_string()
+                    }
+                    e => e.to_string(),
+                }
+            })?,
     };
     check_block_limits(&params, target_height.into(), &proposal)?;
     Ok(proposal)
@@ -340,6 +357,22 @@ fn propose_shield(
         )
         .map_err(|e| e.to_string())?;
     Ok(proposal)
+}
+
+/// What the app shows when NU8's rule leaves a Sapling recipient unpayable.
+pub(crate) const SAPLING_FUNDS_ONLY: &str = "Since the NU8 upgrade, a Sapling address can only be paid from Sapling funds, and there aren't enough. Ask for a unified address instead.";
+pub(crate) const SAPLING_NOT_FROM_TRANSPARENT: &str = "Since the NU8 upgrade, a Sapling address can't be paid from transparent funds. Ask for a unified address instead.";
+
+/// Whether upstream pays `send` into Sapling: a Sapling address, or a unified
+/// one with no Orchard-format receiver to prefer.
+fn pays_sapling(network: &Network, send: &SendRequest) -> bool {
+    match Address::decode(network, &send.to) {
+        Some(Address::Sapling(_)) => true,
+        Some(Address::Unified(ua)) => {
+            !send.transparent_receiver && ua.has_sapling() && !ua.has_orchard()
+        }
+        _ => false,
+    }
 }
 
 /// The largest amount upstream will plan: its own fees decide, so this only
@@ -657,7 +690,8 @@ pub(crate) mod tests {
         let usk =
             UnifiedSpendingKey::from_seed(&Network::MainNetwork, &SEED, AccountId::ZERO).unwrap();
         let fvk = usk.to_unified_full_viewing_key().orchard().unwrap().clone();
-        let rho = Rho::from_bytes(&[position as u8 + 1; 32].map(|b| b & 0x3f)).unwrap();
+        let rho =
+            Rho::from_bytes(&[(position as u8).wrapping_add(1); 32].map(|b| b & 0x3f)).unwrap();
         let rseed = RandomSeed::from_bytes([position as u8; 32], &rho).unwrap();
         let version = if pool == "orchard" {
             orchard::NoteVersion::V2
@@ -729,6 +763,67 @@ pub(crate) mod tests {
         // Whatever upstream charged, value is conserved and change goes to Ironwood.
         assert_eq!(step.change[0].pool, "ironwood");
         assert_eq!(50_000 + step.change[0].value + step.fee, 200_000);
+    }
+
+    #[test]
+    fn from_nu8_pays_a_sapling_address_from_sapling_funds_only() {
+        let network = Network::MainNetwork;
+        let before = wallet(vec![ironwood_note(200_000, TIP - 100, 1)]);
+        let mut after = wallet(vec![ironwood_note(200_000, TIP - 100, 1)]);
+        after.tip = network.activation_height(NetworkUpgrade::Nu8).unwrap();
+        let usk = UnifiedSpendingKey::from_seed(&network, &SEED, AccountId::ZERO).unwrap();
+        let (_, sapling) = usk
+            .to_unified_full_viewing_key()
+            .sapling()
+            .unwrap()
+            .default_address();
+        let to = Address::Sapling(Box::new(sapling)).encode(&network);
+        assert!(propose(
+            &before,
+            &send(&to, 50_000),
+            Zatoshis::from_u64(50_000).unwrap()
+        )
+        .is_ok());
+        let err = propose(
+            &after,
+            &send(&to, 50_000),
+            Zatoshis::from_u64(50_000).unwrap(),
+        )
+        .expect_err("refused");
+        assert_eq!(err, SAPLING_FUNDS_ONLY);
+    }
+
+    #[test]
+    fn from_nu8_a_transparent_send_cant_pay_a_sapling_address() {
+        let network = Network::MainNetwork;
+        let ours = crate::transparent_tx::derive(&network, &wallet_ufvk(), "external", 0, 1)
+            .unwrap()
+            .remove(0);
+        let utxo = crate::wallet::UtxoData::for_tests(&ours, 200_000, 1, TIP - 50);
+        let mut wallet = Wallet::new(
+            network,
+            &WalletData {
+                tip: TIP,
+                notes: vec![],
+                utxos: vec![utxo],
+            },
+        )
+        .unwrap();
+        wallet.tip = network.activation_height(NetworkUpgrade::Nu8).unwrap();
+        let usk = UnifiedSpendingKey::from_seed(&network, &SEED, AccountId::ZERO).unwrap();
+        let (_, sapling) = usk
+            .to_unified_full_viewing_key()
+            .sapling()
+            .unwrap()
+            .default_address();
+        let to = Address::Sapling(Box::new(sapling)).encode(&network);
+        let err = propose(
+            &wallet,
+            &send_from(&to, 50_000, "transparent"),
+            Zatoshis::from_u64(50_000).unwrap(),
+        )
+        .expect_err("refused");
+        assert_eq!(err, SAPLING_NOT_FROM_TRANSPARENT);
     }
 
     #[test]
@@ -1141,5 +1236,6 @@ pub(crate) mod tests {
             .unwrap()
             .to_unified_full_viewing_key()
             .encode(&Network::MainNetwork)
+            .unwrap()
     }
 }

@@ -46,8 +46,8 @@ export type DeviceProgressStep = {
 export const LEDGER_BIP44_PATH: Bip44Path = { account: 0, change: 0, index: 0 };
 export const LEDGER_ZIP32_PATH: Zip32Path = { account: 0 };
 
-/** The first app-zcash that signs Ironwood spends with the right nullifier. */
-export const MIN_ZCASH_APP_VERSION = "3.9.1";
+/** The first app-zcash that accepts the NU8 consensus branch. */
+export const MIN_ZCASH_APP_VERSION = "3.12.0";
 
 /** What the device waits on, in the order a session meets them. */
 export type LedgerStep =

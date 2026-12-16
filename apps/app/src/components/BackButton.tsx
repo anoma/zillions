@@ -13,7 +13,7 @@ export function BackButton({ className }: { className?: string }) {
       type="button"
       onClick={() => router.history.back()}
       className={twMerge(
-        "inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-black",
+        "inline-flex items-center gap-1.5 rounded-sm cursor-pointer text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-black",
         focusRingClassName,
         className,
       )}

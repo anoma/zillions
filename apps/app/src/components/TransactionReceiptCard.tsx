@@ -6,6 +6,7 @@ import { ExternalLinkIcon } from "../icons/ExternalLinkIcon";
 import { CLAIM_FEE } from "../lib/paymentLink";
 import { fitFontSize, transactionValue, zatoshiToZec } from "../lib/utils";
 import type { PublicActivity } from "../lib/wallet/activity";
+import { explorerUrl } from "../lib/wallet/explorer";
 import type { Activity, Party } from "../lib/wallet/types";
 import { AddressBadge } from "./AddressBadge";
 import { CopyToClipboardControl } from "./CopyToClipboardControl";
@@ -15,9 +16,6 @@ import { ReceiptMark } from "./receipt/ReceiptMark";
 import { PrivacyNotice } from "./send/PrivacyNotice";
 import { Breakdown } from "./transfer/Breakdown";
 import { ZecValue } from "./ZecValue";
-
-const explorerUrl = (txid: string) =>
-  `https://blockchair.com/zcash/transaction/${txid}`;
 
 export type TransactionReceiptCardProps = {
   tx: Pick<

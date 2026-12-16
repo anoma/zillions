@@ -39,6 +39,10 @@ export async function isKeychainLocked(): Promise<boolean> {
 export const isLockedError = (err: unknown): boolean =>
   String(err).includes("Keychain is locked");
 
+/** The Keychain refuses a site's requests for a few seconds after the user dismisses one. */
+export const isDismissalCooldown = (err: unknown): boolean =>
+  String(err).includes("dismissed this site's last Keychain request");
+
 /** A locked Keychain refuses every retry too: show the unlock screen at once. */
 export const retryUnlessLocked = (failures: number, err: Error): boolean =>
   failures < 3 && !isLockedError(err);
