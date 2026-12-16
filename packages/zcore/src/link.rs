@@ -23,7 +23,7 @@ pub(crate) fn spending_key(key: &[u8]) -> Result<orchard::keys::SpendingKey, Str
         .ok_or_else(|| "not a link key".to_string())
 }
 
-fn new_key() -> [u8; KEY_BYTES] {
+pub fn new_key() -> [u8; KEY_BYTES] {
     loop {
         let mut key = [0u8; KEY_BYTES];
         crate::rng().fill_bytes(&mut key);
@@ -40,13 +40,13 @@ pub fn new_link_key() -> Vec<u8> {
 }
 
 #[derive(Serialize)]
-struct LinkInfo {
+pub struct LinkInfo {
     /// The default address, Orchard receiver only, so a send pays it in Ironwood.
-    address: String,
+    pub address: String,
     /// The nullifier key, hex: tells whether the link's note was spent.
-    nk: String,
+    pub nk: String,
     /// A viewing key of the link alone, Orchard only: finds its note.
-    ufvk: String,
+    pub ufvk: String,
 }
 
 fn nk(fvk: &orchard::keys::FullViewingKey) -> [u8; 32] {
@@ -54,7 +54,7 @@ fn nk(fvk: &orchard::keys::FullViewingKey) -> [u8; 32] {
     fvk.to_bytes()[32..64].try_into().unwrap()
 }
 
-fn info(network: &Network, key: &[u8]) -> Result<LinkInfo, String> {
+pub fn info(network: &Network, key: &[u8]) -> Result<LinkInfo, String> {
     let fvk = orchard::keys::FullViewingKey::from(&spending_key(key)?);
     let receiver = fvk.address_at(0u32, Scope::External);
     let ua = UnifiedAddress::from_receivers(Some(receiver), None, None, None, None)
@@ -101,7 +101,7 @@ fn xor(a: &[u8], b: &[u8; 32]) -> Vec<u8> {
     a.iter().zip(b).map(|(x, y)| x ^ y).collect()
 }
 
-fn seal(network: &Network, seed: &[u8], hd_index: u32, key: &[u8]) -> Result<Vec<u8>, String> {
+pub fn seal(network: &Network, seed: &[u8], hd_index: u32, key: &[u8]) -> Result<Vec<u8>, String> {
     let fvk = orchard::keys::FullViewingKey::from(&spending_key(key)?);
     Ok(xor(key, &pad(network, seed, hd_index, &nk(&fvk))?))
 }
@@ -155,7 +155,7 @@ pub fn open_link_key(
 }
 
 /// `0xFF | "PAYLINK" | version`, then `nk` and the sealed key, then the description.
-const MEMO_HEADER: &[u8] = b"\xffPAYLINK\x01";
+pub const MEMO_HEADER: &[u8] = b"\xffPAYLINK\x01";
 const DESCRIPTION_AT: usize = MEMO_HEADER.len() + 32 + 32;
 
 /// A link's claim, signed and ready to prove: its one note (as sync encodes

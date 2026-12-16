@@ -1,0 +1,37 @@
+[package]
+name = "paylinks"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Standalone, like zcore: none of the app's pins apply.
+[workspace]
+
+[dependencies]
+zcore = { path = "../../packages/zcore" }
+# The Zakura wallet stack at zcore's pins: zcore holds zakura-client-backend at
+# =0.2.0-rc.3, and sqlite rc.3 is the release built against it.
+zcash_client_backend = { package = "zakura-client-backend", version = "=0.2.0-rc.3", features = ["lightwalletd-tonic-tls-webpki-roots", "lightwalletd-tonic-transport", "orchard", "sync", "transparent-inputs"] }
+zcash_client_sqlite = { package = "zakura-client-sqlite", version = "=0.2.0-rc.3", features = ["orchard", "transparent-inputs"] }
+# `bundled-prover` embeds Sapling's parameters: nothing to download, though an
+# Ironwood-only send never proves Sapling.
+zcash_proofs = { package = "zakura-proofs", version = "=7.0.0", features = ["bundled-prover"] }
+zcash_protocol = { package = "zakura-protocol", version = "=7.0.0" }
+zcash_address = { package = "zakura-address", version = "=7.0.0" }
+zcash_keys = { package = "zakura-keys", version = "=7.0.0" }
+zip32 = "0.2"
+anyhow = "1"
+async-trait = "0.1"
+base64 = "0.22"
+bip0039 = { version = "0.12", features = ["std"] }
+form_urlencoded = "1"
+getrandom = { version = "0.4", features = ["sys_rng"] }
+hex = "0.4"
+rand_core = "0.10"
+rpassword = "7"
+# The connection and channel types zcash_client_backend speaks, unexported.
+rusqlite = "0.37"
+tonic = { version = "0.14", default-features = false, features = ["transport", "tls-ring"] }
+secrecy = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+zeroize = "1"

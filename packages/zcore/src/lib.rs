@@ -17,7 +17,7 @@ mod build;
 mod gpu;
 mod keys;
 mod ledger;
-mod link;
+pub mod link;
 mod migration;
 mod notes;
 mod roles;
