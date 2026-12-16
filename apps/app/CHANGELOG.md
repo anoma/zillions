@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.25.0](https://github.com/anoma/zillions/compare/zillions-app-v1.24.0...zillions-app-v1.25.0) (2026-12-16)
+
+
+### Features
+
+* **app:** show payment link in a modal with Keychain approval steps ([#318](https://github.com/anoma/zillions/issues/318)) ([98a76c5](https://github.com/anoma/zillions/commit/98a76c597335ec07077fe0670eb0d00ab662ef05))
+* create many payment links at once ([#324](https://github.com/anoma/zillions/issues/324)) ([7b0a50b](https://github.com/anoma/zillions/commit/7b0a50b85b006ac3fbbc9cea508abda31fcccb35))
+* **swap:** "You receive (estimate)" row with help toggletip ([#328](https://github.com/anoma/zillions/issues/328)) ([0d1848b](https://github.com/anoma/zillions/commit/0d1848b121642417450177822ef17d531998deb2))
+* **swap:** add more cryptocurrency and blockchain icons ([#323](https://github.com/anoma/zillions/issues/323)) ([50cf1af](https://github.com/anoma/zillions/commit/50cf1af3b3a3158d500e76f525e7b47f1e350f30))
+* **vote:** add Voting to the nav, remove the mock poll, and address [#276](https://github.com/anoma/zillions/issues/276) review ([#329](https://github.com/anoma/zillions/issues/329)) ([956a27c](https://github.com/anoma/zillions/commit/956a27c2dc74a3cf2e926b17ff6e696ff7e86bf0))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zillions/zcore bumped to 0.4.0
+
 ## [1.24.0](https://github.com/anoma/zillions/compare/zillions-app-v1.23.0...zillions-app-v1.24.0) (2026-12-15)
 
 
