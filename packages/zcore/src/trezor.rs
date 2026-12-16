@@ -105,9 +105,7 @@ pub(crate) fn transaction(network: &Network, encoded: &[u8]) -> Result<SignTx, S
     {
         return Err("a Trezor can't sign a transaction that pays to or from shielded pools".into());
     }
-    // After the 4-byte magic and 4-byte version, the encoding opens with the global.
-    let (global, _) = postcard::take_from_bytes::<Global>(encoded.get(8..).unwrap_or_default())
-        .map_err(|e| e.to_string())?;
+    let global = Global::decode(encoded)?;
     if global.tx_version != 5 {
         return Err(format!(
             "a Trezor signs V5 transactions, not V{}",

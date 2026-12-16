@@ -8,6 +8,8 @@ import type {
   PcztTransparentIo,
 } from "@zillions/types";
 
+import type { DeviceKind } from "../../ipc/contract";
+
 export type PcztIo = PcztTransparentIo | PcztShieldedIo;
 
 export const outputPools = (summary: PcztSummary) =>
@@ -82,6 +84,20 @@ export const HIGH_FEE_ZATOSHI = 1_000_000n;
 /** The fee is whatever the PCZT's creator leaves between inputs and outputs. */
 export const isHighFee = (summary: PcztSummary): boolean =>
   BigInt(summary.fee) > HIGH_FEE_ZATOSHI;
+
+const NU8_BRANCH_ID = 0x42e13092;
+
+/** Devices whose firmware may predate NU8: the Keychain can't tell before signing. */
+const BEFORE_NU8: Partial<Record<DeviceKind, string>> = {
+  keystone: "Keystone",
+};
+
+/** The device's name when its firmware may not sign this transaction. */
+export const deviceBehind = (
+  summary: PcztSummary,
+  device: DeviceKind | undefined
+): string | undefined =>
+  summary.branchId === NU8_BRANCH_ID && device ? BEFORE_NU8[device] : undefined;
 
 export const flowCount = (summary: PcztSummary): number =>
   poolFlows(summary).reduce(

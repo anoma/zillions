@@ -48,6 +48,15 @@ pub(crate) struct Global {
     pub(crate) tx_modifiable: u8,
 }
 
+impl Global {
+    /// After the 4-byte magic and 4-byte version, the encoding opens with the global.
+    pub(crate) fn decode(encoded: &[u8]) -> Result<Self, String> {
+        postcard::take_from_bytes::<Global>(encoded.get(8..).unwrap_or_default())
+            .map(|(global, _)| global)
+            .map_err(|e| e.to_string())
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Derivation {
@@ -246,9 +255,7 @@ pub(crate) fn transaction(
     if !pczt.sapling().spends().is_empty() || !pczt.sapling().outputs().is_empty() {
         return Err("a Ledger can't sign a transaction that pays to or from Sapling".into());
     }
-    // After the 4-byte magic and 4-byte version, the encoding opens with the global.
-    let (global, _) = postcard::take_from_bytes::<Global>(encoded.get(8..).unwrap_or_default())
-        .map_err(|e| e.to_string())?;
+    let global = Global::decode(encoded)?;
     let v6 = global.tx_version >= 6;
     let account_path = path([
         32 | HARDENED,

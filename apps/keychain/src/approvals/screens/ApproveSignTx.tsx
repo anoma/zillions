@@ -22,7 +22,7 @@ import { TransferSummary } from "../ui/TransferSummary";
 import { useWallets } from "../ui/useWallets";
 import { walletFor } from "../utils/accounts";
 import { formatZec } from "../utils/format";
-import { HIGH_FEE_ZATOSHI, isHighFee } from "../utils/pczt";
+import { deviceBehind, HIGH_FEE_ZATOSHI, isHighFee } from "../utils/pczt";
 
 type Props = {
   details?: ApprovalDetails;
@@ -49,6 +49,7 @@ export const ApproveSignTx = ({ details, setDetails }: Props) => {
   const { accounts } = useWallets();
   const wallet = walletFor(accounts, signer);
   const highFee = details ? isHighFee(details.summary) : false;
+  const behind = details && deviceBehind(details.summary, wallet?.device);
   const unusual = details?.summary.unusualChange;
   const stray = unusual && {
     value: formatZec(unusual.reduce((sum, o) => sum + BigInt(o.value), 0n)),
@@ -125,6 +126,13 @@ export const ApproveSignTx = ({ details, setDetails }: Props) => {
           <TransferSummary summary={details.summary} walletName={wallet?.alias} />
           <TransactionDetails summary={details.summary} />
         </>
+      )}
+      {behind && (
+        <Notice title={`Your ${behind} may need an update`} className="mt-4">
+          The NU8 network upgrade needs new {behind} firmware. If yours
+          isn&apos;t updated, the device will refuse this transaction. Your
+          funds are safe either way.
+        </Notice>
       )}
       {details && highFee && (
         <Notice tone="danger" title="Unusually high fee" className="mt-4">
