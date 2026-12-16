@@ -27,9 +27,11 @@ export function SwapSummary({
           ? `${formatAmount(amounts.from)} ${fromToken.symbol} ≈ ${formatAmount(amounts.to)} ${toToken.symbol}`
           : "—"}
       </SummaryRow>
-      <ReceiveRow slippage={slippage} muted={!amounts}>
-        {amounts ? `${formatAmount(amounts.minTo)} ${toToken.symbol}` : "—"}
-      </ReceiveRow>
+      <ReceiveRow
+        symbol={toToken.symbol}
+        amounts={amounts && { estimate: amounts.to, min: amounts.minTo }}
+        slippage={slippage}
+      />
     </dl>
   );
 }

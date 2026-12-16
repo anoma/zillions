@@ -280,12 +280,17 @@ export function QuoteReview({
               <SummaryRow label="Max slippage">
                 {slippageLabel(slippage)}
               </SummaryRow>
-              <ReceiveRow slippage={slippage}>
-                {formatAmount(
-                  atomicToWhole(BigInt(quote.minAmountOut), toToken.decimals),
-                )}{" "}
-                {toToken.symbol}
-              </ReceiveRow>
+              <ReceiveRow
+                symbol={toToken.symbol}
+                amounts={{
+                  estimate: quote.amountOutFormatted,
+                  min: atomicToWhole(
+                    BigInt(quote.minAmountOut),
+                    toToken.decimals,
+                  ),
+                }}
+                slippage={slippage}
+              />
               <SummaryRow label="Price impact">
                 <span className={impact >= 0 ? "text-green-700" : undefined}>
                   {formatChange(impact)}

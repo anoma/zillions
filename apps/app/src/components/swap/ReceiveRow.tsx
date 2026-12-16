@@ -1,25 +1,31 @@
-import type { ReactNode } from "react";
 import { slippageLabel } from "../../lib/swap";
+import { formatAmount } from "../../lib/utils";
 import { HelpTooltip } from "../ui/HelpTooltip";
 import { SummaryRow } from "./SummaryRow";
 
-/** The summary's "You receive" row: the amount left after max slippage, with a note on what slippage is. */
+/** The summary's "You receive" row: the quoted amount, with a note on the least that max slippage leaves. */
 export function ReceiveRow({
+  symbol,
+  amounts,
   slippage,
-  muted,
-  children,
 }: {
+  symbol: string;
+  /** Whole units; undefined until there's a quote. */
+  amounts?: { estimate: string; min: string };
   slippage: string;
-  muted?: boolean;
-  children: ReactNode;
 }) {
   return (
-    <SummaryRow label="You receive (estimate)" muted={muted}>
+    <SummaryRow label="You receive (estimate)" muted={!amounts}>
       <span className="inline-flex items-center gap-1.5">
-        {children}
+        {amounts ? `${formatAmount(amounts.estimate)} ${symbol}` : "—"}
         <HelpTooltip label="About this estimate">
-          The least you get after max slippage ({slippageLabel(slippage)}).
-          Slippage is how far the price may move before the swap settles.
+          {amounts && (
+            <strong className="block mb-1 font-semibold text-black">
+              At least {formatAmount(amounts.min)} {symbol} (estimate)
+            </strong>
+          )}
+          Max slippage ({slippageLabel(slippage)}) is how far the price may move
+          before the swap settles. If it moves further, your funds are refunded.
         </HelpTooltip>
       </span>
     </SummaryRow>
