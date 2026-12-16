@@ -7,8 +7,8 @@ import { capDecimals, zecToZatoshi } from "../lib/utils";
  * not a number), `shown(amount)` the text to draw (under Max the amount once
  * known, 0 included), and `missing` why the amount is 0.
  */
-export function useAmountField() {
-  const [text, setText] = useState("");
+export function useAmountField(initial = "") {
+  const [text, setText] = useState(initial);
   const [isMax, setIsMax] = useState(false);
 
   let typed = 0n;

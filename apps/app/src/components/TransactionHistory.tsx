@@ -17,7 +17,7 @@ import {
 import { typeName } from "../lib/wallet/activity";
 import type { Activity } from "../lib/wallet/types";
 import { isStatusTracked, type SwapStatus } from "../lib/wallet/wallet";
-import { AddressBadge } from "./AddressBadge";
+import { AddressBadge, DestinationBadge } from "./AddressBadge";
 import { PageError } from "./PageError";
 import { PageLoader } from "./PageLoader";
 import { EXPIRED_DETAIL } from "./receipt/ExpiredStatus";
@@ -326,7 +326,7 @@ function Row({ tx }: { tx: Activity }) {
         <span aria-hidden="true" className="text-black/30">
           →
         </span>
-        <AddressBadge party={tx.to} />
+        <DestinationBadge tx={tx} />
       </div>
       <div
         className={twMerge(

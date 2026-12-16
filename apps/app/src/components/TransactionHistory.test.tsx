@@ -58,3 +58,28 @@ test("an expired transaction's row says the funds stayed, its amount struck thro
   const amount = screen.getByText("0.00001").closest("div")!;
   expect(amount.className).toContain("line-through");
 });
+
+test("a round of links' row names it, not the first link's address", () => {
+  history = [
+    {
+      txid: "t2",
+      tx_type: "Sent",
+      status: "Confirmed",
+      value: -20_000n,
+      fee: 15_000n,
+      timestamp: 1_700_000_000,
+      block_height: 1,
+      confirmations: 1,
+      pool: "ironwood",
+      from: { pool: "shielded" },
+      to: { address: "u1link", more: [{ address: "u1other" }] },
+      memo: undefined,
+      link: true,
+      links: 2,
+    },
+  ];
+  render(<TransactionHistory title="History" />);
+  const row = screen.getByRole("link");
+  expect(row.textContent).toContain("Shielded→2 payment links");
+  expect(row.textContent).not.toContain("u1link");
+});

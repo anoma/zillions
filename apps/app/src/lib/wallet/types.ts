@@ -101,7 +101,7 @@ export type ExpiredTx = { txid: string; receipt: PendingActivity };
 
 export type PendingActivity = Pick<
   Activity,
-  "tx_type" | "value" | "fee" | "timestamp" | "from" | "to" | "link"
+  "tx_type" | "value" | "fee" | "timestamp" | "from" | "to" | "link" | "links"
 > & { memo?: string };
 
 /** An output this wallet created, recovered with its outgoing viewing key. */
@@ -232,6 +232,8 @@ export type Activity = {
   self?: true;
   /** Funds a payment link: an output's memo carries the link header. */
   link?: true;
+  /** How many links it funds, when more than one: a round (product.md 2.10). */
+  links?: number;
 };
 
 /** Someone else's address, with what it was paid when it's a recipient. */

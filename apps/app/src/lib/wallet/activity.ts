@@ -200,13 +200,17 @@ function receipt(
   const fee = exactFee(entry, ours);
   // Transparent coins not ours name their sender, whatever else paid.
   const from = !authored(entry) && senders(entry.tx, ours);
-  const link = entry.shielded?.sent.some((s) => s.link);
+  const links = entry.shielded?.sent.filter((s) => s.link).length ?? 0;
   return {
     ...activity,
     ...(fee !== undefined && { fee }),
     ...(from && { from }),
-    // A link's amount is what the claimer receives: the claim fee is apart.
-    ...(link && { link: true as const, value: activity.value + CLAIM_FEE }),
+    // A link's amount is what the claimer receives: the claim fees are apart.
+    ...(links > 0 && {
+      link: true as const,
+      value: activity.value + CLAIM_FEE * BigInt(links),
+    }),
+    ...(links > 1 && { links }),
   };
 }
 
@@ -498,7 +502,13 @@ export function publicActivity(
   };
 }
 
-export type Typed = Pick<Activity, "tx_type"> & Partial<Pick<Activity, "link">>;
+export type Typed = Pick<Activity, "tx_type"> &
+  Partial<Pick<Activity, "link" | "links">>;
 
-/** The type history names: a send that funds a payment link is "Payment link". */
-export const typeName = (tx: Typed) => (tx.link ? "Payment link" : tx.tx_type);
+/** The type history names: a send that funds payment links is "Payment link", or "40 payment links". */
+export const typeName = (tx: Typed) =>
+  tx.links
+    ? `${tx.links} payment links`
+    : tx.link
+      ? "Payment link"
+      : tx.tx_type;

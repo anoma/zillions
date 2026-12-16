@@ -30,6 +30,7 @@ import {
   type DecryptCompactProps,
   type DecryptFullProps,
   type FullChunk,
+  type OpenLinkKeyProps,
   type PcztSummary,
   type PcztTransparentIo,
   type ProveStage,
@@ -163,10 +164,10 @@ export class ApprovalsService {
    */
   protected readonly sealedLinks = new Set<string>();
 
-  /** "Show a payment link again" requests awaiting approval, keyed by msgId. */
+  /** "Show payment links again" requests awaiting approval, keyed by msgId. */
   protected readonly pendingLinks = new Map<
     string,
-    { sealed: string; nk: string; signer: string }
+    { links: OpenLinkKeyProps[]; signer: string }
   >();
 
   /** Vote requests (votes to cast, or to show) awaiting approval, keyed by msgId. */
@@ -489,23 +490,27 @@ export class ApprovalsService {
   }
 
   /**
-   * Resolve an `openLinkKey` call: the popup asks before the site gets the
-   * link, which is as good as its money.
+   * Resolve an `openLinkKey(s)` call: one popup asks before the site gets the
+   * links, each as good as its money.
    */
-  async approveOpenLinkKey(
+  async approveOpenLinkKeys(
     origin: string,
-    sealed: string,
-    nk: string,
+    links: OpenLinkKeyProps[],
     tabId?: number
-  ): Promise<string> {
+  ): Promise<string[]> {
     const record = await this.activeSigner(origin);
     const msgId = uuid();
-    this.pendingLinks.set(msgId, { sealed, nk, signer: record.address });
+    this.pendingLinks.set(msgId, { links, signer: record.address });
     try {
-      return await this.launchApprovalPopup<string>(
+      return await this.launchApprovalPopup<string[]>(
         { origin, kind: "open-link", tabId, msgId },
         approvalRoutes.approveOpenLinkKey(),
-        { msgId, origin, signer: record.address }
+        {
+          msgId,
+          origin,
+          signer: record.address,
+          count: String(links.length),
+        }
       );
     } finally {
       this.pendingLinks.delete(msgId);
@@ -533,7 +538,7 @@ export class ApprovalsService {
     }
     try {
       resolvers.resolve(
-        await this.keyring.openLinkKey(pending.sealed, pending.nk, pending.signer)
+        await this.keyring.openLinkKeys(pending.links, pending.signer)
       );
       void this.record(resolvers.meta, "approved");
     } catch (e) {
@@ -823,10 +828,10 @@ export class ApprovalsService {
       ...summary.orchardOutputs,
       ...summary.ironwoodOutputs,
     ].filter((o) => !o.mine);
-    const link = paid.length === 1 && paid[0].address;
-    return link && this.sealedLinks.has(link)
-      ? { ...summary, paymentLink: true }
-      : summary;
+    const links =
+      paid.length > 0 &&
+      paid.every((o) => o.address && this.sealedLinks.has(o.address));
+    return links ? { ...summary, paymentLink: true } : summary;
   }
 
   /**

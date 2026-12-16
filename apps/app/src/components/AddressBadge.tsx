@@ -1,16 +1,19 @@
 import { twMerge } from "tailwind-merge";
 import { usePartyPool } from "../hooks/usePartyPool";
 import { shortenAddress } from "../lib/utils";
-import type { Party } from "../lib/wallet/types";
+import type { Activity, Party } from "../lib/wallet/types";
 import { CopyToClipboardControl } from "./CopyToClipboardControl";
 
 export function AddressBadge({
   party,
   copyable,
   pill,
+  label,
   className,
 }: {
   party: Party;
+  /** Shown in place of a pool party's pool name. */
+  label?: string;
   copyable?: boolean;
   /** Filled like the Shielded/Transparent toggle, instead of a dot and label. */
   pill?: boolean;
@@ -43,7 +46,7 @@ export function AddressBadge({
     return (
       <div className={classes}>
         {dot}
-        {pool && pool[0].toUpperCase() + pool.slice(1)}
+        {label ?? (pool && pool[0].toUpperCase() + pool.slice(1))}
       </div>
     );
   }
@@ -75,5 +78,24 @@ export function AddressBadge({
         {more}
       </span>
     </CopyToClipboardControl>
+  );
+}
+
+/** Where `tx` went; a payment link is named one, as its own address means nothing to its sender. */
+export function DestinationBadge({
+  tx,
+  pill,
+}: {
+  tx: Pick<Activity, "to" | "link" | "links">;
+  pill?: boolean;
+}) {
+  if (!tx.link)
+    return <AddressBadge party={tx.to} copyable={pill} pill={pill} />;
+  return (
+    <AddressBadge
+      party={{ pool: "shielded" }}
+      label={tx.links ? `${tx.links} payment links` : "Payment link"}
+      pill={pill}
+    />
   );
 }

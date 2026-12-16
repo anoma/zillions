@@ -4,20 +4,25 @@ import { SpinnerIcon } from "../../icons/SpinnerIcon";
 import { isDismissalCooldown } from "../../lib/keychain/keychain";
 import { Modal } from "../ui/Modal";
 import { textButtonClassName } from "../ui/utils";
-import { LinkShare } from "./PaymentLinkCreated";
+import { LinkList, LinkShare } from "./PaymentLinkCreated";
 
 const COOLDOWN_RETRY_MS = 3_000;
 
-/** Walks through the Keychain approval that opens a sent link, then shows it. */
+/** Walks through the Keychain approval that opens sent links, then shows them. */
 export function ShowLinkModal({
   reveal,
+  links,
+  amount,
   description,
   onClose,
 }: {
-  reveal: UseMutationResult<string, Error, void>;
+  reveal: UseMutationResult<string[], Error, void>;
+  links: number;
+  amount: bigint;
   description?: string;
   onClose: () => void;
 }) {
+  const many = links > 1;
   const { error, mutate } = reveal;
   const cooling = isDismissalCooldown(error);
 
@@ -30,16 +35,33 @@ export function ShowLinkModal({
   }, [cooling, error, mutate]);
 
   return (
-    <Modal title="Payment link" onClose={onClose} className="max-w-110">
+    <Modal
+      title={many ? `${links} payment links` : "Payment link"}
+      onClose={onClose}
+      className={many ? "max-w-140" : "max-w-110"}
+    >
       <div className="flex flex-col gap-5 px-7 pt-6 pb-7">
-        {reveal.data ? (
-          <LinkShare url={reveal.data} description={description} />
+        {reveal.data && many ? (
+          <LinkList
+            urls={reveal.data}
+            amount={amount}
+            description={description ?? ""}
+          />
+        ) : reveal.data ? (
+          <LinkShare url={reveal.data[0]} description={description} />
         ) : (
           <>
             <ol className="flex flex-col gap-3 text-sm list-decimal pl-5 marker:text-gray-500">
-              <li>A Keychain window opens to show this link again.</li>
+              <li>
+                A Keychain window opens to show{" "}
+                {many ? `these ${links} links` : "this link"} again.
+              </li>
               <li>Check it names this payment, then approve.</li>
-              <li>The link and its QR code appear here.</li>
+              <li>
+                {many
+                  ? "The links appear here, to copy or download."
+                  : "The link and its QR code appear here."}
+              </li>
             </ol>
             {reveal.isPending ? (
               <div role="status" className="flex flex-col items-center gap-1">

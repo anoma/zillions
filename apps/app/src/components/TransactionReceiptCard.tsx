@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
 import { usePartyPool } from "../hooks/usePartyPool";
 import { ArrowRightIcon } from "../icons/ArrowRightIcon";
@@ -8,7 +8,7 @@ import { fitFontSize, transactionValue, zatoshiToZec } from "../lib/utils";
 import type { PublicActivity } from "../lib/wallet/activity";
 import { explorerUrl } from "../lib/wallet/explorer";
 import type { Activity, Party } from "../lib/wallet/types";
-import { AddressBadge } from "./AddressBadge";
+import { AddressBadge, DestinationBadge } from "./AddressBadge";
 import { CopyToClipboardControl } from "./CopyToClipboardControl";
 import { FormPage } from "./FormPage";
 import { FeeRow } from "./PlannedFee";
@@ -30,6 +30,7 @@ export type TransactionReceiptCardProps = {
     | "to"
     | "self"
     | "link"
+    | "links"
   > &
     Partial<Pick<Activity, "confirmations">> & {
       memo?: string;
@@ -51,6 +52,7 @@ const TITLE = {
 
 function titleOf(tx: TransactionReceiptCardProps["tx"]) {
   if (tx.status === "Expired") return "Transaction Expired";
+  if (tx.links) return `${tx.links} Payment Links Created`;
   return tx.link ? "Payment Link Created" : TITLE[tx.tx_type];
 }
 
@@ -100,7 +102,7 @@ function PartyList({ label, party }: { label: string; party: Party }) {
 function TimeAndParties({
   tx,
 }: {
-  tx: Pick<Activity, "timestamp" | "from" | "to">;
+  tx: Pick<Activity, "timestamp" | "from" | "to" | "link" | "links">;
 }) {
   return (
     <>
@@ -122,7 +124,7 @@ function TimeAndParties({
             aria-hidden="true"
             className="size-4 mx-auto text-black/40 @max-md:rotate-90"
           />
-          <AddressBadge party={tx.to} copyable pill />
+          <DestinationBadge tx={tx} pill />
         </div>
       </div>
     </>
@@ -138,10 +140,12 @@ export function CopyField({
   label,
   value,
   valueClassName = "tracking-tight",
+  style,
 }: {
   label: string;
   value: string;
   valueClassName?: string;
+  style?: CSSProperties;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -151,8 +155,12 @@ export function CopyField({
         className="justify-between gap-4 px-4 py-3 rounded-[10px] border border-line-strong transition-colors duration-300 hover:border-black/40"
         iconClassName="size-4"
       >
-        <span className={twMerge("text-xs wrap-anywhere", valueClassName)}>
-          {value}
+        <span className="@container min-w-0 flex-1" style={style}>
+          <span
+            className={twMerge("block text-xs wrap-anywhere", valueClassName)}
+          >
+            {value}
+          </span>
         </span>
       </CopyToClipboardControl>
     </div>
@@ -178,7 +186,14 @@ export function ExplorerLink({ href }: { href: string }) {
 function TxHash({ txid, onExplorer }: { txid: string; onExplorer: boolean }) {
   return (
     <div className="flex flex-col gap-2">
-      <CopyField label="Transaction hash" value={txid} />
+      <CopyField
+        label="Transaction hash"
+        value={txid}
+        // One line from tablet width up, shrunk to fit; a phone wraps it, as
+        // one line there would be too small to read.
+        valueClassName="tracking-tight sm:whitespace-nowrap sm:text-(length:--fit)"
+        style={{ "--fit": fitFontSize(txid.length, "12px") } as CSSProperties}
+      />
       {onExplorer && <ExplorerLink href={explorerUrl(txid)} />}
     </div>
   );
@@ -194,12 +209,19 @@ export function TransactionReceiptCard({
   // +2 for the half-size " ZEC" suffix.
   const valueChars = zatoshiToZec(value).length + 2;
   // The last row is what the whole transaction comes to.
+  const links = BigInt(tx.links ?? 1);
+  const claimFees = CLAIM_FEE * links;
   const rows = tx.link
     ? ([
-        ["Link amount", -tx.value],
-        ["Claim fee", CLAIM_FEE],
+        [
+          tx.links
+            ? `Links (${tx.links} × ${zatoshiToZec(-tx.value / links)} ZEC)`
+            : "Link amount",
+          -tx.value,
+        ],
+        [tx.links ? "Claim fees" : "Claim fee", claimFees],
         ["Transaction fee", tx.fee],
-        ["Total spent", -tx.value + CLAIM_FEE + tx.fee],
+        ["Total spent", -tx.value + claimFees + tx.fee],
       ] as const)
     : (
         {
@@ -276,7 +298,7 @@ export function TransactionReceiptCard({
 
       <div className="-mt-3.5 flex flex-col gap-6 pt-7 border-t border-line-strong">
         <PartyList label="Senders" party={tx.from} />
-        <PartyList label="Recipients" party={tx.to} />
+        {!tx.link && <PartyList label="Recipients" party={tx.to} />}
         {tx.memo && (
           <CopyField
             label="Message"

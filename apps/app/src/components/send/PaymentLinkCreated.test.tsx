@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Activity } from "../../lib/wallet/types";
 import { PaymentLinkCreated } from "./PaymentLinkCreated";
@@ -33,7 +39,7 @@ const url = "https://zillions.money/claim#v=1&k=secret";
 const renderLink = (props: Partial<Parameters<typeof PaymentLinkCreated>[0]>) =>
   render(
     <PaymentLinkCreated
-      url={url}
+      urls={[url]}
       amount={1_000n}
       description="Lunch"
       {...props}
@@ -85,10 +91,13 @@ test("a failed or expired funding hides the link", () => {
   cleanup();
 
   history = [];
-  renderLink({ error: new Error("Proof failed") });
+  const onTryAgain = vi.fn();
+  renderLink({ error: new Error("Proof failed"), onTryAgain });
   expect(screen.getByText("Proof failed")).toBeTruthy();
   expect(document.body.innerHTML).not.toContain("secret");
   expect(leaveWarned()).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(onTryAgain).toHaveBeenCalled();
 });
 
 test("navigating away before the broadcast explains the proof and lets the user stay", () => {
@@ -117,4 +126,17 @@ test("a broadcast landing while the dialog is open lets the navigation through",
   blocker = { status: "blocked", reset: vi.fn(), proceed };
   renderLink({ tx: { txid: "aa", tx_type: "Sent" } });
   expect(proceed).toHaveBeenCalled();
+});
+
+test("a round of links lists them all, with Copy all and a CSV", () => {
+  history = [];
+  renderLink({ urls: [url, `${url}2`, `${url}3`] });
+  expect(screen.getByText("3 payment links created")).toBeTruthy();
+  expect(screen.getByText("Copy all")).toBeTruthy();
+  expect(screen.getByText("Download CSV")).toBeTruthy();
+  expect(
+    within(screen.getByLabelText("Your payment links")).getAllByRole(
+      "listitem",
+    ),
+  ).toHaveLength(3);
 });

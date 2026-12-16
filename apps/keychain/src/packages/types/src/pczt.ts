@@ -69,7 +69,7 @@ export type PcztSummary = {
   /** The consensus branch id the transaction is built for. */
   branchId?: number;
   /**
-   * Its one payment funds a payment link this Keychain sealed: the amount
+   * Every payment funds a payment link this Keychain sealed: each amount
    * includes the claim fee.
    */
   paymentLink?: boolean;

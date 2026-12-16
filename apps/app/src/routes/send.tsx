@@ -26,7 +26,7 @@ import {
 import { useAmountField } from "../hooks/useAmountField";
 import { useConfirming } from "../hooks/useConfirming";
 import { useGetBalance } from "../hooks/useGetBalance";
-import { useCreateLink, useNewLink } from "../hooks/usePaymentLink";
+import { useCreateLink, useNewLinks } from "../hooks/usePaymentLink";
 import {
   planProblem,
   shieldedChangeOf,
@@ -48,18 +48,40 @@ export const Route = createFileRoute("/send")({
 type SendProblem = Problem<"amount" | "to">;
 type Planned = ReturnType<typeof useSendPlan>;
 
+/** The form a "Create more" round starts from. Back to one link: a round is never repeated by mistake. */
+type Round = { amount: string; description: string };
+
+/** Each "Create more" mounts a fresh form, so its links get fresh keys. */
 function SendRoute() {
+  const [round, setRound] = useState<{ n: number; from?: Round }>({ n: 0 });
+  return (
+    <SendForm
+      key={round.n}
+      round={round.from}
+      onCreateMore={(from) => setRound(({ n }) => ({ n: n + 1, from }))}
+    />
+  );
+}
+
+function SendForm({
+  round,
+  onCreateMore,
+}: {
+  round?: Round;
+  onCreateMore: (from?: Round) => void;
+}) {
   const balance = useGetBalance();
   const transparentOnly = useTransparentOnly();
   const [preferTransparentFrom, setTransparentFrom] = useState(false);
   // A transparent-only account (a Trezor's) pays from transparent only.
   const transparentFrom = transparentOnly === true || preferTransparentFrom;
-  const amountField = useAmountField();
-  const [isPaymentLink, setIsPaymentLink] = useState(false);
+  const amountField = useAmountField(round?.amount);
+  const [isPaymentLink, setIsPaymentLink] = useState(Boolean(round));
+  const [count, setCount] = useState(1);
   const [to, setTo] = useState("");
-  const [memoOpen, setMemoOpen] = useState(false);
+  const [memoOpen, setMemoOpen] = useState(Boolean(round?.description));
   // With a payment link, the message is the link's description.
-  const [memoText, setMemoText] = useState("");
+  const [memoText, setMemoText] = useState(round?.description ?? "");
   const [problem, setProblem] = useState<SendProblem>();
   const amountRef = useRef<HTMLInputElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
@@ -83,7 +105,14 @@ function SendRoute() {
   const ownTransparent = useAccount().transparent.address;
   const fresh = useFreshAddress();
   const standInTo = (transparentOnly ? ownTransparent : fresh) ?? "";
-  const link = useNewLink();
+  const links = useNewLinks(count);
+  const link = links?.[0];
+  // A round of links: one payment per link, all in one transaction.
+  const n = isPaymentLink ? BigInt(count) : 1n;
+  const also =
+    isPaymentLink && links
+      ? links.slice(1).map((l) => ({ to: l.address }))
+      : undefined;
 
   const memoBytes = isPaymentLink ? DESCRIPTION_BYTES : undefined;
   const memoError = memoProblem(memoText, transparentTo, memoBytes);
@@ -108,6 +137,7 @@ function SendRoute() {
       amount: typed > 0n ? typed + extra : typed,
       memo,
       transparentReceiver: transparentOnly,
+      also,
     },
     isMax,
     extra,
@@ -127,30 +157,34 @@ function SendRoute() {
   // Max is the whole balance: what's spendable now, plus what's confirming.
   const most =
     maxAmount.data ?? (maxAmount.isError && waiting ? 0n : undefined);
-  const amount = isMax ? withoutExtra((most ?? 0n) + waiting, extra) : typed;
+  // With several links, Max is per link and the confirming funds split between them.
+  const amount = isMax
+    ? withoutExtra((most ?? 0n) + waiting / n, extra)
+    : typed;
   // What Max fills in, worked out before it's clicked so the label shows the same.
   const maxSend = useMaxSend({
     from,
     to: recipient(true),
     memo,
     transparentReceiver: transparentOnly,
+    also,
   });
   // null: the fee couldn't be worked out, so there's no amount to offer.
   const sendable = maxSend.isError
     ? null
     : maxSend.data === undefined
       ? undefined
-      : withoutExtra(maxSend.data + waiting, extra);
+      : withoutExtra(maxSend.data + waiting / n, extra);
   const send = useSend();
   const createLink = useCreateLink(send);
 
   const overBalance =
-    Boolean(balance.data) && isOverBalance(amount, available + waiting);
+    Boolean(balance.data) && isOverBalance(amount * n, available + waiting);
   const confirming =
     waiting > 0n &&
     amount > 0n &&
     !overBalance &&
-    (isMax || amount > available || Boolean(ceiling));
+    (isMax || amount * n > available || Boolean(ceiling));
 
   const hold = useConfirming(confirming, overBalance);
 
@@ -179,7 +213,7 @@ function SendRoute() {
       memoError,
       to,
       toKind,
-      linkReady: Boolean(link),
+      linkReady: Boolean(links),
     });
     // Memo and fee ceiling problems already show by their fields.
     if (found || memoError || (ceiling && !confirming)) {
@@ -191,7 +225,12 @@ function SendRoute() {
     setProblem(undefined);
     if (hold.held()) return;
     if (isPaymentLink) {
-      createLink.mutate({ link: link!, from, amount, description: memoText });
+      createLink.mutate({
+        links: links!,
+        from,
+        amount,
+        description: memoText,
+      });
       return;
     }
     send.mutate({
@@ -215,6 +254,13 @@ function SendRoute() {
         {...createLink.shared}
         tx={createLink.data}
         error={createLink.error}
+        onCreateMore={() =>
+          onCreateMore({
+            amount: zatoshiToZec(amount),
+            description: memoText,
+          })
+        }
+        onTryAgain={() => onCreateMore()}
       />
     );
   }
@@ -242,7 +288,7 @@ function SendRoute() {
   const planFee = planned.plan.data?.fee;
   const total =
     amount > 0n && planFee !== undefined
-      ? amount + extra + BigInt(planFee)
+      ? (amount + extra) * n + BigInt(planFee)
       : undefined;
   const transparent = transparentFrom || transparentTo;
   // A transparent recipient's amount is public anyway, so Orchard adds nothing to warn about.
@@ -308,6 +354,8 @@ function SendRoute() {
               active={isPaymentLink}
               onChange={(value) => {
                 setIsPaymentLink(value);
+                // The count's field closes with the note: never keep a hidden count.
+                setCount(1);
                 clear();
               }}
             />
@@ -315,7 +363,13 @@ function SendRoute() {
         }
       >
         {isPaymentLink ? (
-          <PaymentLinkFields />
+          <PaymentLinkFields
+            count={count}
+            onCount={(value) => {
+              setCount(value);
+              clear();
+            }}
+          />
         ) : (
           <RecipientField
             ref={toRef}
@@ -350,13 +404,23 @@ function SendRoute() {
         className="-mt-2 gap-2 px-2.5 pt-0 border-t-0"
       >
         <FeeRow
-          label={isPaymentLink ? "Link amount" : "Amount"}
-          fee={amount > 0n ? amount : undefined}
+          label={
+            !isPaymentLink
+              ? "Amount"
+              : count > 1
+                ? `Links (${count} × ${zatoshiToZec(amount)} ZEC)`
+                : "Link amount"
+          }
+          fee={amount > 0n ? amount * n : undefined}
           pending={isMax && maxAmount.isLoading}
         />
         <PlannedFee {...planned} />
         {isPaymentLink && (
-          <FeeRow label="Claim fee" fee={CLAIM_FEE} pending={false} />
+          <FeeRow
+            label={count > 1 ? "Claim fees" : "Claim fee"}
+            fee={CLAIM_FEE * n}
+            pending={false}
+          />
         )}
       </Breakdown>
 
@@ -367,9 +431,15 @@ function SendRoute() {
       )}
 
       <SubmitBlock
-        label={submitLabel(isPaymentLink, amount)}
+        label={submitLabel(isPaymentLink, amount, count)}
         pending={send.isPending || createLink.isPending}
-        pendingLabel={isPaymentLink ? "Creating link..." : "Sending..."}
+        pendingLabel={
+          isPaymentLink
+            ? count > 1
+              ? "Creating links..."
+              : "Creating link..."
+            : "Sending..."
+        }
         color={transparent ? "black" : "gold-button"}
         stages={send.stages}
         error={formError}
@@ -460,7 +530,8 @@ function formErrorOf(
   return planProblem(planned);
 }
 
-function submitLabel(isPaymentLink: boolean, amount: bigint) {
+function submitLabel(isPaymentLink: boolean, amount: bigint, count: number) {
+  if (isPaymentLink && count > 1) return `Create ${count} payment links`;
   if (isPaymentLink) return "Create payment link";
   if (amount > 0n) return `Send ${zatoshiToZec(amount)} ZEC`;
   return "Send";

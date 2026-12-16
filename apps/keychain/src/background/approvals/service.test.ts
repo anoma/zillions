@@ -86,8 +86,11 @@ class TestService extends ApprovalsService {
   park(msgId: string, signer: string): void {
     this.pendingTxs.set(msgId, { pczt: "", signer });
   }
-  parkLink(msgId: string, signer: string): void {
-    this.pendingLinks.set(msgId, { sealed: "s", nk: "n", signer });
+  parkLink(msgId: string, signer: string, sealed = ["s"]): void {
+    this.pendingLinks.set(msgId, {
+      links: sealed.map((s) => ({ sealed: s, nk: "n" })),
+      signer,
+    });
   }
 }
 
@@ -140,10 +143,11 @@ beforeEach(() => {
     {
       viewingKey: async () => "uview",
       sign: async () => "signed",
-      openLinkKey: async (sealed: string) => {
-        opened.push(sealed);
-        return "the-key";
-      },
+      openLinkKeys: async (links: { sealed: string }[]) =>
+        links.map(({ sealed }) => {
+          opened.push(sealed);
+          return links.length === 1 ? "the-key" : `key-of-${sealed}`;
+        }),
     } as never,
     { record: async () => undefined } as never,
     {} as never
@@ -349,7 +353,37 @@ describe("payment links", () => {
     expect(opened).toEqual([]);
 
     await svc.submitOpenLinkKey(5, "m", "right");
-    expect(await result).toBe("the-key");
+    expect(await result).toEqual(["the-key"]);
+  });
+
+  it("opens a round's links in order behind one password", async () => {
+    const result = new Promise<string[]>((resolve, reject) => {
+      (svc as unknown as { resolverMap: Record<number, unknown> }).resolverMap[6] = {
+        meta: { origin: "https://app.zillions.money", kind: "open-link", msgId: "r" },
+        resolve,
+        reject,
+      };
+    });
+    svc.parkLink("r", wallet.address, ["s1", "s2"]);
+    await svc.submitOpenLinkKey(6, "r", "right");
+    expect(await result).toEqual(["key-of-s1", "key-of-s2"]);
+  });
+
+  it("titles a round of links as payment links only when every payment is one", async () => {
+    (svc as unknown as { sealedLinks: Set<string> }).sealedLinks.add("u1a").add("u1b");
+    const pay = (address: string) => ({ address, value: "70000", mine: false });
+    const query = async (msgId: string, ...outputs: ReturnType<typeof pay>[]) => {
+      summaries.next = {
+        transparentOutputs: [],
+        saplingOutputs: [],
+        orchardOutputs: [],
+        ironwoodOutputs: [...outputs, { address: "u1change", value: "5", mine: true }],
+      };
+      svc.park(msgId, wallet.address);
+      return (await svc.queryPcztSummary(msgId)).paymentLink;
+    };
+    expect(await query("l1", pay("u1a"), pay("u1b"))).toBe(true);
+    expect(await query("l2", pay("u1a"), pay("u1other"))).toBeUndefined();
   });
 });
 

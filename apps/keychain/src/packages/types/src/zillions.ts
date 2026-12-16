@@ -82,6 +82,11 @@ export interface Zillions {
    * memo's `nk`) after the user approves; resolves with the key, base64.
    */
   openLinkKey(props: OpenLinkKeyProps): Promise<string>;
+  /**
+   * `openLinkKey` for many links behind one approval; resolves with their
+   * keys in order. Missing on older Keychains.
+   */
+  openLinkKeys?(links: OpenLinkKeyProps[]): Promise<string[]>;
   /** Trial-decrypts a chunk's compact ciphertexts with the account's key. */
   decryptCompact(props: DecryptCompactProps): Promise<CompactChunk>;
   /** Reads a chunk's hits in full, and what the account sent in it. */

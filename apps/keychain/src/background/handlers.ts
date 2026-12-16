@@ -64,6 +64,8 @@ const requireTabId = (ctx: IpcSenderContext): number => {
 
 /** Far above any real PCZT; bounds what a page can park in worker memory. */
 const MAX_PCZT_BASE64_LENGTH = 2 * 1024 * 1024;
+// A round is at most 40 links; room for a few rounds at once.
+const MAX_OPEN_LINKS = 200;
 
 /**
  * Above any chunk body: a `/memos` one, the largest, is ~8.7 MB, 11.6 MB as
@@ -393,7 +395,34 @@ export const handlers: HandlerMap = {
       throw new Error("zc.openLinkKey: invalid arguments");
     }
     const { approvals } = await getServices();
-    return approvals.approveOpenLinkKey(requireOrigin(ctx), sealed, nk, ctx.tabId);
+    const [key] = await approvals.approveOpenLinkKeys(
+      requireOrigin(ctx),
+      [{ sealed, nk }],
+      ctx.tabId
+    );
+    return key;
+  },
+
+  "dapp/openLinkKeys": async (payload, ctx) => {
+    // Crosses from an untrusted web page — validate before trusting the shape.
+    const { links } = payload as { links?: unknown };
+    if (
+      !Array.isArray(links) ||
+      links.length === 0 ||
+      links.length > MAX_OPEN_LINKS ||
+      !links.every(
+        (l: { sealed?: unknown; nk?: unknown } | null) =>
+          typeof l?.sealed === "string" && typeof l.nk === "string"
+      )
+    ) {
+      throw new Error("zc.openLinkKeys: invalid arguments");
+    }
+    const { approvals } = await getServices();
+    return approvals.approveOpenLinkKeys(
+      requireOrigin(ctx),
+      links.map(({ sealed, nk }) => ({ sealed, nk })),
+      ctx.tabId
+    );
   },
 
   "dapp/decryptCompact": async (payload, ctx) => {

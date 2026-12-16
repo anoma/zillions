@@ -116,6 +116,13 @@ export class InjectedZillions implements IZillions {
     );
   }
 
+  public async openLinkKeys(links: OpenLinkKeyProps[]): Promise<string[]> {
+    return await InjectedProxy.requestMethod<OpenLinkKeyProps[], string[]>(
+      "openLinkKeys",
+      links,
+    );
+  }
+
   public async decryptCompact(props: DecryptCompactProps): Promise<CompactChunk> {
     return await InjectedProxy.requestMethod<DecryptCompactProps, CompactChunk>(
       "decryptCompact",

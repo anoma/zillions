@@ -290,6 +290,11 @@ export const validateResponse = <K extends IpcKind>(
         throw new ResponseShapeError(kind, "expected string (base64 seal)");
       return value as IpcResponse<K>;
 
+    case "dapp/openLinkKeys":
+      if (!Array.isArray(value) || !value.every((k) => typeof k === "string"))
+        throw new ResponseShapeError(kind, "expected string[] (base64 keys)");
+      return value as IpcResponse<K>;
+
     case "approvals/queryPcztSummary":
       if (!isPcztSummary(value))
         throw new ResponseShapeError(kind, "expected PcztSummary");
