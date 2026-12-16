@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.19.0](https://github.com/anoma/zillions/compare/zillions-keychain-v0.18.0...zillions-keychain-v0.19.0) (2026-12-16)
+
+
+### Features
+
+* create many payment links at once ([#324](https://github.com/anoma/zillions/issues/324)) ([7b0a50b](https://github.com/anoma/zillions/commit/7b0a50b85b006ac3fbbc9cea508abda31fcccb35))
+* prepare hardware wallets and Sapling sends for NU8 ([#326](https://github.com/anoma/zillions/issues/326)) ([61f9a93](https://github.com/anoma/zillions/commit/61f9a936d31c338cd443a5447943f2dccb31a2af))
+* **vote:** add Voting to the nav, remove the mock poll, and address [#276](https://github.com/anoma/zillions/issues/276) review ([#329](https://github.com/anoma/zillions/issues/329)) ([956a27c](https://github.com/anoma/zillions/commit/956a27c2dc74a3cf2e926b17ff6e696ff7e86bf0))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zillions/zcore bumped to 0.4.0
+
 ## [0.18.0](https://github.com/anoma/zillions/compare/zillions-keychain-v0.17.0...zillions-keychain-v0.18.0) (2026-12-15)
 
 
