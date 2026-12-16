@@ -38,7 +38,10 @@ import {
   type SendTxProps,
   type SiteAccount,
   type TransparentAddressesProps,
+  type UnsentVote,
+  type UnsentVotesProps,
   type VotePollProps,
+  type VoteQueuedProps,
   type VoteRecord,
   type VoteStage,
   type VoteStatus,
@@ -639,12 +642,17 @@ export class ApprovalsService {
             onStage
           )
       );
-      await this.votes.addVotes(shielded.id, props.poll.id, votes, weight.toString());
-      return {
+      const result: CastVote = {
+        id: uuid(),
         voted: votes.map((v) => v.proposal),
         weight: weight.toString(),
         ...cast,
       };
+      await this.votes.addVotes(shielded.id, props.poll.id, votes, weight.toString(), {
+        origin,
+        cast: result,
+      });
+      return result;
     } finally {
       this.casting.delete(casting);
     }
@@ -675,6 +683,20 @@ export class ApprovalsService {
       Object.entries(props.draft).filter(([p]) => !voted.has(Number(p)))
     );
     await this.votes.saveDraft(shielded.id, props.poll, draft);
+  }
+
+  /** Casts `origin` hasn't confirmed it queued, so it can queue them now. */
+  async unsentVotes(origin: string, props: UnsentVotesProps): Promise<UnsentVote[]> {
+    if (await this.vaultService.isLocked()) {
+      throw new Error("Keychain is locked");
+    }
+    const shielded = await this.siteShielded(origin, props.account);
+    return this.votes.unsent(shielded.id, origin);
+  }
+
+  async voteQueued(origin: string, props: VoteQueuedProps): Promise<void> {
+    const shielded = await this.siteShielded(origin, props.account);
+    await this.votes.markQueued(shielded.id, props.poll, origin, props.id);
   }
 
   /**

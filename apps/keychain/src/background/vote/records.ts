@@ -5,7 +5,13 @@
  * the vote chain only ever publishes totals.
  */
 import type { KVStore } from "@zillions/storage";
-import { bytesToBase64, type VotePicks, type VotePoll } from "@zillions/types";
+import {
+  bytesToBase64,
+  type CastVote,
+  type UnsentVote,
+  type VotePicks,
+  type VotePoll,
+} from "@zillions/types";
 
 import type { CryptoRecord } from "../crypto/crypto";
 import type { VaultService } from "../vault";
@@ -24,6 +30,11 @@ export type PollRecord = {
   votes: { proposal: number; option: number; at: number }[];
   /** Zatoshi delegated to the voting key at the first cast. */
   weight?: string;
+  /**
+   * Casts handed to a site that hasn't confirmed it queued them: a tab closed
+   * before then would lose them, and their proposals can't be voted again.
+   */
+  unsent?: { origin: string; cast: CastVote }[];
 };
 
 type Records = Record<string, PollRecord>;
@@ -69,12 +80,16 @@ export class VoteRecords {
     }));
   }
 
-  /** Records votes on proposals not voted yet; a vote is never changed. */
+  /**
+   * Records votes on proposals not voted yet, and keeps their cast until
+   * `origin` confirms it queued it; a vote is never changed.
+   */
   async addVotes(
     account: string,
     poll: string,
     votes: { proposal: number; option: number }[],
-    weight: string
+    weight: string,
+    unsent: { origin: string; cast: CastVote }
   ): Promise<void> {
     const at = Date.now();
     await this.update(account, poll, (record) => {
@@ -88,6 +103,29 @@ export class VoteRecords {
         draft,
         votes: [...record.votes, ...fresh.map((v) => ({ ...v, at }))],
         weight: record.weight ?? weight,
+        unsent: [...(record.unsent ?? []), unsent],
+      };
+    });
+  }
+
+  /** `origin`'s unconfirmed casts in polls still open, across `account`'s polls. */
+  async unsent(account: string, origin: string, now = Date.now()): Promise<UnsentVote[]> {
+    return Object.entries(await this.all()).flatMap(([key, { poll, unsent }]) =>
+      key.startsWith(`${account}:`) && poll && poll.endTime * 1000 > now
+        ? (unsent ?? [])
+            .filter((u) => u.origin === origin)
+            .map((u) => ({ poll, cast: u.cast }))
+        : []
+    );
+  }
+
+  /** `origin` queued cast `id`: no need to keep it any longer. */
+  async markQueued(account: string, poll: string, origin: string, id: string): Promise<void> {
+    await this.update(account, poll, (record) => {
+      if (!record) throw new Error("No voting record for this poll");
+      return {
+        ...record,
+        unsent: record.unsent?.filter((u) => u.origin !== origin || u.cast.id !== id),
       };
     });
   }

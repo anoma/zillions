@@ -62,14 +62,18 @@ function read(): Outbox {
   return cached;
 }
 
-function write(next: Outbox) {
+/** Whether it reached localStorage. */
+function write(next: Outbox): boolean {
   cached = next;
+  let stored = true;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // Full or blocked storage: sending goes on until the page closes.
+    stored = false;
   }
   listeners.forEach((l) => l());
+  return stored;
 }
 
 export function subscribe(onChange: () => void) {
@@ -103,7 +107,11 @@ export function sendTime(
   return now >= latest ? now : now + random * (latest - now);
 }
 
-/** Queues a cast: its submission first, then its shares. */
+/**
+ * Queues a cast: its submission first, then its shares. A cast already
+ * queued is left as it is. Returns whether it's kept across a reload, so the
+ * Keychain can let go of its copy.
+ */
 export function enqueue(
   account: string,
   poll: string,
@@ -111,15 +119,24 @@ export function enqueue(
   time: { startsAt: number; endsAt: number },
   cast: CastVote,
   now = Date.now(),
-) {
+): boolean {
   const { endsAt } = time;
   const { submissions, shares } = read();
-  write({
+  // An older Keychain's casts have no id.
+  const key = cast.id ?? `${poll}:${now}`;
+  if (
+    cast.id &&
+    (submissions.some((s) => s.cast.id === cast.id) ||
+      shares.some((s) => s.id.startsWith(`${key}:`)))
+  ) {
+    return true;
+  }
+  return write({
     submissions: [...submissions, { account, poll, cast, endsAt }],
     shares: [
       ...shares,
       ...cast.shares.map((s, i) => ({
-        id: `${poll}:${now}:${i}`,
+        id: `${key}:${i}`,
         account,
         poll,
         proposal: s.proposal,

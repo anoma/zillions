@@ -41,6 +41,8 @@ export type CastVoteProps = {
 
 /** What the vote chain and its helper servers get. Opaque payloads, base64. */
 export type CastVote = {
+  /** Names this cast to `voteQueued`. */
+  id: string;
   /** The proposals voted on now. */
   voted: number[];
   /** Zatoshi. */
@@ -49,6 +51,16 @@ export type CastVote = {
   submission: string;
   /** Sent to helper servers over time; they carry no choice in the clear. */
   shares: { proposal: number; payload: string }[];
+};
+
+/** A cast the site hasn't confirmed it queued, as `unsentVotes` hands it back. */
+export type UnsentVote = { poll: VotePoll; cast: CastVote };
+
+export type UnsentVotesProps = { account?: string };
+
+export type VoteQueuedProps = VotePollProps & {
+  /** The cast's `id`. */
+  id: string;
 };
 
 /** The slow steps of casting, as each starts. */

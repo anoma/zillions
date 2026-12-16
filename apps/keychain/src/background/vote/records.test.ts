@@ -52,6 +52,37 @@ describe("records sealed under a key the vault no longer has", () => {
   });
 });
 
+describe("a cast not confirmed queued", () => {
+  const poll = { id: "aa", title: "NU7", snapshotHeight: 100, endTime: 2_000 };
+  const cast = { id: "c1", voted: [1], weight: "5", submission: "s", shares: [] };
+  const NOW = 1_000_000;
+
+  beforeEach(async () => {
+    await records.open("acc", poll);
+    await records.addVotes("acc", "aa", [{ proposal: 1, option: 0 }], "5", {
+      origin: "https://site.example",
+      cast,
+    });
+  });
+
+  it("goes back to the site that cast it, and only that site", async () => {
+    expect(await records.unsent("acc", "https://site.example", NOW)).toEqual([{ poll, cast }]);
+    expect(await records.unsent("acc", "https://other.example", NOW)).toEqual([]);
+    expect(await records.unsent("other", "https://site.example", NOW)).toEqual([]);
+  });
+
+  it("is let go only when that site confirms", async () => {
+    await records.markQueued("acc", "aa", "https://other.example", "c1");
+    expect(await records.unsent("acc", "https://site.example", NOW)).toHaveLength(1);
+    await records.markQueued("acc", "aa", "https://site.example", "c1");
+    expect(await records.unsent("acc", "https://site.example", NOW)).toEqual([]);
+  });
+
+  it("isn't handed back once voting has ended", async () => {
+    expect(await records.unsent("acc", "https://site.example", 2_000_000)).toEqual([]);
+  });
+});
+
 it("still refuses while the vault is locked", async () => {
   await records.saveDraft("acc", "aa", { 1: 0 });
   locked = true;

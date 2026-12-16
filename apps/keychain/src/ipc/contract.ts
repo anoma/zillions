@@ -35,9 +35,12 @@ import type {
   SendTxProps,
   TransparentAddressesProps,
   SiteAccount,
+  UnsentVote,
+  UnsentVotesProps,
   VoteChoice,
   VotePoll,
   VotePollProps,
+  VoteQueuedProps,
   VoteRecord,
   VoteStatus,
 } from "@zillions/types";
@@ -544,6 +547,16 @@ export type IpcContract = {
   "dapp/revealVotes": {
     req: VotePollProps;
     res: VoteRecord;
+  };
+  /** Casts this site hasn't confirmed it queued; no popup. */
+  "dapp/unsentVotes": {
+    req: UnsentVotesProps;
+    res: UnsentVote[];
+  };
+  /** The site queued a cast: the Keychain drops its copy; no popup. */
+  "dapp/voteQueued": {
+    req: VoteQueuedProps;
+    res: void;
   };
   // --- approvals (trusted UIs only: the approval popup + settings) ---
   /** Whether `origin` is already approved (approval popup auto-approve check). */
