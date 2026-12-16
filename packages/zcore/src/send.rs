@@ -262,17 +262,23 @@ fn propose(
                 &spend_policy,
                 None,
             )
-            .map_err(|e| match e {
-                // Upstream narrows a Sapling payment to Sapling funds and
-                // reports the shortfall as if the wallet held nothing else.
-                InputSelectorError::Proposal(ProposalError::SaplingOutputWithExternalInput)
-                | InputSelectorError::InsufficientFunds { .. }
-                    if params.is_nu_active(NetworkUpgrade::Nu8, target_height.into())
-                        && pays_sapling(&params, send) =>
-                {
-                    SAPLING_FUNDS_ONLY.to_string()
+            .map_err(|e| {
+                let sapling_nu8 = params.is_nu_active(NetworkUpgrade::Nu8, target_height.into())
+                    && pays_sapling(&params, send);
+                match e {
+                    // A policy that rules out Sapling (a transparent send) can't pay it at all.
+                    InputSelectorError::Proposal(ProposalError::SaplingOutputWithExternalInput)
+                        if sapling_nu8 =>
+                    {
+                        SAPLING_NOT_FROM_TRANSPARENT.to_string()
+                    }
+                    // Upstream narrows a Sapling payment to Sapling funds and
+                    // reports the shortfall as if the wallet held nothing else.
+                    InputSelectorError::InsufficientFunds { .. } if sapling_nu8 => {
+                        SAPLING_FUNDS_ONLY.to_string()
+                    }
+                    e => e.to_string(),
                 }
-                e => e.to_string(),
             })?,
     };
     check_block_limits(&params, target_height.into(), &proposal)?;
@@ -355,6 +361,7 @@ fn propose_shield(
 
 /// What the app shows when NU8's rule leaves a Sapling recipient unpayable.
 pub(crate) const SAPLING_FUNDS_ONLY: &str = "Since the NU8 upgrade, a Sapling address can only be paid from Sapling funds, and there aren't enough. Ask for a unified address instead.";
+pub(crate) const SAPLING_NOT_FROM_TRANSPARENT: &str = "Since the NU8 upgrade, a Sapling address can't be paid from transparent funds. Ask for a unified address instead.";
 
 /// Whether upstream pays `send` into Sapling: a Sapling address, or a unified
 /// one with no Orchard-format receiver to prefer.
@@ -784,6 +791,39 @@ pub(crate) mod tests {
         )
         .expect_err("refused");
         assert_eq!(err, SAPLING_FUNDS_ONLY);
+    }
+
+    #[test]
+    fn from_nu8_a_transparent_send_cant_pay_a_sapling_address() {
+        let network = Network::MainNetwork;
+        let ours = crate::transparent_tx::derive(&network, &wallet_ufvk(), "external", 0, 1)
+            .unwrap()
+            .remove(0);
+        let utxo = crate::wallet::UtxoData::for_tests(&ours, 200_000, 1, TIP - 50);
+        let mut wallet = Wallet::new(
+            network,
+            &WalletData {
+                tip: TIP,
+                notes: vec![],
+                utxos: vec![utxo],
+            },
+        )
+        .unwrap();
+        wallet.tip = network.activation_height(NetworkUpgrade::Nu8).unwrap();
+        let usk = UnifiedSpendingKey::from_seed(&network, &SEED, AccountId::ZERO).unwrap();
+        let (_, sapling) = usk
+            .to_unified_full_viewing_key()
+            .sapling()
+            .unwrap()
+            .default_address();
+        let to = Address::Sapling(Box::new(sapling)).encode(&network);
+        let err = propose(
+            &wallet,
+            &send_from(&to, 50_000, "transparent"),
+            Zatoshis::from_u64(50_000).unwrap(),
+        )
+        .expect_err("refused");
+        assert_eq!(err, SAPLING_NOT_FROM_TRANSPARENT);
     }
 
     #[test]
