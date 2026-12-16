@@ -18,13 +18,16 @@ import { FogoIcon } from "../../icons/FogoIcon";
 import { GnosisIcon } from "../../icons/GnosisIcon";
 import { HyperliquidIcon } from "../../icons/HyperliquidIcon";
 import { LitecoinIcon } from "../../icons/LitecoinIcon";
+import { MidenIcon } from "../../icons/MidenIcon";
 import { MonadIcon } from "../../icons/MonadIcon";
 import { MovementIcon } from "../../icons/MovementIcon";
 import { NearIcon } from "../../icons/NearIcon";
 import { OkxIcon } from "../../icons/OkxIcon";
 import { OptimismIcon } from "../../icons/OptimismIcon";
+import { PearlIcon } from "../../icons/PearlIcon";
 import { PlasmaIcon } from "../../icons/PlasmaIcon";
 import { PolygonIcon } from "../../icons/PolygonIcon";
+import { QuantusIcon } from "../../icons/QuantusIcon";
 import { RobinhoodChainIcon } from "../../icons/RobinhoodChainIcon";
 import { ScrollIcon } from "../../icons/ScrollIcon";
 import { SolanaIcon } from "../../icons/SolanaIcon";
@@ -79,6 +82,9 @@ const blockchainLogos = new Map<string, React.JSX.Element>([
   ["abs", <AbstractIcon />],
   ["fogo", <FogoIcon />],
   ["hood", <RobinhoodChainIcon />],
+  ["miden", <MidenIcon />],
+  ["prl", <PearlIcon />],
+  ["qtc", <QuantusIcon />],
 ]);
 
 /** The logo of a 1Click blockchain, by its id (`eth`, `arb`, …). */
