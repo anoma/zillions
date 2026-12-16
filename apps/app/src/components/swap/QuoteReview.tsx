@@ -39,6 +39,7 @@ import { Modal } from "../ui/Modal";
 import { AmountDeposit } from "./AmountDeposit";
 import { GoldButton } from "./GoldButton";
 import { QuoteAmount } from "./QuoteAmount";
+import { ReceiveRow } from "./ReceiveRow";
 import { SummaryRow } from "./SummaryRow";
 
 // Requests a quote for the exchange the user specified and, once it's in, shows
@@ -279,12 +280,17 @@ export function QuoteReview({
               <SummaryRow label="Max slippage">
                 {slippageLabel(slippage)}
               </SummaryRow>
-              <SummaryRow label="Receive at least">
-                {formatAmount(
-                  atomicToWhole(BigInt(quote.minAmountOut), toToken.decimals),
-                )}{" "}
-                {toToken.symbol}
-              </SummaryRow>
+              <ReceiveRow
+                symbol={toToken.symbol}
+                amounts={{
+                  estimate: quote.amountOutFormatted,
+                  min: atomicToWhole(
+                    BigInt(quote.minAmountOut),
+                    toToken.decimals,
+                  ),
+                }}
+                slippage={slippage}
+              />
               <SummaryRow label="Price impact">
                 <span className={impact >= 0 ? "text-green-700" : undefined}>
                   {formatChange(impact)}
