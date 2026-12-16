@@ -157,7 +157,11 @@ export function ProposalPage({
 
           <section
             aria-labelledby="details-title"
-            className="min-w-0 lg:col-start-1 pt-8 border-t border-line"
+            className={twMerge(
+              "min-w-0 lg:col-start-1 pt-8 border-t border-line",
+              // Without an About section, Details opens the grid, which already has a top border.
+              !proposal.description && "lg:pt-0 lg:border-t-0",
+            )}
           >
             <h2 id="details-title" className={sectionLabelClassName}>
               Details
