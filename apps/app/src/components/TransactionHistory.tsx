@@ -224,6 +224,8 @@ function SwapRow({
     <Link
       to="/swaptx/$id"
       params={{ id: swap.depositAddress }}
+      // Swaps sharing a deposit address are told apart by their memo.
+      search={{ memo: swap.depositMemo }}
       className={twMerge(
         rowClassName,
         "py-4 px-4 transition-colors duration-300 hover:bg-card",

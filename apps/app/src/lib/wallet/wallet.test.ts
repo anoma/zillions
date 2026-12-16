@@ -873,11 +873,22 @@ test("asks 1Click about a swap with its deposit memo", async () => {
   const wallet = new Wallet({ id: "n" });
   await wallet.pushSwap("shared", false, [], "42");
   await wallet.pushSwap("own", false, []);
-  await wallet.getSwapStatuses();
+  const statuses = await wallet.getSwapStatuses();
   expect(ask.mock.calls).toEqual([
     ["shared", "42"],
     ["own", undefined],
   ]);
+  // The receipt and history's links find a swap by its address and memo.
+  expect(
+    statuses.map(({ depositAddress, depositMemo }) => ({
+      depositAddress,
+      depositMemo,
+    })),
+  ).toEqual([
+    { depositAddress: "shared", depositMemo: "42" },
+    { depositAddress: "own", depositMemo: undefined },
+  ]);
+  expect("depositMemo" in statuses[1]).toBe(false);
   ask.mockRestore();
 });
 

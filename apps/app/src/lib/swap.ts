@@ -42,6 +42,21 @@ export const SWAP_STATUS_DESCRIPTIONS: Record<
  */
 export const UNTRACKED_SWAP_DESCRIPTION = "Swap no longer tracked";
 
+/**
+ * Whether `swap` is the one at `depositAddress` with `depositMemo`. On chains
+ * that share a deposit address between swaps, the memo tells them apart; a
+ * swap with an address of its own has no memo.
+ */
+export function isSwapAt(
+  swap: { depositAddress: string; depositMemo?: string },
+  depositAddress: string,
+  depositMemo: string | undefined,
+) {
+  return (
+    swap.depositAddress === depositAddress && swap.depositMemo === depositMemo
+  );
+}
+
 /** Where NEAR Intents' explorer shows the swap at `depositAddress`. */
 export const swapExplorerUrl = (depositAddress: string) =>
   `https://explorer.near-intents.org/transactions/${depositAddress}`;

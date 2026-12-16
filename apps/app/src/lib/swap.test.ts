@@ -8,6 +8,7 @@ import {
   depositModeFor,
   formatChange,
   isSlippage,
+  isSwapAt,
   priceImpact,
   quoteErrorMessage,
   searchTokens,
@@ -139,5 +140,21 @@ describe("depositModeFor", () => {
   it("asks for a plain address everywhere else", () => {
     for (const chain of ["btc", "eth", "sol", "zec"])
       expect(depositModeFor(chain)).toBe(QuoteRequest.depositMode.SIMPLE);
+  });
+});
+
+describe("isSwapAt", () => {
+  it("matches a swap by deposit address and memo", () => {
+    const shared = { depositAddress: "a", depositMemo: "1" };
+    expect(isSwapAt(shared, "a", "1")).toBe(true);
+    expect(isSwapAt(shared, "a", "2")).toBe(false);
+    expect(isSwapAt(shared, "a", undefined)).toBe(false);
+    expect(isSwapAt(shared, "b", "1")).toBe(false);
+  });
+
+  it("matches a swap without a memo only when none is asked for", () => {
+    const own = { depositAddress: "a" };
+    expect(isSwapAt(own, "a", undefined)).toBe(true);
+    expect(isSwapAt(own, "a", "1")).toBe(false);
   });
 });

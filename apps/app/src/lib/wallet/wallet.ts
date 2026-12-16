@@ -7,6 +7,7 @@ import type { AccountInfo, ProvedTx } from "@zillions/keychain-types";
 import initZcore, { parse_transaction } from "@zillions/zcore";
 import { invariant } from "../invariant";
 import { keychain } from "../keychain/keychain";
+import { isSwapAt } from "../swap";
 import { dedupe, singleton } from "../utils";
 import { snapshotNotes } from "../voting";
 import {
@@ -107,11 +108,13 @@ const FINAL_SWAP_STATUSES = new Set<GetExecutionStatusResponse.status>([
 ]);
 
 /**
- * A swap's status as history shows it, the deposit address it was recorded
- * under, the way it goes, and the number of times it's been queried.
+ * A swap's status as history shows it, the deposit address (and memo, where
+ * the address is shared) it was recorded under, the way it goes, and the
+ * number of times it's been queried.
  */
 export type SwapStatus = GetExecutionStatusResponse & {
   depositAddress: string;
+  depositMemo?: string;
   outbound: boolean;
   queries: number;
 };
@@ -170,6 +173,7 @@ function withLocalHashes(
   status: GetExecutionStatusResponse,
   {
     depositAddress,
+    depositMemo,
     originChainTxHashes: local,
     outbound,
     queries = 0,
@@ -187,6 +191,7 @@ function withLocalHashes(
       ],
     },
     depositAddress,
+    ...(depositMemo !== undefined && { depositMemo }),
     outbound,
     queries,
   };
@@ -539,10 +544,8 @@ export class Wallet {
     // A deposit address and memo are one swap: confirming its quote again
     // (after Back, or a double click) keeps the one entry, adding any hashes
     // it lacked. Swaps sharing an address differ by memo.
-    const known = swaps.find(
-      (swap) =>
-        swap.depositAddress === depositAddress &&
-        swap.depositMemo === depositMemo,
+    const known = swaps.find((swap) =>
+      isSwapAt(swap, depositAddress, depositMemo),
     );
     if (!known) {
       swaps.push({
