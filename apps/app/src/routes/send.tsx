@@ -36,6 +36,7 @@ import {
 } from "../hooks/useSend";
 import { useTransparentOnly } from "../hooks/useWallet";
 import { isOverBalance, planRecipient } from "../lib/amount";
+import { supportsPqPayments } from "../lib/keychain/keychain";
 import { memoProblem } from "../lib/memo";
 import { CLAIM_FEE, DESCRIPTION_BYTES } from "../lib/paymentLink";
 import { MIGRATION_MINIMUM, zatoshiToZec } from "../lib/utils";
@@ -72,9 +73,12 @@ function SendRoute() {
     isPaymentLink ? undefined : to,
   );
   const hasTransparentReceiver = transparentReceiver ?? false;
+  const pqTo = !isPaymentLink && toKind === "pq";
+  const pqSupported = supportsPqPayments();
   const transparentTo =
     !isPaymentLink &&
     (toKind === "transparent" ||
+      pqTo ||
       (transparentOnly === true && hasTransparentReceiver));
   // The fee depends on the recipient. A payment link has none, and until an
   // address is entered our own stands in, so Max and the fee still work —
@@ -96,7 +100,7 @@ function SendRoute() {
   const recipient = (max: boolean) =>
     planRecipient({
       to,
-      valid: Boolean(toKind),
+      valid: Boolean(toKind) && (!pqTo || pqSupported),
       isMax: max,
       isPaymentLink,
       standIn: (isPaymentLink && link?.address) || standInTo,
@@ -108,6 +112,7 @@ function SendRoute() {
       amount: typed > 0n ? typed + extra : typed,
       memo,
       transparentReceiver: transparentOnly,
+      pq: pqTo,
     },
     isMax,
     extra,
@@ -134,6 +139,7 @@ function SendRoute() {
     to: recipient(true),
     memo,
     transparentReceiver: transparentOnly,
+    pq: pqTo,
   });
   // null: the fee couldn't be worked out, so there's no amount to offer.
   const sendable = maxSend.isError
@@ -158,11 +164,17 @@ function SendRoute() {
   // the device's firmware signs transparent bundles alone, so a payment
   // link — which pays a shielded one-time address — and a recipient with no
   // transparent receiver can't go. Blocked at the button, so no ceremony
-  // runs into the signing refusal.
+  // runs into the signing refusal. Paying a post-quantum address needs a
+  // Keychain that builds v7 transactions.
+  const pqBlocked = pqTo && !pqSupported;
   const blocked =
-    transparentOnly === true &&
-    (isPaymentLink || (toKind === "shielded" && transparentReceiver === false));
-  const blockedMessage = "Trezor devices can only pay transparent addresses.";
+    pqBlocked ||
+    (transparentOnly === true &&
+      (isPaymentLink ||
+        (toKind === "shielded" && transparentReceiver === false)));
+  const blockedMessage = pqBlocked
+    ? "Update the Zillions Keychain to pay post-quantum addresses."
+    : "Trezor devices can only pay transparent addresses.";
 
   const onSubmit = () => {
     if (blocked) {
@@ -199,6 +211,7 @@ function SendRoute() {
       to,
       amount,
       memo,
+      pq: pqTo,
       shown: {
         tx_type: "Sent",
         value: -amount,
@@ -251,7 +264,7 @@ function SendRoute() {
     : reloading
       ? orchardSettled
       : orchardNow;
-  const recipientSet = isPaymentLink || Boolean(toKind);
+  const recipientSet = isPaymentLink || (Boolean(toKind) && !pqBlocked);
 
   return (
     <FormPage title="Send" onSubmit={onSubmit}>

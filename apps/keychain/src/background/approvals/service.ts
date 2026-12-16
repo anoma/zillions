@@ -436,6 +436,14 @@ export class ApprovalsService {
     tabId?: number
   ): Promise<ProvedTx> {
     const shielded = await this.siteShielded(origin, props.account);
+    if (props.pq) {
+      const device = await this.keyring.signingDevice(
+        (await this.activeSigner(origin, props.signer)).address
+      );
+      if (device?.device === "keystone") {
+        throw new Error("Keystone can't pay post-quantum addresses yet.");
+      }
+    }
     const pczt = await buildPczt(
       props,
       shielded.owner,

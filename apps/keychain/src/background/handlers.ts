@@ -107,6 +107,14 @@ const isTxPayload = (v: Record<string, unknown>): boolean =>
 const isShortString = (v: unknown, max = 1_000): v is string =>
   typeof v === "string" && v.length <= max;
 
+const isPqSend = (v: unknown): boolean =>
+  isRecord(v) &&
+  isShortString(v.to) &&
+  Number.isSafeInteger(v.amount) &&
+  (v.amount as number) >= 0 &&
+  (v.max === undefined || typeof v.max === "boolean") &&
+  (v.from === "shielded" || v.from === "transparent");
+
 const isPoll = (v: unknown): boolean =>
   isRecord(v) &&
   isShortString(v.id, 128) &&
@@ -479,6 +487,7 @@ export const handlers: HandlerMap = {
       typeof p.signer !== "string" ||
       !isOptionalString(p.account) ||
       typeof p.proposal !== "string" ||
+      (p.pq !== undefined && !isPqSend(p.pq)) ||
       !isRecord(p.wallet) ||
       (p.changeIndex !== undefined && !isIndex(p.changeIndex)) ||
       !isTxPayload(p)

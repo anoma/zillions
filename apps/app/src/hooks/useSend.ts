@@ -23,7 +23,7 @@ import { useWallet } from "./useWallet";
 /** The most `from` can send to `to` after fees; one query, shared by every caller asking the same. */
 const maxSendQuery = (
   wallet: ReturnType<typeof useWallet>,
-  { from, to, memo, transparentReceiver }: Omit<SendRequest, "amount">,
+  { from, to, memo, transparentReceiver, pq }: Omit<SendRequest, "amount">,
   enabled: boolean,
 ) =>
   queryOptions({
@@ -34,9 +34,10 @@ const maxSendQuery = (
       to,
       memo,
       transparentReceiver ?? false,
+      pq ?? false,
     ],
     queryFn: () =>
-      wallet.maxSend({ from, to, amount: 0n, memo, transparentReceiver }),
+      wallet.maxSend({ from, to, amount: 0n, memo, transparentReceiver, pq }),
     enabled: enabled && Boolean(to),
     retry: false,
   });
@@ -55,6 +56,7 @@ export function useMaxSend(send: Omit<SendRequest, "amount">) {
         to,
         memo,
         transparentReceiver: send.transparentReceiver,
+        pq: send.pq,
       },
       true,
     ),
@@ -68,7 +70,7 @@ export function useMaxSend(send: Omit<SendRequest, "amount">) {
  * user short, is the most they can send instead and that plan's fee once known.
  */
 export function useSendPlan(
-  { from, to, amount, memo, transparentReceiver }: SendRequest,
+  { from, to, amount, memo, transparentReceiver, pq }: SendRequest,
   max: boolean,
   extra = 0n,
 ) {
@@ -90,6 +92,7 @@ export function useSendPlan(
         amount.toString(),
         debouncedMemo,
         transparentReceiver ?? false,
+        pq ?? false,
       ],
       queryFn: () =>
         wallet.planSend({
@@ -98,6 +101,7 @@ export function useSendPlan(
           amount,
           memo: debouncedMemo,
           transparentReceiver,
+          pq,
         }),
       enabled: enabled && Boolean(debouncedTo) && amount > 0n,
       retry: false,
@@ -109,7 +113,7 @@ export function useSendPlan(
   const maxAmount = useQuery(
     maxSendQuery(
       wallet,
-      { from, to: debouncedTo, memo: debouncedMemo, transparentReceiver },
+      { from, to: debouncedTo, memo: debouncedMemo, transparentReceiver, pq },
       max || short,
     ),
   );

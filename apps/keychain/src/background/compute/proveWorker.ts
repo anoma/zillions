@@ -11,6 +11,7 @@ import initSingle, * as single from "@zillions/zcore";
 import initThreaded, * as threaded from "@zillions/zcore/pkg/mt/zcore.js";
 import type { ProveStage } from "@zillions/types";
 
+import { getNetwork } from "../crypto/network";
 import type { ProveTask, ProveWorkerMessage } from "./types";
 
 /** Prover worker → a pool thread it starts. */
@@ -42,7 +43,10 @@ const saplingParams = () =>
     throw e;
   }));
 
-type Prover = Pick<typeof single, "needs_sapling_params" | "prove_pczt" | "warm_prover">;
+type Prover = Pick<
+  typeof single,
+  "needs_sapling_params" | "prove_pczt" | "warm_prover" | "is_pq_pczt" | "pq_prove_pczt"
+>;
 
 /** Resolves with the threaded build once each of its pool's workers runs. */
 async function startThreads(): Promise<Prover> {
@@ -98,12 +102,17 @@ export const startProveWorker = (): void => {
         return;
       }
       const stage = (s: ProveStage) => worker.postMessage({ stage: s });
-      let params: [Uint8Array, Uint8Array] | undefined;
-      if (z.needs_sapling_params(data.pczt)) {
-        stage("sapling-params");
-        params = await saplingParams();
+      let proved;
+      if (z.is_pq_pczt(data.pczt)) {
+        proved = z.pq_prove_pczt(getNetwork(), data.pczt, stage);
+      } else {
+        let params: [Uint8Array, Uint8Array] | undefined;
+        if (z.needs_sapling_params(data.pczt)) {
+          stage("sapling-params");
+          params = await saplingParams();
+        }
+        proved = z.prove_pczt(data.pczt, params?.[0], params?.[1], stage);
       }
-      const proved = z.prove_pczt(data.pczt, params?.[0], params?.[1], stage);
       // zcore serialises `raw` as a plain number array, which can't be transferred.
       const raw = Uint8Array.from(proved.raw as ArrayLike<number>);
       worker.postMessage({ ok: { ...proved, raw } }, [raw.buffer]);

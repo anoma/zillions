@@ -274,6 +274,22 @@ describe("a transaction the site asks for", () => {
     );
   });
 
+  it("pays a post-quantum address, except from a Keystone, which can't sign it", async () => {
+    compute.mockResolvedValue(null);
+    const pq = { ...props, pq: { to: "tu1pq", amount: 5_000, from: "shielded" as const } };
+    device = { device: "keystone", hdIndex: 0 };
+    await expect(svc.approveSend(SITE, pq, () => {}, TAB)).rejects.toThrow(
+      "Keystone can't pay post-quantum addresses yet."
+    );
+    expect(built).toEqual([]);
+
+    device = { device: "ledger", hdIndex: 0 };
+    void svc.approveSend(SITE, pq, () => {}, TAB).catch(() => {});
+    await flush();
+    expect(built).toEqual([[pq, "uview-main", "ff", 4]]);
+    await vi.waitFor(() => expect(popups).toHaveLength(1));
+  });
+
   it("is never proven once the user rejects it", async () => {
     compute.mockResolvedValue(null);
     const result = svc.approveSend(SITE, props, () => {}, TAB);

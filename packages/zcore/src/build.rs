@@ -75,6 +75,17 @@ pub(crate) struct TreeData {
     bucket: Option<String>,
 }
 
+#[cfg(test)]
+impl TreeData {
+    pub(crate) fn for_tests(tip: Vec<u8>) -> Self {
+        TreeData {
+            tip,
+            chunks: HashMap::new(),
+            bucket: None,
+        }
+    }
+}
+
 /// Tree data by pool name.
 pub(crate) type Trees = HashMap<String, TreeData>;
 
@@ -193,6 +204,31 @@ impl<'a, H: Node + HashSer + PartialEq> PoolTip<'a, H> {
         self.tip
             .path(position, self.tree.chunks.get(&(position >> 14)))
     }
+}
+
+/// The path of the Orchard-protocol note at `position` to `tip`'s root.
+fn orchard_path(
+    tip: &PoolTip<MerkleHashOrchard>,
+    position: u64,
+) -> Result<orchard::tree::MerklePath, String> {
+    let path: [MerkleHashOrchard; 32] = tip
+        .path(position)?
+        .try_into()
+        .map_err(|_| "orchard path is not 32 long")?;
+    let position = u32::try_from(position).map_err(|_| "note position out of range")?;
+    Ok(orchard::tree::MerklePath::from_parts(position, path))
+}
+
+/// Each Ironwood note's path at ziziphus's tip, whose root they all spend at.
+pub(crate) fn ironwood_paths(
+    trees: &Trees,
+    positions: &[u64],
+) -> Result<Vec<orchard::tree::MerklePath>, String> {
+    let data = trees.get("ironwood").ok_or("no ironwood tree data")?;
+    let trees = HashMap::from([("ironwood", PoolTree::read(data)?)]);
+    let tip = PoolTip::<MerkleHashOrchard>::read(&trees, "ironwood", false)?
+        .ok_or("no ironwood tree data")?;
+    positions.iter().map(|&p| orchard_path(&tip, p)).collect()
 }
 
 fn spending_from<'a, 'b, H>(
@@ -382,11 +418,7 @@ pub(crate) fn pczt<N>(
                     orchard::ValuePool::Orchard => spending_from(&orchard_tip, "orchard")?,
                     orchard::ValuePool::Ironwood => spending_from(&ironwood_tip, "ironwood")?,
                 };
-                let path: [MerkleHashOrchard; 32] = tip
-                    .path(position)?
-                    .try_into()
-                    .map_err(|_| "orchard path is not 32 long")?;
-                let path = orchard::tree::MerklePath::from_parts(position as u32, path);
+                let path = orchard_path(tip, position)?;
                 match pool {
                     orchard::ValuePool::Orchard => {
                         builder.add_orchard_spend::<Infallible>(fvk, *orchard_note, path)
@@ -728,11 +760,7 @@ pub(crate) fn claim(
     let trees = HashMap::from([("ironwood", PoolTree::read(data)?)]);
     let ironwood = PoolTip::<MerkleHashOrchard>::read(&trees, "ironwood", false)?
         .ok_or("no ironwood tree data")?;
-    let path: [MerkleHashOrchard; 32] = ironwood
-        .path(position)?
-        .try_into()
-        .map_err(|_| "ironwood path is not 32 long")?;
-    let path = orchard::tree::MerklePath::from_parts(position as u32, path);
+    let path = orchard_path(&ironwood, position)?;
 
     let to = match Address::decode(network, to) {
         Some(Address::Unified(ua)) => *ua.orchard().ok_or("no Orchard receiver")?,

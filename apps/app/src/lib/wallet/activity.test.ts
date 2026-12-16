@@ -368,6 +368,25 @@ test("a transaction not ours shows its transparent side, and the fee only when n
   });
 });
 
+test("post-quantum coins paid into a shielded pool come from transparent, at a fee not shown", () => {
+  // zcore lists a PQ input with no address: its coin's value isn't known.
+  const fromPq = publicActivity(
+    {
+      txid: "ab",
+      inputs: [{ txid: "a", index: 2 }],
+      outputs: [],
+      value_balance: -90_000,
+      expiry_height: 0,
+    },
+    3_685_100,
+  );
+  expect(fromPq).toMatchObject({
+    from: { pool: "transparent" },
+    to: { pool: "shielded" },
+    fee: undefined,
+  });
+});
+
 test("a send whose output carries a link header is a payment link", () => {
   const at = { height: 3_503_939, tx_index: 2 };
   const history = (link?: { nk: string; sealed: string }) =>

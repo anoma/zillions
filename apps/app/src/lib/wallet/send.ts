@@ -15,6 +15,7 @@ import {
 import initZcore, {
   max_send,
   plan_migration,
+  plan_pq_payment,
   plan_preparation,
   plan_send,
   plan_shield,
@@ -40,6 +41,8 @@ export type SendRequest = {
   from: "shielded" | "transparent" | "orchard";
   /** Pay a unified address's transparent receiver: an account that can only pay transparent. */
   transparentReceiver?: boolean;
+  /** `to` is a post-quantum address, paid from Ironwood notes or transparent coins. */
+  pq?: boolean;
 };
 
 type Flow = { pool: Pool | "transparent"; value: number };
@@ -82,7 +85,50 @@ const request = ({ memoHex, transparentReceiver, ...send }: SendRequest) => ({
 
 export async function planSend(wallet: WalletData, send: SendRequest) {
   await initZcore();
+  if (send.pq) return pqPlan(send, planPq(wallet, send));
   return plan_send(NETWORK, wallet, request(send)) as SendPlan;
+}
+
+/** What `plan_pq_payment` spends and costs, in zatoshis. */
+type PqQuote = {
+  amount: number;
+  fee: number;
+  change: number;
+  /** The Ironwood notes it spends, by tree position. */
+  notes: number[];
+  coins: string[];
+};
+
+/** The Keychain's request for a post-quantum payment: the same inputs the quote picks. */
+const pqRequest = (send: SendRequest, max = false) =>
+  ({
+    to: send.to,
+    amount: Number(send.amount),
+    max,
+    from: send.from === "transparent" ? "transparent" : "shielded",
+  }) as const;
+
+const planPq = (wallet: WalletData, send: SendRequest, max = false) =>
+  plan_pq_payment(NETWORK, wallet, pqRequest(send, max)) as PqQuote;
+
+/** A post-quantum quote in `plan_send`'s shape, so the form shows it as any plan. */
+function pqPlan(send: SendRequest, quote: PqQuote): SendPlan {
+  const transparent = send.from === "transparent";
+  const pool = transparent ? "transparent" : "ironwood";
+  const spent = quote.amount + quote.fee + quote.change;
+  return {
+    steps: [
+      {
+        inputs: [{ pool, value: spent }],
+        notes: quote.notes.map((position) => ({ pool: "ironwood", position })),
+        payments: [{ pool: "transparent", value: quote.amount }],
+        change: quote.change ? [{ pool, value: quote.change }] : [],
+        fee: quote.fee,
+      },
+    ],
+    fee: quote.fee,
+    proposal: new Uint8Array(),
+  };
 }
 
 /**
@@ -111,6 +157,7 @@ export async function spendableNow(wallet: WalletData): Promise<Spendable> {
 /** The most `send` (its amount ignored) can pay after fees. */
 export async function maxSend(wallet: WalletData, send: SendRequest) {
   await initZcore();
+  if (send.pq) return BigInt(planPq(wallet, send, true).amount);
   return BigInt(max_send(NETWORK, wallet, request(send)));
 }
 
@@ -166,6 +213,19 @@ async function txOf(
     wallet,
     trees: wireTrees(trees),
     changeIndex,
+  };
+}
+
+/** A post-quantum payment for the Keychain, which re-picks the inputs `plan` shows. */
+async function pqTxOf(
+  wallet: WalletData,
+  send: SendRequest,
+  plan: SendPlan,
+  changeIndex?: number,
+): Promise<TxRequest> {
+  return {
+    ...(await txOf(wallet, plan, changeIndex)),
+    pq: pqRequest(send),
   };
 }
 
@@ -311,7 +371,9 @@ export async function sendTx(
   const start = performance.now();
   const plan = await planSend(wallet, send);
   const planned = performance.now();
-  const tx = await txOf(wallet, plan, changeIndex);
+  const tx = send.pq
+    ? await pqTxOf(wallet, send, plan, changeIndex)
+    : await txOf(wallet, plan, changeIndex);
   const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
   console.log(
     `[submit] building: plan ${secs(planned - start)}, trees ${secs(performance.now() - planned)}`,

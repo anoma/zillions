@@ -13,11 +13,22 @@ vi.mock("../hooks/useAccount", () => ({
 }));
 vi.mock("../hooks/useAddresses", () => ({
   useAddressKind: (to: string) =>
-    to ? (to.startsWith("t1") ? "transparent" : "shielded") : undefined,
+    to
+      ? to.startsWith("t1")
+        ? "transparent"
+        : to.startsWith("tu1")
+          ? "pq"
+          : "shielded"
+      : undefined,
   useFreshAddress: () => "u1own",
   useTransparentReceiver: () => false,
 }));
 vi.mock("../hooks/useWallet", () => ({ useTransparentOnly: () => false }));
+let pqKeychain = false;
+vi.mock("../lib/keychain/keychain", async (actual) => ({
+  ...(await actual<typeof import("../lib/keychain/keychain")>()),
+  supportsPqPayments: () => pqKeychain,
+}));
 vi.mock("../hooks/useConfirming", async (actual) => ({
   ...(await actual<typeof import("../hooks/useConfirming")>()),
   useReadyIn: () => undefined,
@@ -66,6 +77,7 @@ await SendRoute.preload?.();
 afterEach(() => {
   cleanup();
   plan = { data: orchardPlan, isFetching: false };
+  pqKeychain = false;
 });
 
 const payTo = (address: string) =>
@@ -106,4 +118,28 @@ test("the warning stays while the plan reloads, and goes once it settles without
   plan = { isFetching: false };
   rerender(<SendRoute />);
   expect(screen.queryByText("This payment draws on Orchard")).toBeNull();
+});
+
+test("a post-quantum recipient needs a Keychain that can pay one", () => {
+  render(<SendRoute />);
+  payTo("tu1theirs");
+  expect(
+    screen.getAllByText(
+      "Update the Zillions Keychain to pay post-quantum addresses.",
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(screen.queryByText("This payment draws on Orchard")).toBeNull();
+});
+
+test("a post-quantum recipient is paid as a transparent one: public, and no message", () => {
+  pqKeychain = true;
+  render(<SendRoute />);
+  payTo("tu1theirs");
+  expect(
+    screen.queryByText(
+      "Update the Zillions Keychain to pay post-quantum addresses.",
+    ),
+  ).toBeNull();
+  expect(screen.queryByText("This payment draws on Orchard")).toBeNull();
+  expect(screen.getByText("This transfer is partly shielded")).toBeTruthy();
 });
