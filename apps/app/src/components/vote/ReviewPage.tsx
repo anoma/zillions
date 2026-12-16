@@ -31,14 +31,13 @@ import { BallotSummary } from "./BallotSummary";
 import { NoWeight } from "./NoWeight";
 import { Voted } from "./Voted";
 
-type Stage = "approval" | VoteStage | "sending";
+type Stage = "approval" | VoteStage;
 
 const stageText: Record<Stage, string> = {
   approval: "Approve in your Keychain",
   "voting-key": "Preparing your voting key",
   "delegation-proof": "Proving your voting weight",
   "vote-proofs": "Encrypting your votes",
-  sending: "Sending your votes",
 };
 
 const plural = (n: number, one: string, many: string) =>
@@ -125,7 +124,6 @@ export function ReviewPage({ round }: { round: Round }) {
         },
         result,
       );
-      setStage("sending");
       setCast({ voted: result.voted, picks });
       void queryClient.invalidateQueries({
         queryKey: voteStatusQuery(wallet.id, round.id).queryKey,
