@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.0](https://github.com/anoma/zillions/compare/zillions-app-v1.25.0...zillions-app-v1.26.0) (2026-12-17)
+
+
+### Features
+
+* **swap:** support deposit memos ([#327](https://github.com/anoma/zillions/issues/327)) ([c47664f](https://github.com/anoma/zillions/commit/c47664f42cf7989b68f682b28027e386b905c59a))
+
 ## [1.25.0](https://github.com/anoma/zillions/compare/zillions-app-v1.24.0...zillions-app-v1.25.0) (2026-12-16)
 
 
