@@ -13,6 +13,7 @@ import type { StageEntry } from "../../hooks/useSubmitStage";
 import {
   conversionFeeOf,
   depositDeadline,
+  depositModeFor,
   formatChange,
   priceImpact,
   QUOTE_REVIEW_MS,
@@ -173,6 +174,9 @@ export function QuoteReview({
       ),
       originAsset: fromToken.assetId,
       depositType: QuoteRequest.depositType.ORIGIN_CHAIN,
+      // Chains that share a deposit address between swaps tell them apart by
+      // a memo, which the quote then carries as `depositMemo`.
+      depositMode: depositModeFor(fromToken.blockchain),
       destinationAsset: toToken.assetId,
       amount: wholeToAtomic(fromAmount, fromToken.decimals).toString(),
       recipient: recipientAddress,
@@ -341,6 +345,7 @@ export function QuoteReview({
               amountInUsd={quote.amountInUsd}
               fromToken={fromToken}
               depositAddress={quote.depositAddress}
+              depositMemo={quote.depositMemo}
             />
           </div>
         )}

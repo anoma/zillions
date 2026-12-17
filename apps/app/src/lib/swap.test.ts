@@ -1,13 +1,19 @@
-import type { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
+import {
+  QuoteRequest,
+  type TokenResponse,
+} from "@defuse-protocol/one-click-sdk-typescript";
 import { describe, expect, it } from "vitest";
 import {
   applySlippage,
+  depositModeFor,
   formatChange,
   isSlippage,
+  isSwapAt,
   priceImpact,
   quoteErrorMessage,
   searchTokens,
   slippageLabel,
+  swapExplorerUrl,
 } from "./swap";
 
 describe("isSlippage", () => {
@@ -123,5 +129,52 @@ describe("priceImpact", () => {
   it("formats with a sign", () => {
     expect(formatChange(0.0234)).toBe("+0.02%");
     expect(formatChange(-1.3)).toBe("-1.30%");
+  });
+});
+
+describe("depositModeFor", () => {
+  it("asks for a memo on chains that share deposit addresses", () => {
+    for (const chain of ["stellar"])
+      expect(depositModeFor(chain)).toBe(QuoteRequest.depositMode.MEMO);
+  });
+
+  it("asks for a plain address everywhere else", () => {
+    for (const chain of ["btc", "eth", "sol", "zec"])
+      expect(depositModeFor(chain)).toBe(QuoteRequest.depositMode.SIMPLE);
+  });
+});
+
+describe("isSwapAt", () => {
+  it("matches a swap by deposit address and memo", () => {
+    const shared = { depositAddress: "a", depositMemo: "1" };
+    expect(isSwapAt(shared, "a", "1")).toBe(true);
+    expect(isSwapAt(shared, "a", "2")).toBe(false);
+    expect(isSwapAt(shared, "a", undefined)).toBe(false);
+    expect(isSwapAt(shared, "b", "1")).toBe(false);
+  });
+
+  it("matches a swap without a memo only when none is asked for", () => {
+    const own = { depositAddress: "a" };
+    expect(isSwapAt(own, "a", undefined)).toBe(true);
+    expect(isSwapAt(own, "a", "1")).toBe(false);
+  });
+});
+
+describe("swapExplorerUrl", () => {
+  it("links to the swap at its deposit address", () => {
+    expect(swapExplorerUrl("0xabc")).toBe(
+      "https://explorer.near-intents.org/transactions/0xabc",
+    );
+  });
+
+  it("narrows a shared deposit address by its memo", () => {
+    expect(
+      swapExplorerUrl(
+        "GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK",
+        "292173911",
+      ),
+    ).toBe(
+      "https://explorer.near-intents.org/transactions/GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK?depositMemo=292173911",
+    );
   });
 });

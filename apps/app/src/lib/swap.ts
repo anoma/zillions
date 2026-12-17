@@ -1,5 +1,6 @@
 import {
   GetExecutionStatusResponse,
+  QuoteRequest,
   TokenResponse,
   type Quote,
   type TransactionDetails,
@@ -41,9 +42,33 @@ export const SWAP_STATUS_DESCRIPTIONS: Record<
  */
 export const UNTRACKED_SWAP_DESCRIPTION = "Swap no longer tracked";
 
-/** Where NEAR Intents' explorer shows the swap at `depositAddress`. */
-export const swapExplorerUrl = (depositAddress: string) =>
-  `https://explorer.near-intents.org/transactions/${depositAddress}`;
+/**
+ * Whether `swap` is the one at `depositAddress` with `depositMemo`. On chains
+ * that share a deposit address between swaps, the memo tells them apart; a
+ * swap with an address of its own has no memo.
+ */
+export function isSwapAt(
+  swap: { depositAddress: string; depositMemo?: string },
+  depositAddress: string,
+  depositMemo: string | undefined,
+) {
+  return (
+    swap.depositAddress === depositAddress && swap.depositMemo === depositMemo
+  );
+}
+
+/**
+ * Where NEAR Intents' explorer shows the swap at `depositAddress`, narrowed
+ * by `depositMemo` on chains that share a deposit address between swaps.
+ */
+export function swapExplorerUrl(depositAddress: string, depositMemo?: string) {
+  const url = new URL(
+    `https://explorer.near-intents.org/transactions/${encodeURIComponent(depositAddress)}`,
+  );
+  if (depositMemo !== undefined)
+    url.searchParams.set("depositMemo", depositMemo);
+  return url.href;
+}
 
 /**
  * The transactions in `activities` whose txid is among `hashes`. History
@@ -97,6 +122,22 @@ const DEFAULT_DEPOSIT_WINDOW_MS = HOUR_MS;
 export function depositDeadline(blockchain: TokenResponse.blockchain) {
   const span = DEPOSIT_WINDOW_MS[blockchain] ?? DEFAULT_DEPOSIT_WINDOW_MS;
   return new Date(Date.now() + span);
+}
+
+/**
+ * Origin chains whose deposits 1Click tells apart by a memo, not by address:
+ * many swaps share one deposit address there, and a deposit sent without its
+ * memo isn't credited to the swap. The ones 1Click's SDK names.
+ */
+const MEMO_DEPOSIT_BLOCKCHAINS = new Set<string>([
+  TokenResponse.blockchain.STELLAR,
+]);
+
+/** The deposit mode to quote a swap paid on the given blockchain with. */
+export function depositModeFor(blockchain: string) {
+  return MEMO_DEPOSIT_BLOCKCHAINS.has(blockchain)
+    ? QuoteRequest.depositMode.MEMO
+    : QuoteRequest.depositMode.SIMPLE;
 }
 
 // Check if the given token has a valid price to prevent divide-by-zeros

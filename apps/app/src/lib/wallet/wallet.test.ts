@@ -843,6 +843,57 @@ test("records a swap once per deposit address, adding hashes it lacked", async (
   ]);
 });
 
+test("records swaps sharing a deposit address apart by memo", async () => {
+  const wallet = new Wallet({ id: "m" });
+  await wallet.pushSwap("shared", false, [], "1");
+  await wallet.pushSwap("shared", false, [], "2");
+  await wallet.pushSwap("shared", false, [], "1");
+  expect(wallet.getSwaps()?.map((swap) => swap.depositMemo)).toEqual([
+    "1",
+    "2",
+  ]);
+});
+
+test("asks 1Click about a swap with its deposit memo", async () => {
+  const ask = vi
+    .spyOn(OneClickService, "getExecutionStatus")
+    .mockImplementation(
+      () =>
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        new CancelablePromise((resolve, _reject, _onCancel) => {
+          resolve({
+            status: GetExecutionStatusResponse.status.PENDING_DEPOSIT,
+            quoteResponse: { timestamp: "2026-11-27T10:00:00Z" },
+            swapDetails: {
+              originChainTxHashes: [],
+              destinationChainTxHashes: [],
+            },
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          } as any as GetExecutionStatusResponseType);
+        }),
+    );
+  const wallet = new Wallet({ id: "n" });
+  await wallet.pushSwap("shared", false, [], "42");
+  await wallet.pushSwap("own", false, []);
+  const statuses = await wallet.getSwapStatuses();
+  expect(ask.mock.calls).toEqual([
+    ["shared", "42"],
+    ["own", undefined],
+  ]);
+  // The receipt and history's links find a swap by its address and memo.
+  expect(
+    statuses.map(({ depositAddress, depositMemo }) => ({
+      depositAddress,
+      depositMemo,
+    })),
+  ).toEqual([
+    { depositAddress: "shared", depositMemo: "42" },
+    { depositAddress: "own", depositMemo: undefined },
+  ]);
+  expect("depositMemo" in statuses[1]).toBe(false);
+  ask.mockRestore();
+});
+
 test("asks 1Click about a swap only until its status is final", async () => {
   const { status } = GetExecutionStatusResponse;
   const statuses = new Map([

@@ -29,6 +29,7 @@ import { useWallet } from "../hooks/useWallet";
 import { ArrowsLeftRight } from "../icons/ArrowsLeftRight";
 import {
   activitiesOf,
+  isSwapAt,
   SWAP_STATUS_DESCRIPTIONS,
   swapExplorerUrl,
   UNTRACKED_SWAP_DESCRIPTION,
@@ -38,22 +39,30 @@ import { typeName } from "../lib/wallet/activity";
 import type { Activity } from "../lib/wallet/types";
 import { isStatusTracked, type SwapStatus } from "../lib/wallet/wallet";
 
+/** `memo`: the swap's deposit memo, on chains that share deposit addresses. */
+type SwapSearch = { memo?: string };
+
 export const Route = createFileRoute("/swaptx/$id")({
   component: SwapTransactionRoute,
+  validateSearch: (search: Record<string, unknown>): SwapSearch => ({
+    memo: typeof search.memo === "string" ? search.memo : undefined,
+  }),
 });
 
 const SwapState = GetExecutionStatusResponse.status;
 
 /**
- * A swap the wallet recorded, found by its deposit address: its status from
+ * A swap the wallet recorded, found by its deposit address and, where the
+ * address is shared, its deposit memo: its status from
  * 1Click, and the wallet's own transactions it stands for in history.
  */
 function SwapTransactionRoute() {
   const { id = "" } = useParams({ strict: false });
+  const { memo } = Route.useSearch();
   const wallet = useWallet();
   const swaps = useGetSwaps();
   const transactionHistory = useGetTransactionHistory();
-  const swap = swaps.data?.find((s) => s.depositAddress === id);
+  const swap = swaps.data?.find((s) => isSwapAt(s, id, memo));
   // The tokens name the other side of the swap. Only asked for once the swap
   // is known to be this wallet's.
   const tokensQuery = useGetTokens(Boolean(swap));
@@ -88,8 +97,8 @@ function SwapTransactionRoute() {
 
   // Recorded, but 1Click hasn't answered for it yet: polling goes on until it
   // does, and this page follows.
-  if (wallet.getSwaps()?.some((s) => s.depositAddress === id)) {
-    return <UnreportedSwap depositAddress={id} />;
+  if (wallet.getSwaps()?.some((s) => isSwapAt(s, id, memo))) {
+    return <UnreportedSwap depositAddress={id} depositMemo={memo} />;
   }
 
   throw notFound();
@@ -364,7 +373,12 @@ function SwapReceipt({
           )}
           <SwapLegs legs={legs} />
           <CopyField label="Deposit address" value={swap.depositAddress} />
-          <ExplorerLink href={swapExplorerUrl(swap.depositAddress)} />
+          {swap.depositMemo !== undefined && (
+            <CopyField label="Deposit memo" value={swap.depositMemo} />
+          )}
+          <ExplorerLink
+            href={swapExplorerUrl(swap.depositAddress, swap.depositMemo)}
+          />
         </FormCard>
       </FormPage>
     </>
@@ -372,7 +386,13 @@ function SwapReceipt({
 }
 
 /** A swap 1Click hasn't reported on yet: only what the wallet recorded. */
-function UnreportedSwap({ depositAddress }: { depositAddress: string }) {
+function UnreportedSwap({
+  depositAddress,
+  depositMemo,
+}: {
+  depositAddress: string;
+  depositMemo?: string;
+}) {
   return (
     <FormPage title="Swap receipt">
       <p className="px-4 py-3 rounded-lg border border-line bg-card text-xs text-center text-gray-600">
@@ -381,7 +401,10 @@ function UnreportedSwap({ depositAddress }: { depositAddress: string }) {
       </p>
       <FormCard heading="Details" headingId="swap-details">
         <CopyField label="Deposit address" value={depositAddress} />
-        <ExplorerLink href={swapExplorerUrl(depositAddress)} />
+        {depositMemo !== undefined && (
+          <CopyField label="Deposit memo" value={depositMemo} />
+        )}
+        <ExplorerLink href={swapExplorerUrl(depositAddress, depositMemo)} />
       </FormCard>
     </FormPage>
   );
