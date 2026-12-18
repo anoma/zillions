@@ -64,7 +64,7 @@ const requireTabId = (ctx: IpcSenderContext): number => {
 
 /** Far above any real PCZT; bounds what a page can park in worker memory. */
 const MAX_PCZT_BASE64_LENGTH = 2 * 1024 * 1024;
-// A round is at most 40 links; room for a few rounds at once.
+// A round is at most 50 links; room for a few rounds at once.
 const MAX_OPEN_LINKS = 200;
 
 /**

@@ -4,15 +4,21 @@
  * offscreen document on Chrome, the background page on Firefox. The GPU, when
  * there is one, is opened here and shared by every decrypt worker.
  */
-import { base64ToBytes, bytesToBase64, type ProveStage } from "@zillions/types";
+import {
+  base64ToBytes,
+  bytesToBase64,
+  PROOF_TOO_LARGE,
+  type ProveStage,
+} from "@zillions/types";
 
 import { gpuSecrets } from "./gpu";
-import type {
-  ComputeJob,
-  DecryptTask,
-  DecryptWorkerMessage,
-  ProveTask,
-  ProveWorkerMessage,
+import {
+  PROVER_THREAD_DIED,
+  type ComputeJob,
+  type DecryptTask,
+  type DecryptWorkerMessage,
+  type ProveTask,
+  type ProveWorkerMessage,
 } from "./types";
 
 const DECRYPT_WORKER = "/decrypt-worker.js";
@@ -103,10 +109,21 @@ let proverQueue: Promise<unknown> = Promise.resolve();
 let warming = false;
 
 /**
- * A panic on one of the threaded prover's threads hangs it instead of
- * erroring, so a threaded job that outlasts this is dropped with its worker.
+ * A threaded proof that outlasts this is dropped with its worker: a pool
+ * thread that dies says so, so this only catches a hang nothing reports. 100
+ * payment links take 86 s on one M1 thread; this leaves room for slower ones.
  */
-const THREADED_PROOF_TIMEOUT_MS = 180_000;
+const THREADED_PROOF_TIMEOUT_MS = 600_000;
+
+/** Fails the running proof: one of its pool threads died. */
+let threadDied: (() => void) | undefined;
+new BroadcastChannel(PROVER_THREAD_DIED).onmessage = () => threadDied?.();
+
+/** A trap in the prover's own thread: out of memory, or a panic. */
+const TRAPPED = /unreachable|out of memory/i;
+
+/** Wasm memory a proof of a few notes leaves the prover with, and some. */
+const KEEP_PROVER_BELOW = 512 * 2 ** 20;
 
 /** Bumped on every stop of the prover: a proof queued before it never starts after. */
 let proveGeneration = 0;
@@ -128,20 +145,33 @@ function prove(task: ProveTask, onStage: (stage: ProveStage) => void) {
         }
         proving = reject;
         const worker = (prover ??= new Worker(PROVE_WORKER));
-        const drop = (error: Error) => {
+        const release = () => {
           worker.terminate();
           // A stop may have replaced it meanwhile.
           if (prover === worker) prover = undefined;
+        };
+        const drop = (error: Error) => {
+          release();
           reject(error);
         };
         const timeout = globalThis.crossOriginIsolated
-          ? setTimeout(() => drop(new Error("The prover stopped answering")), THREADED_PROOF_TIMEOUT_MS)
+          ? setTimeout(() => drop(new Error(PROOF_TOO_LARGE)), THREADED_PROOF_TIMEOUT_MS)
           : undefined;
+        threadDied = () => {
+          clearTimeout(timeout);
+          drop(new Error(PROOF_TOO_LARGE));
+        };
         worker.onmessage = ({ data }: MessageEvent<ProveWorkerMessage>) => {
           if ("stage" in data) return onStage(data.stage);
           clearTimeout(timeout);
-          if ("error" in data) reject(new Error(data.error));
-          else resolve(data.ok);
+          if ("error" in data) {
+            return TRAPPED.test(data.error)
+              ? drop(new Error(PROOF_TOO_LARGE))
+              : reject(new Error(data.error));
+          }
+          resolve(data.ok);
+          // Wasm memory never shrinks: past this, the next proof rebuilds the keys instead.
+          if ((data.memory ?? 0) > KEEP_PROVER_BELOW) release();
         };
         worker.onerror = (e) => {
           clearTimeout(timeout);
@@ -153,6 +183,7 @@ function prove(task: ProveTask, onStage: (stage: ProveStage) => void) {
   proverQueue = run.catch(() => undefined);
   return run.finally(() => {
     proving = undefined;
+    threadDied = undefined;
     if (task.op === "warm" && queuedIn === proveGeneration) warming = false;
   });
 }

@@ -45,7 +45,7 @@ export function PaymentLinkFields({
       </div>
       {several && (
         <label className="flex items-center justify-between gap-3 pl-11 motion-safe:animate-fade-in">
-          <span className="text-xs">
+          <span className="text-xs text-balance">
             <span className="block font-semibold">Number of links</span>
             Each link holds the amount above. Up to {MAX_LINKS} at a time.
           </span>

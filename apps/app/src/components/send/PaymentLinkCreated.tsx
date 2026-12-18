@@ -1,3 +1,4 @@
+import { PROOF_TOO_LARGE } from "@zillions/keychain-types";
 import { type ReactNode } from "react";
 import { GoAlert, GoCheck } from "react-icons/go";
 import QRCode from "react-qr-code";
@@ -15,6 +16,17 @@ import { FormPage } from "../FormPage";
 import { LeaveDialog } from "../LeaveDialog";
 import { ActionButton } from "../ui/ActionButton";
 import { qrClassName } from "../ui/utils";
+
+/**
+ * A proof the Keychain couldn't finish, most likely out of memory: its own
+ * error, an older Keychain's, or Chrome's when the system killed the
+ * Keychain mid-proof.
+ */
+const tooLarge = (error?: Error | null) =>
+  error?.message === PROOF_TOO_LARGE ||
+  /The prover stopped answering|message (channel|port) closed/.test(
+    error?.message ?? "",
+  );
 
 type Props = {
   /** One link, or a round of them, each holding `amount`. */
@@ -58,7 +70,7 @@ export function PaymentLinkCreated({
 
   if (error || funding?.status === "Expired") {
     return (
-      <FormPage title="Link not created">
+      <FormPage title={many ? "Links not created" : "Link not created"}>
         <div
           role="alert"
           className="px-5 py-4 flex items-start gap-3 rounded-lg bg-red-700/10"
@@ -68,13 +80,24 @@ export function PaymentLinkCreated({
             className="size-4 shrink-0 mt-0.5 text-red-700"
           />
           <div className="flex flex-col gap-1">
-            <p className="text-sm">
-              {error
-                ? "The payment into the link failed"
-                : "The network didn't take the payment into the link in time"}
-              , so the link holds nothing and the {zec} stayed in your wallet.
-              Don't share it; create a new link.
-            </p>
+            {tooLarge(error) ? (
+              <p className="text-sm">
+                This computer ran out of memory making{" "}
+                {many ? `${urls.length} links` : "the link"} at once, so{" "}
+                {many ? "they hold" : "it holds"} nothing and the {zec} stayed
+                in your wallet.{" "}
+                {many ? "Try again with fewer links." : "Try again."}
+              </p>
+            ) : (
+              <p className="text-sm">
+                {error
+                  ? `The payment into the ${many ? "links" : "link"} failed`
+                  : `The network didn't take the payment into the ${many ? "links" : "link"} in time`}
+                , so {many ? "they hold" : "the link holds"} nothing and the{" "}
+                {zec} stayed in your wallet. Don't share{" "}
+                {many ? "them; create new links" : "it; create a new link"}.
+              </p>
+            )}
             {error && <p className="text-xs text-gray-600">{error.message}</p>}
           </div>
         </div>

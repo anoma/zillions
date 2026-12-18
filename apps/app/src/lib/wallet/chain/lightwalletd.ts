@@ -33,7 +33,9 @@ function message(fields: [number, FieldValue][]): Uint8Array {
     }
     const bytes =
       typeof value === "string" ? new TextEncoder().encode(value) : value;
-    out.push(...varint(field * 8 + 2), ...varint(bytes.length), ...bytes);
+    out.push(...varint(field * 8 + 2), ...varint(bytes.length));
+    // Not spread: a transaction past ~120 KB overflows the call stack.
+    for (const byte of bytes) out.push(byte);
   }
   return Uint8Array.from(out);
 }
