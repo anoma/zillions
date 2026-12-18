@@ -24,8 +24,8 @@ import { useWallet } from "./useWallet";
 
 type NewLink = { key: Uint8Array; address: string; nk: string };
 
-/** Most links one round makes: payment-links.md, why 40. */
-export const MAX_LINKS = 40;
+/** Most links one round makes: payment-links.md, why 50. */
+export const MAX_LINKS = 50;
 
 /**
  * `count` new payment links' keys, made as the count grows and kept for the

@@ -342,10 +342,10 @@ fn check_block_limits(
     Ok(())
 }
 
-/// Most actions one Halo2 bundle may have. Its proof takes about 16 MiB an
-/// action and the Keychain's threaded prover has 1 GiB, past which it hangs
-/// instead of failing (payment-links.md, why 40).
-const MAX_HALO2_ACTIONS: usize = 45;
+/// Most actions one Halo2 bundle may have: at 3,156 bytes an action, one more
+/// takes the transaction past Zebra's 320,000-byte relay limit
+/// (payment-links.md, why 50).
+const MAX_HALO2_ACTIONS: usize = 99;
 
 /// Refuses a plan whose Orchard or Ironwood proof the browser can't make.
 fn check_proof_size(proposal: &WalletProposal) -> Result<(), String> {
@@ -1051,12 +1051,12 @@ pub(crate) mod tests {
     fn a_proof_the_browser_cannot_make_is_refused() {
         let wallet = wallet(vec![ironwood_note(10_000_000, TIP - 100, 1)]);
         let amount = Zatoshis::from_u64(60_000).unwrap();
-        assert!(propose(&wallet, &links(44, 60_000), amount).is_ok());
+        assert!(propose(&wallet, &links(98, 60_000), amount).is_ok());
         assert_eq!(
-            propose(&wallet, &links(45, 60_000), amount)
+            propose(&wallet, &links(99, 60_000), amount)
                 .err()
                 .as_deref(),
-            Some("this needs more than 45 notes and payments in one transaction")
+            Some("this needs more than 99 notes and payments in one transaction")
         );
     }
 
@@ -1087,7 +1087,7 @@ pub(crate) mod tests {
         // Before NU7 only the browser's proof limit refuses it.
         assert_eq!(
             at(activation - 2).err().as_deref(),
-            Some("this needs more than 45 notes and payments in one transaction")
+            Some("this needs more than 99 notes and payments in one transaction")
         );
         assert_eq!(
             at(activation - 1).err().as_deref(),

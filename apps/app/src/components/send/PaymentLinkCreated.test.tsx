@@ -6,6 +6,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { PROOF_TOO_LARGE } from "@zillions/keychain-types";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Activity } from "../../lib/wallet/types";
 import { PaymentLinkCreated } from "./PaymentLinkCreated";
@@ -139,4 +140,38 @@ test("a round of links lists them all, with Copy all and a CSV", () => {
       "listitem",
     ),
   ).toHaveLength(3);
+});
+
+test("a round the Keychain couldn't prove asks for fewer links", () => {
+  history = [];
+  renderLink({
+    urls: [url, url, url],
+    error: new Error(PROOF_TOO_LARGE),
+    onTryAgain: vi.fn(),
+  });
+  expect(screen.getByText("Links not created")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain(
+    "ran out of memory making 3 links at once",
+  );
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Try again with fewer links.",
+  );
+  cleanup();
+
+  // What a Keychain before this one said.
+  renderLink({
+    urls: [url, url],
+    error: new Error("The prover stopped answering"),
+  });
+  expect(screen.getByRole("alert").textContent).toContain("fewer links");
+  cleanup();
+
+  // Chrome's, when the system killed the Keychain mid-proof.
+  renderLink({
+    urls: [url, url],
+    error: new Error(
+      "A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received",
+    ),
+  });
+  expect(screen.getByRole("alert").textContent).toContain("fewer links");
 });

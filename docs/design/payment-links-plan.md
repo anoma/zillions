@@ -134,15 +134,14 @@ a round, is built; history detail, status and cancel for a round are not.
 
 - [x] **6.1 zcore: many payments, and a proof-size guard.** `src/send.rs`:
       `SendRequest.also`, more payees each paid `amount` with their own
-      binary memo. A plan with over 45 actions in one Halo2 bundle is
-      refused (`check_proof_size`), so a proof that would exhaust the
-      threaded build's 1 GiB fails as an error instead of hanging. This
-      also refuses an ordinary send that needs more than 45 notes, which
-      used to hang.
+      binary memo. A plan with over 99 actions in one Halo2 bundle is
+      refused (`check_proof_size`): past that it's over the 320,000-byte
+      relay limit (payment-links.md, why 50). This also refuses an
+      ordinary send that needs more than 99 notes.
 - [x] **6.2 Keychain: approve a round.** A PCZT whose every payment is a
       sealed link is titled "Confirm payment links", showing "3 payment
       links, each", the amount per link and the claim fees.
-- [x] **6.3 App: create a round.** Number of links (1–40) in link mode,
+- [x] **6.3 App: create a round.** Number of links (1–50) in link mode,
       behind "Need more than one link?" in the link's note; N
       keys, N seals, one send; the Summary shows the links, claim fees and
       total. Result: the list, Copy all, CSV (link, amount, description),

@@ -106,7 +106,7 @@ from the UFVK.
 ## Several links at once
 
 Status: December 2026, planned. N links of the same amount and description
-(product.md 2.10), N from 1 to 40.
+(product.md 2.10), N from 1 to 50.
 
 - **Keys:** N link keys, each sealed by its own `sealLinkKey` call (no
   approval). Each link is its own output with its own memo, so its `nk`
@@ -114,32 +114,58 @@ Status: December 2026, planned. N links of the same amount and description
   status, show again, cancel and claim work per output, unchanged.
 - **Funding:** one transaction with N payments (ZIP 321 allows many), each
   `a` + the claim fee to its link's address, plus change. Fee under ZIP 317:
-  5,000 zat × max(2, spends, N + 1). For 40 links that's 205,000 zat, against
-  400,000 if each were its own transaction; the 40 claim fees are the same
-  either way, since each claim is its own transaction.
+  5,000 zat × max(2, spends, N + 1). For 50 links that's 255,000 zat,
+  against 500,000 if each were its own transaction; the 50 claim fees are
+  the same either way, since each claim is its own transaction.
 - **All links in a round share `s`**, so a claimer reads the same chunk as
-  for one link. Observers see one Ironwood transaction with 41 outputs, not
-  their amounts or who holds them.
-- **Why 40:** one Halo2 proof covers every action, and its memory grows with
-  them. Measured on an M1 (Chromium 159, 2026-12-10), proving one note into
-  N link outputs:
+  for one link. Observers see one Ironwood transaction with N + 1 outputs,
+  not their amounts or who holds them.
+- **Why 50:** two limits grow with N.
 
-  | N   | Keychain, 7 threads | One thread (Firefox) | Transaction |
-  | --- | ------------------- | -------------------- | ----------- |
-  | 10  | 2.2 s, 274 MiB      | 11.3 s, 218 MiB      | 34 KB       |
-  | 50  | 10.0 s, 914 MiB     | 54 s, 859 MiB        | 161 KB      |
-  | 60  | never returns       |                      | 192 KB      |
-  | 100 | never returns       | 108 s, 1.66 GiB      | 318 KB      |
+  Relay: Zebra's mempool refuses a transaction over 320,000 bytes
+  (`MAX_STANDARD_TX_SIZE`, from ZIP 273's relay policy; merged 2026-12-14,
+  in v8.0.1). A round is about 6,012 B plus 3,156 B per action, so one
+  Ironwood bundle holds at most 99 actions: 98 links and the change. A
+  100-link round, proved fine, was refused on testnet at 321,612 B. zcore
+  refuses a bundle over 99 actions (`MAX_HALO2_ACTIONS`), which also caps
+  an ordinary send at 99 notes. Transparent or Sapling parts add bytes the
+  cap doesn't count; such a send can still be refused at broadcast.
 
-  The threaded build's memory is capped at 1 GiB (`--max-memory` in
-  `packages/zcore/build.sh`); past it a pool thread dies and the proof
-  hangs instead of failing. Memory per action is the proof's, not the
-  machine's; time grows with fewer cores. 40 links (41 actions) leaves
-  room for a few spends and for machines with more threads.
-- **Relay:** neither Zebra's mempool (main, 2026-12-06) nor zcashd v6.11.0
-  limits a transaction's size beyond consensus (2 MB, a block's); from NU7,
-  ZIP 218 allows 330 actions. 40 links are about 128 KB.
-- **More than 40** is more rounds by hand, no automatic splitting: each
+  Proof: one Halo2 proof covers every action, and its memory grows with
+  them, about 16 MiB an action. Measured on an M1 (8 cores, 16 GB) on
+  2026-12-18, proving one Ironwood note into N link outputs with the
+  Keychain's own prove worker (Chromium 156, extension page; Firefox 162,
+  single-threaded build):
+
+  | N   | 7 threads       | 3 threads | 1 thread | Firefox         |
+  | --- | --------------- | --------- | -------- | --------------- |
+  | 40  | 8.5 s, 767 MiB  | 13.2 s    | 36.2 s   | 47.4 s, 715 MiB |
+  | 60  | 12.7 s, 1.1 GiB |           |          |                 |
+  | 100 | 20.9 s, 1.7 GiB | 32.0 s    | 86.4 s   | 114 s, 1.6 GiB  |
+
+  Fewer threads stand for machines with fewer cores (the Keychain uses
+  cores − 1). The browser's whole resident memory peaked at 2.6–2.8 GiB
+  for 100 links. 50 is the product owner's pick below the 98 ceiling: it
+  leaves room for a round funded by many notes, and halves the proof's
+  time and memory on a slow machine.
+
+  The threaded build's wasm memory may grow to 4 GiB (`--max-memory` in
+  `packages/zcore/build.sh`), enough for a 99-action send; it's reserved
+  as address space and committed only as a proof grows into it. Wasm
+  memory never shrinks, so the Keychain drops a prover left over 512 MiB
+  after its proof, and the next proof rebuilds the keys (about a second
+  with threads).
+
+  A proof that runs out of memory traps one of the prover's threads, which
+  reports it, and the Keychain fails the proof with `PROOF_TOO_LARGE`
+  (measured: a 260-link proof fails at 30 s, when it reaches 4 GiB); a
+  thread that hangs without trapping is dropped after 10 minutes. If the
+  system kills the Keychain's process instead, the page gets Chrome's
+  "message channel closed". The app reads all three, and an older
+  Keychain's "The prover stopped answering", as a round too large for the
+  machine, and asks for fewer links.
+
+- **More than 50** is more rounds by hand, no automatic splitting: each
   round is an ordinary send, so it spends what's spendable, and waits for
   the previous round's change when that's all there is.
 - **Cancel all unclaimed:** one transaction spending the round's unclaimed

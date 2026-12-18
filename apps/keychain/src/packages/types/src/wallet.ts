@@ -175,3 +175,10 @@ export type ProveStage =
   | "orchard-proof"
   | "ironwood-proof"
   | "verifying";
+
+/**
+ * Why a proof stopped without an answer: a prover thread died or the prover
+ * went silent, most likely out of memory on a transaction this large.
+ */
+export const PROOF_TOO_LARGE =
+  "Proving stopped, likely because this transaction is too large for this computer's memory";
