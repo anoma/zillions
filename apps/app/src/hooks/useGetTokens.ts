@@ -1,5 +1,5 @@
-import { OneClickService } from "@defuse-protocol/one-click-sdk-typescript";
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { OneClickService } from "../lib/oneClick";
 
 /**
  * How long a token list is reused. The swap form takes its estimates from
@@ -19,9 +19,9 @@ export const getTokens = queryOptions({
 });
 
 /**
- * The token list, fetched only while `enabled`: asking 1Click tells it this
- * IP runs the wallet, so a caller that may not need it (history, with no
- * swaps) should wait until it does.
+ * The token list, fetched only while `enabled`: asking for it tells our
+ * 1Click proxy this IP runs the wallet, so a caller that may not need it
+ * (history, with no swaps) should wait until it does.
  */
 export function useGetTokens(enabled = true) {
   return useQuery({ ...getTokens, enabled });

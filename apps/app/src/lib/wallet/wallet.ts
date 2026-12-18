@@ -1,12 +1,10 @@
 import type { TransactionDetails } from "@defuse-protocol/one-click-sdk-typescript";
-import {
-  GetExecutionStatusResponse,
-  OneClickService,
-} from "@defuse-protocol/one-click-sdk-typescript";
+import { GetExecutionStatusResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import type { AccountInfo, ProvedTx } from "@zillions/keychain-types";
 import initZcore, { parse_transaction } from "@zillions/zcore";
 import { invariant } from "../invariant";
 import { keychain } from "../keychain/keychain";
+import { OneClickProxy } from "../oneClick";
 import { isSwapAt } from "../swap";
 import { dedupe, singleton } from "../utils";
 import { snapshotNotes } from "../voting";
@@ -127,16 +125,23 @@ const MAX_STATUS_QUERIES = 360;
 
 /**
  * 1Click's status for the swap at `depositAddress` (and `depositMemo`, where
- * the address is shared), cancelled if it's slow.
+ * the address is shared), asked for with its `accessToken`, and cancelled if
+ * it's slow.
  */
-async function askSwapStatus(depositAddress: string, depositMemo?: string) {
-  const request = OneClickService.getExecutionStatus(
-    depositAddress,
-    depositMemo,
-  );
-  const timer = setTimeout(() => request.cancel(), SWAP_STATUS_TIMEOUT_MS);
+async function askSwapStatus(
+  depositAddress: string,
+  accessToken: string,
+  depositMemo?: string,
+) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), SWAP_STATUS_TIMEOUT_MS);
   try {
-    return await request;
+    return await OneClickProxy.getExecutionStatus(
+      depositAddress,
+      accessToken,
+      depositMemo,
+      abort.signal,
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -528,11 +533,13 @@ export class Wallet {
   };
 
   /**
-   * Records a swap for history to follow; once per deposit address and memo.
-   * `depositMemo` is the quote's, for chains that share a deposit address.
+   * Records a swap for history to follow, with the access token its quote
+   * came with; once per deposit address and memo. `depositMemo` is the
+   * quote's, for chains that share a deposit address.
    */
   pushSwap = async (
     depositAddress: string,
+    accessToken: string,
     outbound: boolean,
     originChainTxHashes: TransactionDetails[],
     depositMemo?: string,
@@ -551,6 +558,7 @@ export class Wallet {
       swaps.push({
         depositAddress,
         ...(depositMemo !== undefined && { depositMemo }),
+        accessToken,
         outbound,
         queries: 0,
         originChainTxHashes: [...originChainTxHashes],
@@ -764,12 +772,18 @@ export class Wallet {
     let settled = false;
     const statuses = await Promise.all(
       (this.#state.swaps ?? []).map(async (swap) => {
-        if (isUnfinishedSwap(swap)) {
+        if (isUnfinishedSwap(swap) && swap.accessToken === undefined) {
+          // Recorded before the proxy gave out access tokens, so it can't be
+          // asked about: given up on, as one asked about too often is.
+          swap.queries = MAX_STATUS_QUERIES;
+          settled = true;
+        } else if (isUnfinishedSwap(swap) && swap.accessToken !== undefined) {
           const before = swap.status?.status;
           try {
             // Query the swap status
             swap.status = await askSwapStatus(
               swap.depositAddress,
+              swap.accessToken,
               swap.depositMemo,
             );
           } catch (error) {
