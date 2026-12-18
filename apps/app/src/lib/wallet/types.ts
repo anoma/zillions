@@ -179,6 +179,12 @@ export interface StoredSwap {
    * so status queries send it too. Absent for an address of its own.
    */
   depositMemo?: string;
+  /**
+   * What the 1Click proxy asks for before it tells anyone the swap's status:
+   * it came with the quote. Absent for a swap recorded before there was one,
+   * which can't be asked about.
+   */
+  accessToken?: string;
   /** Whether the swap is sending funds from the wallet or receiving. */
   outbound: boolean;
   /** Transactions we know to be associated with this swap. */

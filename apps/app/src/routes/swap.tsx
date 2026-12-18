@@ -1,7 +1,4 @@
-import {
-  TokenResponse,
-  type QuoteResponse,
-} from "@defuse-protocol/one-click-sdk-typescript";
+import { TokenResponse } from "@defuse-protocol/one-click-sdk-typescript";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -12,6 +9,7 @@ import { useFreshAddress } from "../hooks/useAddresses";
 import { getSwaps } from "../hooks/useGetSwaps";
 import { useSend } from "../hooks/useSend";
 import { useWallet } from "../hooks/useWallet";
+import { type AccessibleQuoteResponse } from "../lib/oneClick";
 import { ZEC_TOKEN_ASSET_ID } from "../lib/swap";
 import type { PendingTx } from "../lib/wallet/types";
 
@@ -64,9 +62,8 @@ function SwapRoute() {
   const [stage, setStage] = useState(Stage.Swap);
   // The quote being reviewed, kept here so it survives screen changes: going
   // back from the deposit screen must show the same deposit address.
-  const [quoteResponse, setQuoteResponse] = useState<QuoteResponse | null>(
-    null,
-  );
+  const [quoteResponse, setQuoteResponse] =
+    useState<AccessibleQuoteResponse | null>(null);
   const quote = quoteResponse?.quote;
 
   const send = useSend();
@@ -102,7 +99,7 @@ function SwapRoute() {
     };
 
     const onSubmit = (sendData: PendingTx) => {
-      if (!quote?.depositAddress) {
+      if (!quoteResponse || !quote?.depositAddress) {
         throw new Error(
           "onSubmit has been triggered when the quote has not yet been prepared",
         );
@@ -113,6 +110,7 @@ function SwapRoute() {
       void wallet
         .pushSwap(
           quote.depositAddress,
+          quoteResponse.accessToken,
           isOutbound,
           [{ hash: sendData.txid, explorerUrl: "" }],
           quote.depositMemo,
@@ -123,7 +121,7 @@ function SwapRoute() {
     };
 
     const onConfirm = (isOutbound: boolean) => {
-      if (!quote?.depositAddress) {
+      if (!quoteResponse || !quote?.depositAddress) {
         throw new Error(
           "onConfirm has been triggered when the quote has not yet been prepared",
         );
@@ -131,7 +129,13 @@ function SwapRoute() {
       // Record the swap address, and its memo on chains that need one, so that
       // this wallet can monitor it in the background and provide status updates
       void wallet
-        .pushSwap(quote.depositAddress, isOutbound, [], quote.depositMemo)
+        .pushSwap(
+          quote.depositAddress,
+          quoteResponse.accessToken,
+          isOutbound,
+          [],
+          quote.depositMemo,
+        )
         .then(() => queryClient.invalidateQueries(getSwaps(wallet)));
       if (!isOutbound) {
         // The review modal turns into the deposit instructions.
