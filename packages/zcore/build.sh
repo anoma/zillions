@@ -81,7 +81,7 @@ RUSTFLAGS="$remap" cargo build --lib --release --locked --target wasm32-unknown-
 # (-Z build-std), which RUSTC_BOOTSTRAP allows on the pinned stable toolchain.
 RUSTC_BOOTSTRAP=1 CFLAGS_wasm32_unknown_unknown="-matomics -mbulk-memory" \
     RUSTFLAGS="$remap -C target-feature=+atomics,+bulk-memory,+mutable-globals \
-    -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=1073741824 \
+    -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=4294967296 \
     -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size \
     -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base" \
     cargo build --lib --release --locked --target wasm32-unknown-unknown \

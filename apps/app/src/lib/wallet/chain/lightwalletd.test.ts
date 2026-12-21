@@ -1,5 +1,10 @@
-import { expect, test } from "vitest";
-import { outputPositions, treeSize, type Block } from "./lightwalletd";
+import { expect, test, vi } from "vitest";
+import {
+  outputPositions,
+  sendTransaction,
+  treeSize,
+  type Block,
+} from "./lightwalletd";
 
 const none = { sapling: 0, orchard: 0, ironwood: 0 };
 
@@ -38,4 +43,26 @@ test("counts a CommitmentTree's notes from its leaves and parents", () => {
   expect(
     treeSize(`${node("aa")}${node("bb")}0400${node("cc")}00${node("dd")}`),
   ).toBe(22);
+});
+
+test("broadcasts a transaction too large to spread into one call", async () => {
+  // A round of 100 payment links is ~320 KB; spreading it overflowed the stack.
+  const raw = Uint8Array.from({ length: 330_000 }, (_, i) => i % 251);
+  let sent: Uint8Array | undefined;
+  const trailer = new TextEncoder().encode("grpc-status: 0\r\n");
+  const reply = new Uint8Array(5 + 5 + trailer.length);
+  reply[5] = 0x80;
+  new DataView(reply.buffer).setUint32(6, trailer.length);
+  reply.set(trailer, 10);
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    sent = init.body as Uint8Array;
+    return new Response(reply);
+  });
+  try {
+    await sendTransaction(raw);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  // Frame header, field 1's tag and its 3-byte length, then the transaction.
+  expect(sent?.subarray(9)).toEqual(raw);
 });

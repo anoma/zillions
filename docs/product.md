@@ -415,16 +415,17 @@ Ironwood; how it's built is in [payment-links.md](design/payment-links.md).
     mining go on in the background. Until the payment is broadcast,
     closing the page asks first, since closing it then drops the payment.
 - **Several links at once**, e.g. one per attendee of an event: the same
-  form takes a number of links, 1 to 40, all with the same amount and
+  form takes a number of links, 1 to 50, all with the same amount and
   description. The number stays hidden behind "Need more links?" in the
   link's note and starts at 1 when shown, so a round is never made by
-  mistake. — _Planned_
+  mistake. A round too large for the computer's memory fails and asks for
+  fewer links. — _Planned_
   - one transaction funds them all, approved in one Keychain window (3.4);
   - the review shows the amount per link, how many, the fee, the claim fees
     and the total;
   - the result lists every link, with Copy all and a CSV download, and
     Create more, which keeps the amount and description but goes back to
-    one link. More than 40 takes another round; when the last round's
+    one link. More than 50 takes another round; when the last round's
     change is the only money left, the next waits until it's mined;
   - history shows a round as one row ("40 payment links"); its detail page
     lists each link with its status, Show again and Cancel, and has Cancel

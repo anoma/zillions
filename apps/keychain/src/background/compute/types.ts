@@ -83,9 +83,16 @@ export type DecryptWorkerMessage =
 /** Host → decrypt worker: the GPU's secrets, `null` with no usable GPU. */
 export type GpuReply = { secrets: Uint32Array | null } | { gpuError: string };
 
+/** The channel a prover pool thread reports its own death on. */
+export const PROVER_THREAD_DIED = "prover-thread-died";
+
 export type ProveTask = { op: "prove"; pczt: Uint8Array } | { op: "warm" };
 
 export type ProveWorkerMessage =
-  | { ok: { txid: string; raw: Uint8Array; expiry_height: number } | null }
+  | {
+      ok: { txid: string; raw: Uint8Array; expiry_height: number } | null;
+      /** The prover's wasm memory after a proof, in bytes. */
+      memory?: number;
+    }
   | { error: string }
   | { stage: ProveStage };
