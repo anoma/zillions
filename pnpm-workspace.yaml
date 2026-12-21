@@ -12,22 +12,22 @@ ignoredBuiltDependencies:
 # Versions every package that uses them must share: reference them as
 # `catalog:` so the app and the keychain can't drift apart.
 catalog:
-  "@fontsource-variable/montserrat": 5.3.0
-  "@fontsource-variable/space-grotesk": 5.3.0
-  "@fontsource/montaga": 5.3.0
+  "@fontsource-variable/montserrat": 5.3.1
+  "@fontsource-variable/space-grotesk": 5.3.1
+  "@fontsource/montaga": 5.3.1
   "@tailwindcss/vite": 4.3.5
-  "@types/node": 26.6.6
-  "@types/react": 19.3.0
+  "@types/node": 26.6.12
+  "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
-  "@vitejs/plugin-react": 6.3.0
+  "@vitejs/plugin-react": 6.3.1
   oxlint: 1.97.0
   oxlint-tsgolint: 7.0.2009
   react: 19.3.1
   react-dom: 19.3.1
   react-icons: 5.7.0
-  tailwind-merge: 3.7.1
-  tailwind-variants: 4.0.2
+  tailwind-merge: 3.7.3
+  tailwind-variants: 4.1.0
   tailwindcss: 4.3.5
   typescript: 7.0.2
-  vite: 8.3.8
-  vitest: 5.1.1
+  vite: 8.4.2
+  vitest: 5.1.2
