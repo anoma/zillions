@@ -18,7 +18,7 @@ import {
   StatusBanner,
   type StatusTone,
 } from "../components/TransactionReceipt";
-import { CopyField, ExplorerLink } from "../components/TransactionReceiptCard";
+import { CopyField } from "../components/TransactionReceiptCard";
 import { Breakdown } from "../components/transfer/Breakdown";
 import { FormCard } from "../components/transfer/FormCard";
 import { ZecValue } from "../components/ZecValue";
@@ -31,7 +31,6 @@ import {
   activitiesOf,
   isSwapAt,
   SWAP_STATUS_DESCRIPTIONS,
-  swapExplorerUrl,
   UNTRACKED_SWAP_DESCRIPTION,
 } from "../lib/swap";
 import { fitFontSize, zatoshiToZec } from "../lib/utils";
@@ -376,9 +375,6 @@ function SwapReceipt({
           {swap.depositMemo !== undefined && (
             <CopyField label="Deposit memo" value={swap.depositMemo} />
           )}
-          <ExplorerLink
-            href={swapExplorerUrl(swap.depositAddress, swap.depositMemo)}
-          />
         </FormCard>
       </FormPage>
     </>
@@ -404,7 +400,6 @@ function UnreportedSwap({
         {depositMemo !== undefined && (
           <CopyField label="Deposit memo" value={depositMemo} />
         )}
-        <ExplorerLink href={swapExplorerUrl(depositAddress, depositMemo)} />
       </FormCard>
     </FormPage>
   );

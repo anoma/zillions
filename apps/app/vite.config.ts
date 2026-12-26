@@ -40,14 +40,11 @@ async function setupChunks(indexer: string) {
   return Object.fromEntries(pools.map((pool, i) => [pool, chunks[i]]));
 }
 
-/** The 1Click API the swap SDK calls by default (its `OpenAPI.BASE`). */
-const ONE_CLICK_URL = "https://1click.chaindefuser.com";
-
 /**
  * Netlify reads `_headers` from the publish directory. Written at build time
  * so the CSP's `connect-src` follows the deployment's indexer and lightwalletd,
- * plus the vote chain the Vote page reads. Swaps also reach the 1Click API,
- * for tokens, quotes and swap status.
+ * plus the vote chain the Vote page reads. Swaps also reach the 1Click proxy
+ * (`VITE_ONE_CLICK_URL`), for tokens, quotes and swap status.
  */
 function netlifyHeaders(env: Record<string, string>): Plugin {
   return {
@@ -58,7 +55,7 @@ function netlifyHeaders(env: Record<string, string>): Plugin {
         [
           env.VITE_INDEXER_URL,
           env.VITE_GRPC_URL,
-          ONE_CLICK_URL,
+          env.VITE_ONE_CLICK_URL,
           ...votingConfigUrls,
           ...voteServers,
         ].map((url) => new URL(url).origin),
@@ -99,8 +96,11 @@ function netlifyHeaders(env: Record<string, string>): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(async ({ command, mode }) => {
   const env = loadEnv(mode, process.cwd());
+  if (command === "serve" && mode !== "test" && !env.VITE_ONE_CLICK_URL) {
+    console.warn("[1click] VITE_ONE_CLICK_URL is not set: swaps will fail");
+  }
   // The network is one setting for both apps, in the repo root `.env`
   // (`.env.example` documents it): see apps/app/src/lib/wallet/chain/network.ts.
   // Offline tests always run as mainnet, whatever the root .env builds for

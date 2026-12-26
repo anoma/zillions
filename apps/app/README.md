@@ -64,6 +64,12 @@ env vars:
 
 - `ZCASH_NETWORK`: `main` or `test`, as in the repo root `.env.example`.
 - `VITE_GRPC_URL`, `VITE_INDEXER_URL`: as in `.env.example`.
+- `VITE_ONE_CLICK_URL`: the base URL of the 1Click proxy, a service with a
+  repository of its own, which holds the 1Click API key and gives each quote
+  the access token its swap's status is asked for with. It must let this
+  site's origins (deploy previews included) in by CORS. Without it, the build
+  fails. Pointing it at a proxy with another token secret strands every swap
+  still under way: their wallets can no longer follow them.
 - `ZCORE_GITHUB_TOKEN`: a fine-grained GitHub token for `anoma/zillions-frontend`
   with only Actions: read, approved by the `anoma` org. When it expires, every
   deploy fails in `fetch-zcore.mjs` with a 401 or 404: create a new one and

@@ -1,8 +1,6 @@
 import {
-  OneClickService,
   QuoteRequest,
   TokenResponse,
-  type QuoteResponse,
 } from "@defuse-protocol/one-click-sdk-typescript";
 import type { DefaultError, UseMutateFunction } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -10,6 +8,10 @@ import { LuArrowDown } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import { useSendPlan } from "../../hooks/useSend";
 import type { StageEntry } from "../../hooks/useSubmitStage";
+import {
+  OneClickProxy,
+  type AccessibleQuoteResponse,
+} from "../../lib/oneClick";
 import {
   conversionFeeOf,
   depositDeadline,
@@ -69,8 +71,8 @@ export function QuoteReview({
   /** "auto" or a percent, like "0.5". */
   slippage: string;
   /** The quote under review; null until one is fetched, which then lands here. */
-  quoteResponse: QuoteResponse | null;
-  setQuoteResponse: (quoteResponse: QuoteResponse) => void;
+  quoteResponse: AccessibleQuoteResponse | null;
+  setQuoteResponse: (quoteResponse: AccessibleQuoteResponse) => void;
   toToken: TokenResponse;
   isOutbound: boolean;
   recipientAddress: string;
@@ -184,12 +186,13 @@ export function QuoteReview({
       refundTo: refundAddress,
       refundType: QuoteRequest.refundType.ORIGIN_CHAIN,
       deadline: deadline.toISOString(),
+      confidentiality: QuoteRequest.confidentiality.ADVANCED,
     };
 
     // Request a quote from One Click given the exchange amounts and currencies
     // from the previous screen.
-    OneClickService.getQuote(quoteRequest)
-      .then((data: QuoteResponse) => {
+    OneClickProxy.getQuote(quoteRequest)
+      .then((data: AccessibleQuoteResponse) => {
         if (!cancelled) setQuoteResponse(data);
       })
       .catch((error) => {
